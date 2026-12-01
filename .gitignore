@@ -34,3 +34,6 @@ dist/
 # Logs
 *.log
 *.bak
+
+# Local TLS certificates
+/certs/
