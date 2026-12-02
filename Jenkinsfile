@@ -1,10 +1,16 @@
 pipeline {
-    agent any
+    agent { label 'buildah' }
 
     stages {
-        stage('Webhook smoke test') {
+        stage('Verify Buildah agent') {
             steps {
-                echo 'Gitea webhook trigger test'
+                sh '''
+                    echo "Agent host: $(hostname)"
+                    whoami
+                    buildah --version
+                    buildah info >/dev/null
+                    echo "Rootless Buildah OK"
+                '''
             }
         }
     }
