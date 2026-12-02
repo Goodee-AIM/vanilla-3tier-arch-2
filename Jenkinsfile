@@ -1,15 +1,25 @@
 pipeline {
     agent { label 'buildah' }
 
+    environment {
+        REGISTRY = 'aim-registry.lab.terminal-lab.kr'
+    }
+
     stages {
-        stage('Verify Buildah agent') {
+        stage('Build and push frontend image') {
             steps {
                 sh '''
-                    echo "Agent host: $(hostname)"
-                    whoami
-                    buildah --version
-                    buildah info >/dev/null
-                    echo "Rootless Buildah OK"
+                    set -eu
+                    IMAGE="${REGISTRY}/aim/frontend:jenkins-${BUILD_NUMBER}"
+
+                    buildah bud --format docker \
+                        -f frontend/Containerfile.frontend \
+                        -t "$IMAGE" \
+                        frontend
+
+                    buildah push --tls-verify=false \
+                        "$IMAGE" \
+                        "docker://$IMAGE"
                 '''
             }
         }
