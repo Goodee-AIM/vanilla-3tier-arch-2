@@ -4,7 +4,7 @@ pipeline {
     stages {
         stage('Webhook smoke test') {
             steps {
-                echo 'Gitea push -> Jenkins pipeline test'
+                echo 'Gitea webhook trigger test'
             }
         }
     }
