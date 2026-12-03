@@ -1,6 +1,10 @@
 pipeline {
     agent { label 'buildah' }
 
+    options {
+        disableConcurrentBuilds()
+    }
+
     environment {
         REGISTRY = 'aim-registry.lab.terminal-lab.kr'
     }
@@ -60,5 +64,59 @@ pipeline {
                 '''
             }
         }
+        stage('Update deployment repository') {
+            steps {
+                dir('deployment-repo') {
+                    deleteDir()
+                    git branch: 'main',
+                        credentialsId: 'gitea-deploy-write',
+                        url: 'http://git-aim.lab.terminal-lab.kr/aimgitea/aim-deploy.git'
+
+                    withCredentials([usernamePassword(
+                        credentialsId: 'gitea-deploy-write',
+                        usernameVariable: 'GITEA_USER',
+                        passwordVariable: 'GITEA_PASSWORD'
+                    )]) {
+                        sh '''
+                            set +x
+                            set -eu
+                            TAG="jenkins-${BUILD_NUMBER}"
+
+                            for file in k8s/*-k8s.yaml; do
+                                sed -i -E \
+                                  "s|(image: ${REGISTRY}/aim/[^:[:space:]]+:)[^[:space:]]+|\\1${TAG}|" \
+                                  "$file"
+                            done
+
+                            git config user.name "Jenkins"
+                            git config user.email "jenkins@aim.local"
+                            git add k8s/
+
+                            if git diff --cached --quiet; then
+                                echo "배포 태그 변경 없음"
+                                exit 0
+                            fi
+
+                            git commit -m "Deploy ${TAG}"
+
+                            ASKPASS_FILE=$(mktemp)
+                            trap 'rm -f "$ASKPASS_FILE"' EXIT
+                            cat > "$ASKPASS_FILE" <<'ASKPASS'
+#!/bin/sh
+case "$1" in
+    *Username*) printf '%s\n' "$GITEA_USER" ;;
+    *Password*) printf '%s\n' "$GITEA_PASSWORD" ;;
+esac
+ASKPASS
+                            chmod 700 "$ASKPASS_FILE"
+                            GIT_ASKPASS="$ASKPASS_FILE" \
+                            GIT_TERMINAL_PROMPT=0 \
+                            git -c credential.helper= push origin HEAD:main
+                        '''
+                    }
+                }
+            }
+        }
+
     }
 }
