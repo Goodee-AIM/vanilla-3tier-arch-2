@@ -5,12 +5,70 @@ pipeline {
         disableConcurrentBuilds()
     }
 
+    parameters {
+        booleanParam(
+            name: 'FORCE_REBUILD',
+            defaultValue: false,
+            description: '변경 여부와 관계없이 이미지 5개 전체 빌드'
+        )
+    }
+
     environment {
         REGISTRY = 'aim-registry.lab.terminal-lab.kr'
     }
 
     stages {
+
+        stage('Detect changed applications') {
+            steps {
+                script {
+                    def changed = sh(
+                        returnStdout: true,
+                        script: '''
+                            set -eu
+                            base="${GIT_PREVIOUS_SUCCESSFUL_COMMIT:-}"
+                            if [ -z "$base" ] ||
+                               ! git cat-file -e "$base^{commit}" 2>/dev/null ||
+                               ! git merge-base --is-ancestor "$base" HEAD; then
+                                echo __BUILD_ALL__
+                            else
+                                git diff --name-only "$base" HEAD
+                            fi
+                        '''
+                    ).trim().readLines()
+
+                    def all = params.FORCE_REBUILD ||
+                              changed.contains('__BUILD_ALL__')
+
+                    def paths = [
+                        database: 'database/',
+                        serve: 'backend/ml/serving/',
+                        backend: 'backend/',
+                        frontend: 'frontend/',
+                        mlflow: 'mlflow/'
+                    ]
+
+                    def selected = []
+                    paths.each { app, prefix ->
+                        if (all || changed.any { it.startsWith(prefix) }) {
+                            selected.add(app)
+                        }
+                    }
+
+                    env.CHANGED_IMAGES = selected.join(' ')
+                    env.BUILD_DATABASE = selected.contains('database').toString()
+                    env.BUILD_SERVE = selected.contains('serve').toString()
+                    env.BUILD_BACKEND = selected.contains('backend').toString()
+                    env.BUILD_FRONTEND = selected.contains('frontend').toString()
+                    env.BUILD_MLFLOW = selected.contains('mlflow').toString()
+
+                    echo "빌드 대상: ${env.CHANGED_IMAGES ?: '없음'}"
+                }
+            }
+        }
+
         stage('Build and push database') {
+            when { expression { env.BUILD_DATABASE == 'true' } }
             steps {
                 sh '''
                     set -eu
@@ -22,6 +80,7 @@ pipeline {
         }
 
         stage('Build and push serving') {
+            when { expression { env.BUILD_SERVE == 'true' } }
             steps {
                 sh '''
                     set -eu
@@ -33,6 +92,7 @@ pipeline {
         }
 
         stage('Build and push backend') {
+            when { expression { env.BUILD_BACKEND == 'true' } }
             steps {
                 sh '''
                     set -eu
@@ -44,6 +104,7 @@ pipeline {
         }
 
         stage('Build and push frontend') {
+            when { expression { env.BUILD_FRONTEND == 'true' } }
             steps {
                 sh '''
                     set -eu
@@ -55,6 +116,7 @@ pipeline {
         }
 
         stage('Build and push MLflow') {
+            when { expression { env.BUILD_MLFLOW == 'true' } }
             steps {
                 sh '''
                     set -eu
@@ -65,6 +127,7 @@ pipeline {
             }
         }
         stage('Update deployment repository') {
+            when { expression { env.CHANGED_IMAGES?.trim() } }
             steps {
                 dir('deployment-repo') {
                     deleteDir()
@@ -82,7 +145,15 @@ pipeline {
                             set -eu
                             TAG="jenkins-${BUILD_NUMBER}"
 
-                            for file in k8s/*-k8s.yaml; do
+                            for component in $CHANGED_IMAGES; do
+                                case "$component" in
+                                    database) file=k8s/mysql-k8s.yaml ;;
+                                    serve) file=k8s/serving-k8s.yaml ;;
+                                    backend) file=k8s/backend-k8s.yaml ;;
+                                    frontend) file=k8s/frontend-k8s.yaml ;;
+                                    mlflow) file=k8s/mlflow-k8s.yaml ;;
+                                    *) exit 1 ;;
+                                esac
                                 sed -i -E \
                                   "s|(image: ${REGISTRY}/aim/[^:[:space:]]+:)[^[:space:]]+|\\1${TAG}|" \
                                   "$file"
