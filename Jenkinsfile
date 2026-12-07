@@ -97,7 +97,7 @@ pipeline {
                 sh '''
                     set -eu
                     IMAGE="${REGISTRY}/aim/backend:jenkins-${BUILD_NUMBER}"
-                    buildah bud --format docker -f backend/Containerfile.app -t "$IMAGE" backend
+                    buildah bud --pull=always --format docker -f backend/Containerfile.app -t "$IMAGE" backend
                     buildah push --tls-verify=false "$IMAGE" "docker://10.250.252.210:5000/aim/${IMAGE##*/}"
                 '''
             }
