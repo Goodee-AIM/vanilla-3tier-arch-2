@@ -1,3 +1,4 @@
+from serving_metrics import MODEL_DURATION, install_metrics
 
 import logging
 import os
@@ -117,6 +118,8 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
+install_metrics(app)
+
 
 # =========================================================
 # 6. Health Check
@@ -195,7 +198,8 @@ async def create_prediction(
                 }
             ])
 
-            prediction_df = model.predict(model_input)
+            with MODEL_DURATION.time():
+                prediction_df = model.predict(model_input)
 
             result = prediction_df.iloc[0]
 
