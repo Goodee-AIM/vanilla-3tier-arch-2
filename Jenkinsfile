@@ -26,7 +26,6 @@ pipeline {
         DEPLOY_BRANCH = 'kms'
 
         // Credentials
-        ZOT_PUSH = credentials('zot-push')
     }
 
     stages {
