@@ -4,6 +4,8 @@ pipeline {
         label 'buildah'
     }
 
+
+
     options {
         disableConcurrentBuilds()
     }
