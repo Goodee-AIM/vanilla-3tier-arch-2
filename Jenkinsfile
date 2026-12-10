@@ -16,7 +16,6 @@ pipeline {
         )
     }
 
-
     environment {
         // Zot Registry
         REGISTRY = 'koo-registry.lab.terminal-lab.kr:5000'
@@ -24,7 +23,6 @@ pipeline {
 
         // Git branch
         DEPLOY_BRANCH = 'kms'
-
     }
 
     stages {
