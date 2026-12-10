@@ -4,8 +4,6 @@ pipeline {
         label 'buildah'
     }
 
-
-
     options {
         disableConcurrentBuilds()
     }
@@ -118,7 +116,6 @@ pipeline {
             }
         }
 
-
         // ==========================================
         // 2. Database Build & Push
         // ==========================================
@@ -141,26 +138,13 @@ pipeline {
                         -t "$IMAGE" \
                         database
 
-                    set +x
-
-                    AUTH_DIR=$(mktemp -d)
-                    trap 'rm -rf "$AUTH_DIR"' EXIT
-
-                    printf '%s' "$ZOT_PUSH_PSW" | buildah login \
-                        --tls-verify=false \
-                        --authfile "$AUTH_DIR/auth.json" \
-                        --username "$ZOT_PUSH_USR" \
-                        --password-stdin "$ZOT_PUSH_HOST"
-
                     buildah push \
                         --tls-verify=false \
-                        --authfile "$AUTH_DIR/auth.json" \
                         "$IMAGE" \
                         "docker://${ZOT_PUSH_HOST}/aim/${IMAGE##*/}"
                 '''
             }
         }
-
 
         // ==========================================
         // 3. Serving Build & Push
@@ -184,26 +168,13 @@ pipeline {
                         -t "$IMAGE" \
                         backend/ml/serving
 
-                    set +x
-
-                    AUTH_DIR=$(mktemp -d)
-                    trap 'rm -rf "$AUTH_DIR"' EXIT
-
-                    printf '%s' "$ZOT_PUSH_PSW" | buildah login \
-                        --tls-verify=false \
-                        --authfile "$AUTH_DIR/auth.json" \
-                        --username "$ZOT_PUSH_USR" \
-                        --password-stdin "$ZOT_PUSH_HOST"
-
                     buildah push \
                         --tls-verify=false \
-                        --authfile "$AUTH_DIR/auth.json" \
                         "$IMAGE" \
                         "docker://${ZOT_PUSH_HOST}/aim/${IMAGE##*/}"
                 '''
             }
         }
-
 
         // ==========================================
         // 4. Backend Build & Push
@@ -228,26 +199,13 @@ pipeline {
                         -t "$IMAGE" \
                         backend
 
-                    set +x
-
-                    AUTH_DIR=$(mktemp -d)
-                    trap 'rm -rf "$AUTH_DIR"' EXIT
-
-                    printf '%s' "$ZOT_PUSH_PSW" | buildah login \
-                        --tls-verify=false \
-                        --authfile "$AUTH_DIR/auth.json" \
-                        --username "$ZOT_PUSH_USR" \
-                        --password-stdin "$ZOT_PUSH_HOST"
-
                     buildah push \
                         --tls-verify=false \
-                        --authfile "$AUTH_DIR/auth.json" \
                         "$IMAGE" \
                         "docker://${ZOT_PUSH_HOST}/aim/${IMAGE##*/}"
                 '''
             }
         }
-
 
         // ==========================================
         // 5. Frontend Build & Push
@@ -271,26 +229,13 @@ pipeline {
                         -t "$IMAGE" \
                         frontend
 
-                    set +x
-
-                    AUTH_DIR=$(mktemp -d)
-                    trap 'rm -rf "$AUTH_DIR"' EXIT
-
-                    printf '%s' "$ZOT_PUSH_PSW" | buildah login \
-                        --tls-verify=false \
-                        --authfile "$AUTH_DIR/auth.json" \
-                        --username "$ZOT_PUSH_USR" \
-                        --password-stdin "$ZOT_PUSH_HOST"
-
                     buildah push \
                         --tls-verify=false \
-                        --authfile "$AUTH_DIR/auth.json" \
                         "$IMAGE" \
                         "docker://${ZOT_PUSH_HOST}/aim/${IMAGE##*/}"
                 '''
             }
         }
-
 
         // ==========================================
         // 6. MLflow Build & Push
@@ -314,26 +259,13 @@ pipeline {
                         -t "$IMAGE" \
                         mlflow
 
-                    set +x
-
-                    AUTH_DIR=$(mktemp -d)
-                    trap 'rm -rf "$AUTH_DIR"' EXIT
-
-                    printf '%s' "$ZOT_PUSH_PSW" | buildah login \
-                        --tls-verify=false \
-                        --authfile "$AUTH_DIR/auth.json" \
-                        --username "$ZOT_PUSH_USR" \
-                        --password-stdin "$ZOT_PUSH_HOST"
-
                     buildah push \
                         --tls-verify=false \
-                        --authfile "$AUTH_DIR/auth.json" \
                         "$IMAGE" \
                         "docker://${ZOT_PUSH_HOST}/aim/${IMAGE##*/}"
                 '''
             }
         }
-
 
         // ==========================================
         // 7. Deployment Repository Update
@@ -352,7 +284,7 @@ pipeline {
                     deleteDir()
 
                     // aim-deploy의 kms 브랜치 Checkout
-                    git branch: 'kms',
+                    git branch: "${env.DEPLOY_BRANCH}",
                         credentialsId: 'gitea-deploy-write',
                         url: 'http://git-aim.lab.terminal-lab.kr/aimgitea/aim-deploy.git'
 
@@ -372,7 +304,7 @@ pipeline {
 
                             echo "배포 이미지 태그: $TAG"
 
-                            // IMAGE TAG UPDATE
+                            # IMAGE TAG UPDATE
                             for component in $CHANGED_IMAGES; do
 
                                 case "$component" in
@@ -409,7 +341,7 @@ pipeline {
                                 echo "Updated: $file"
                             done
 
-                            // GIT COMMIT
+                            # GIT COMMIT
                             git config user.name "Jenkins"
                             git config user.email "jenkins@aim.local"
 
@@ -422,15 +354,15 @@ pipeline {
 
                             git commit -m "Deploy ${TAG}"
 
-                            // GIT PUSH AUTHENTICATION
+                            # GIT PUSH AUTHENTICATION
                             ASKPASS_FILE=$(mktemp)
                             trap 'rm -f "$ASKPASS_FILE"' EXIT
 
                             cat > "$ASKPASS_FILE" <<'ASKPASS'
 #!/bin/sh
 case "$1" in
-    *Username*) printf '%s\\n' "$GITEA_USER" ;;
-    *Password*) printf '%s\\n' "$GITEA_PASSWORD" ;;
+    *Username*) printf '%s\n' "$GITEA_USER" ;;
+    *Password*) printf '%s\n' "$GITEA_PASSWORD" ;;
 esac
 ASKPASS
 
@@ -438,9 +370,9 @@ ASKPASS
 
                             GIT_ASKPASS="$ASKPASS_FILE" \
                             GIT_TERMINAL_PROMPT=0 \
-                            git -c credential.helper= push origin HEAD:kms
+                            git -c credential.helper= push origin "HEAD:${DEPLOY_BRANCH}"
 
-                            echo "aim-deploy kms 브랜치 Push 완료"
+                            echo "aim-deploy ${DEPLOY_BRANCH} 브랜치 Push 완료"
                         '''
                     }
                 }
