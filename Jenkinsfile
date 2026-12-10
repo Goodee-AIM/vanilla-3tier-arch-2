@@ -18,8 +18,8 @@ pipeline {
 
     environment {
         // Zot Registry
-        REGISTRY = 'koo-registry.lab.terminal-lab.kr:5000'
-        ZOT_PUSH_HOST = 'koo-registry.lab.terminal-lab.kr:5000'
+        REGISTRY = 'koo-registry.lab.terminal-lab.kr'
+        ZOT_PUSH_HOST = 'koo-registry.lab.terminal-lab.kr'
 
         // Git branch
         DEPLOY_BRANCH = 'kms'
