@@ -70,150 +70,65 @@ pipeline {
         stage('Build and push database') {
             when { expression { env.BUILD_DATABASE == 'true' } }
             steps {
-                withCredentials([
-                    usernamePassword(
-                        credentialsId: 'zot-push',
-                        usernameVariable: 'ZOT_USER',
-                        passwordVariable: 'ZOT_PASSWORD'
-                    )
-                ]) {
-                    sh '''
+                sh '''
                     set -eu
                     IMAGE="${REGISTRY}/aim/database:jenkins-${BUILD_NUMBER}"
                     buildah bud --format docker -f database/Containerfile.db -t "$IMAGE" database
-                    set +x
-                    AUTH_DIR=$(mktemp -d)
-                    trap 'rm -rf "$AUTH_DIR"' EXIT
-                    printf '%s' "$ZOT_PASSWORD" | buildah login \
-                        --tls-verify=true \
-                        --authfile "$AUTH_DIR/auth.json" \
-                        --username "$ZOT_USER" \
-                        --password-stdin kang-zot.lab.terminal-lab.kr
                     buildah push --tls-verify=true \
-                        --authfile "$AUTH_DIR/auth.json" \
                         "$IMAGE" "docker://kang-zot.lab.terminal-lab.kr/aim/${IMAGE##*/}"
                 '''
-                }
             }
         }
 
         stage('Build and push serving') {
             when { expression { env.BUILD_SERVE == 'true' } }
             steps {
-                withCredentials([
-                    usernamePassword(
-                        credentialsId: 'zot-push',
-                        usernameVariable: 'ZOT_USER',
-                        passwordVariable: 'ZOT_PASSWORD'
-                    )
-                ]) {
-                    sh '''
+                sh '''
                     set -eu
                     IMAGE="${REGISTRY}/aim/serve:jenkins-${BUILD_NUMBER}"
                     buildah bud --format docker -f backend/ml/serving/Containerfile.serving -t "$IMAGE" backend/ml/serving
-                    set +x
-                    AUTH_DIR=$(mktemp -d)
-                    trap 'rm -rf "$AUTH_DIR"' EXIT
-                    printf '%s' "$ZOT_PASSWORD" | buildah login \
-                        --tls-verify=true \
-                        --authfile "$AUTH_DIR/auth.json" \
-                        --username "$ZOT_USER" \
-                        --password-stdin kang-zot.lab.terminal-lab.kr
                     buildah push --tls-verify=true \
-                        --authfile "$AUTH_DIR/auth.json" \
                         "$IMAGE" "docker://kang-zot.lab.terminal-lab.kr/aim/${IMAGE##*/}"
                 '''
-                }
             }
         }
 
         stage('Build and push backend') {
             when { expression { env.BUILD_BACKEND == 'true' } }
             steps {
-                withCredentials([
-                    usernamePassword(
-                        credentialsId: 'zot-push',
-                        usernameVariable: 'ZOT_USER',
-                        passwordVariable: 'ZOT_PASSWORD'
-                    )
-                ]) {
-                    sh '''
+                sh '''
                     set -eu
                     IMAGE="${REGISTRY}/aim/backend:jenkins-${BUILD_NUMBER}"
                     buildah bud --pull=always --format docker -f backend/Containerfile.app -t "$IMAGE" backend
-                    set +x
-                    AUTH_DIR=$(mktemp -d)
-                    trap 'rm -rf "$AUTH_DIR"' EXIT
-                    printf '%s' "$ZOT_PASSWORD" | buildah login \
-                        --tls-verify=true \
-                        --authfile "$AUTH_DIR/auth.json" \
-                        --username "$ZOT_USER" \
-                        --password-stdin kang-zot.lab.terminal-lab.kr
                     buildah push --tls-verify=true \
-                        --authfile "$AUTH_DIR/auth.json" \
                         "$IMAGE" "docker://kang-zot.lab.terminal-lab.kr/aim/${IMAGE##*/}"
                 '''
-                }
             }
         }
 
         stage('Build and push frontend') {
             when { expression { env.BUILD_FRONTEND == 'true' } }
             steps {
-                withCredentials([
-                    usernamePassword(
-                        credentialsId: 'zot-push',
-                        usernameVariable: 'ZOT_USER',
-                        passwordVariable: 'ZOT_PASSWORD'
-                    )
-                ]) {
-                    sh '''
+                sh '''
                     set -eu
                     IMAGE="${REGISTRY}/aim/frontend:jenkins-${BUILD_NUMBER}"
                     buildah bud --format docker -f frontend/Containerfile.frontend -t "$IMAGE" frontend
-                    set +x
-                    AUTH_DIR=$(mktemp -d)
-                    trap 'rm -rf "$AUTH_DIR"' EXIT
-                    printf '%s' "$ZOT_PASSWORD" | buildah login \
-                        --tls-verify=true \
-                        --authfile "$AUTH_DIR/auth.json" \
-                        --username "$ZOT_USER" \
-                        --password-stdin kang-zot.lab.terminal-lab.kr
                     buildah push --tls-verify=true \
-                        --authfile "$AUTH_DIR/auth.json" \
                         "$IMAGE" "docker://kang-zot.lab.terminal-lab.kr/aim/${IMAGE##*/}"
                 '''
-                }
             }
         }
 
         stage('Build and push MLflow') {
             when { expression { env.BUILD_MLFLOW == 'true' } }
             steps {
-                withCredentials([
-                    usernamePassword(
-                        credentialsId: 'zot-push',
-                        usernameVariable: 'ZOT_USER',
-                        passwordVariable: 'ZOT_PASSWORD'
-                    )
-                ]) {
-                    sh '''
+                sh '''
                     set -eu
                     IMAGE="${REGISTRY}/aim/mlflow:jenkins-${BUILD_NUMBER}"
                     buildah bud --format docker -f mlflow/Containerfile.mlflow -t "$IMAGE" mlflow
-                    set +x
-                    AUTH_DIR=$(mktemp -d)
-                    trap 'rm -rf "$AUTH_DIR"' EXIT
-                    printf '%s' "$ZOT_PASSWORD" | buildah login \
-                        --tls-verify=true \
-                        --authfile "$AUTH_DIR/auth.json" \
-                        --username "$ZOT_USER" \
-                        --password-stdin kang-zot.lab.terminal-lab.kr
                     buildah push --tls-verify=true \
-                        --authfile "$AUTH_DIR/auth.json" \
                         "$IMAGE" "docker://kang-zot.lab.terminal-lab.kr/aim/${IMAGE##*/}"
                 '''
-                }
             }
         }
         stage('Update deployment repository') {
