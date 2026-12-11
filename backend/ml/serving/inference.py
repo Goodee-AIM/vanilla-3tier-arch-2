@@ -74,16 +74,9 @@ def predict_record(
 
     device = next(model.parameters()).device
 
-    image = preprocess_image(
-        image_path,
-        crop,
-        checkpoint,
-    ).to(device)
-
-    windows, (start, end), fs_hz = preprocess_sensor(
-        sensor_path,
-        checkpoint,
-    )
+    image = torch.as_tensor(preprocess_image(image_path, crop, checkpoint)).to(device)
+    windows, (start, end), fs_hz = preprocess_sensor(sensor_path, checkpoint)
+    windows = torch.as_tensor(windows)
 
     # 요청당 이미지는 한 장이므로
     # ResNet18 이미지 특징을 한 번만 계산해서 재사용합니다.
