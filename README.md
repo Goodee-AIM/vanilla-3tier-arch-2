@@ -61,7 +61,7 @@ dev의 KIND 노드 컨테이너를 실행하는 기반으로 Podman을 사용합
 - 공통 웹: https://main.lab.terminal-lab.kr
 - Jenkins: http://aim-jenkins.lab.terminal-lab.kr
 - Grafana: https://aim-grafana.lab.terminal-lab.kr
-- Registry: aim-registry.lab.terminal-lab.kr
+- Zot: https://aim-registry.lab.terminal-lab.kr
 
 웹의 외부 HTTPS 요청은 dev의 프록시 포트 8081을 거쳐
 Kubernetes Frontend NodePort 30443으로 전달됩니다.
