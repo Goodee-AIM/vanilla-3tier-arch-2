@@ -1,11 +1,9 @@
 """Convert a paired raw MATWI image and sensor CSV into model inputs."""
 import numpy as np
 import pandas as pd
-import torch
 from numpy.lib.stride_tricks import sliding_window_view
 from PIL import Image
 from scipy.ndimage import uniform_filter1d
-from torchvision import transforms
 
 SENSOR_COLUMNS = ["acc", "audio", "force_x", "force_y", "force_z", "timestamp"]
 
@@ -135,23 +133,22 @@ def hampel_filter(signal, window_size=21, n_sigmas=4):
     filtered_signal[outlier_mask] = local_median[outlier_mask]
     return filtered_signal, outlier_mask
 
-
 def preprocess_image(path, crop, checkpoint):
     with Image.open(path) as source:
         image = source.convert("RGB")
         left, top, right, bottom = crop
         if not (0 <= left < right <= image.width and 0 <= top < bottom <= image.height):
             raise ValueError(f"Crop {crop} is outside image bounds {image.size}.")
-        image = image.crop(crop)
-        transform = transforms.Compose([
-            transforms.Resize(tuple(checkpoint["image_size"]), antialias=True),
-            transforms.ToTensor(),
-            transforms.Normalize(
-                mean=[0.485, 0.456, 0.406], std=[0.229, 0.224, 0.225]
-            ),
-        ])
-        return transform(image)
 
+        height, width = map(int, checkpoint["image_size"])
+        image = image.crop(crop).resize(
+            (width, height), resample=Image.Resampling.BILINEAR
+        )
+        pixels = np.asarray(image, dtype=np.float32) / np.float32(255.0)
+
+    mean = np.array([0.485, 0.456, 0.406], dtype=np.float32)
+    std = np.array([0.229, 0.224, 0.225], dtype=np.float32)
+    return np.ascontiguousarray(((pixels - mean) / std).transpose(2, 0, 1))
 
 def preprocess_sensor(path, checkpoint):
     cutting, fs_hz, start, end = read_and_cut_sensor(path)
@@ -172,4 +169,4 @@ def preprocess_sensor(path, checkpoint):
     if not np.isfinite([mean, std]).all() or std <= 0:
         raise ValueError("Invalid training normalization statistics.")
     windows = (rms[:count * size].reshape(count, 1, size) - mean) / std
-    return torch.from_numpy(windows.astype(np.float32)), (int(start), int(end)), fs_hz
+    return windows.astype(np.float32), (int(start), int(end)), fs_hz
