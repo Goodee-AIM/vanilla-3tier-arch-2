@@ -6,38 +6,71 @@ from datetime import datetime, timezone
 from pathlib import Path
 from urllib.parse import quote
 
-from app.services.storage import get_image_path
+from io import TextIOWrapper
+
+from botocore.exceptions import ClientError
+
+from app.services.storage import (
+    get_image_path,
+    get_object_storage_object,
+    using_object_storage,
+)
 from app.services.playback_speed import PLAYBACK_RATE, scaled_elapsed_ms
 
 
 PHOTO_DURATION_MS = 2000
 
 
-def sensor_duration(path: Path) -> int:
-    """프런트 parseSensor와 같은 6열·시간순 검증을 적용합니다."""
+def _sensor_duration_from_source(source) -> int:
     first_ms = None
     previous_ms = None
-    with path.open(encoding="utf-8-sig", newline="") as source:
-        for cells in csv.reader(source, strict=True):
-            if not any(cell.strip() for cell in cells):
-                continue
-            if len(cells) != 6 or any(not cell.strip() for cell in cells[:5]):
-                raise ValueError("센서 CSV는 숫자 5열과 시간 1열이어야 합니다.")
-            if not all(math.isfinite(float(cell)) for cell in cells[:5]):
-                raise ValueError("유효하지 않은 센서 값입니다.")
-            # 프런트에서 사용하는 밀리초 정밀도와 동일하게 자릅니다.
-            stamp = datetime.fromisoformat(cells[5].strip().replace(" ", "T")[:23])
-            stamp = stamp.replace(tzinfo=timezone.utc)
-            current_ms = round(stamp.timestamp() * 1000)
-            if previous_ms is not None and current_ms < previous_ms:
-                raise ValueError("센서 시간이 역순입니다.")
-            if first_ms is None:
-                first_ms = current_ms
-            previous_ms = current_ms
+    for cells in csv.reader(source, strict=True):
+        if not any(cell.strip() for cell in cells):
+            continue
+        if len(cells) != 6 or any(not cell.strip() for cell in cells[:5]):
+            raise ValueError("센서 CSV는 숫자 5열과 시간 1열이어야 합니다.")
+        if not all(math.isfinite(float(cell)) for cell in cells[:5]):
+            raise ValueError("유효하지 않은 센서 값입니다.")
+        # 프런트에서 사용하는 밀리초 정밀도와 동일하게 자릅니다.
+        stamp = datetime.fromisoformat(cells[5].strip().replace(" ", "T")[:23])
+        stamp = stamp.replace(tzinfo=timezone.utc)
+        current_ms = round(stamp.timestamp() * 1000)
+        if previous_ms is not None and current_ms < previous_ms:
+            raise ValueError("센서 시간이 역순입니다.")
+        if first_ms is None:
+            first_ms = current_ms
+        previous_ms = current_ms
     if first_ms is None or previous_ms <= first_ms:
         raise ValueError("센서 재생 시간이 없습니다.")
     return previous_ms - first_ms
 
+
+def sensor_duration(path: Path) -> int:
+    """로컬 CSV의 검증 및 재생 시간 계산을 수행합니다."""
+    with path.open(encoding="utf-8-sig", newline="") as source:
+        return _sensor_duration_from_source(source)
+
+
+def sensor_object_duration(object_key: str) -> int:
+    """현재 저장소에서 CSV를 읽습니다. S3 연결·권한 오류는 전파합니다."""
+    if not using_object_storage():
+        return sensor_duration(get_image_path(object_key))
+
+    try:
+        response = get_object_storage_object(object_key)
+    except ClientError as exc:
+        code = str(exc.response.get("Error", {}).get("Code", ""))
+        status = exc.response.get("ResponseMetadata", {}).get("HTTPStatusCode")
+        if code in {"NoSuchKey", "NotFound", "404"} or status == 404:
+            raise FileNotFoundError(object_key) from exc
+        raise
+
+    body = response["Body"]
+    try:
+        with TextIOWrapper(body, encoding="utf-8-sig", newline="") as source:
+            return _sensor_duration_from_source(source)
+    finally:
+        body.close()
 
 def build_schedule(measurements, images_by_set):
     """서버에 존재하는 이미지와 DB 측정을 파일명으로 연결해 순서를 고정합니다."""
@@ -66,8 +99,10 @@ def build_schedule(measurements, images_by_set):
                     try:
                         if Path(sensor_name).name != sensor_name or "\\" in sensor_name:
                             raise ValueError("허용되지 않는 센서 파일명입니다.")
-                        path = get_image_path(f"sensors/set{set_number}/{sensor_name}")
-                        durations[key] = (sensor_duration(path), "sensor", None)
+                        object_key = f"sensors/set{set_number}/{sensor_name}"
+                        durations[key] = (
+                            sensor_object_duration(object_key), "sensor", None
+                        )
                     except (OSError, ValueError, csv.Error):
                         durations[key] = (
                             PHOTO_DURATION_MS, "image_only",
