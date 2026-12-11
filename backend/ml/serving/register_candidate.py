@@ -10,8 +10,6 @@ from mlflow.models import infer_signature
 
 
 BASE_DIR = Path(__file__).resolve().parent
-
-# inference.py / preprocessing.py를 top-level module로 import할 수 있게 합니다.
 sys.path.insert(0, str(BASE_DIR))
 
 from mlflow_model import CncWearPointModel
@@ -24,70 +22,67 @@ DEFAULT_EXPERIMENT_NAME = "CNC-wear-predict-type-classification"
 def main():
     parser = argparse.ArgumentParser()
 
-    parser.add_argument(
-        "--checkpoint",
-        required=True,
-        help="Path to epoch_010.pth",
-    )
+    source = parser.add_mutually_exclusive_group(required=True)
+    source.add_argument("--checkpoint", type=Path, help="Path to a PyTorch checkpoint")
+    source.add_argument("--onnx-dir", type=Path, help="Directory containing ONNX artifacts")
 
-    # No production default: the target Registry must be chosen explicitly.
-    parser.add_argument(
-        "--tracking-uri",
-        default=os.getenv("MLFLOW_TRACKING_URI"),
-    )
-
-    parser.add_argument(
-        "--experiment",
-        default=DEFAULT_EXPERIMENT_NAME,
-    )
-
-    parser.add_argument(
-        "--model-name",
-        default=DEFAULT_MODEL_NAME,
-    )
-
-    # Registering does NOT move any alias unless --alias is given.
-    # Promotion of a serving alias belongs to ml/lifecycle/model_lifecycle.py.
-    parser.add_argument(
-        "--alias",
-        default=None,
-        help="Optionally point this alias at the new version.",
-    )
-
+    parser.add_argument("--tracking-uri", default=os.getenv("MLFLOW_TRACKING_URI"))
+    parser.add_argument("--experiment", default=DEFAULT_EXPERIMENT_NAME)
+    parser.add_argument("--model-name", default=DEFAULT_MODEL_NAME)
+    parser.add_argument("--alias", help="Optionally point this alias at the new version.")
     parser.add_argument(
         "--force-alias",
         action="store_true",
         help="Allow moving an alias that already points to another version.",
     )
-
+    parser.add_argument("--batch-size", type=int, default=2)
     parser.add_argument(
-        "--batch-size",
-        type=int,
-        default=2,
+        "--requirements",
+        type=Path,
+        help="Requirements file to package. Required for PyTorch checkpoint registration.",
     )
 
     args = parser.parse_args()
 
     if not args.tracking_uri:
         parser.error("set --tracking-uri or MLFLOW_TRACKING_URI explicitly")
+    if args.batch_size < 1:
+        parser.error("--batch-size must be positive")
 
-    checkpoint_path = Path(args.checkpoint).resolve()
+    if args.onnx_dir is not None:
+        onnx_dir = args.onnx_dir.resolve()
+        artifact_paths = {
+            "image_encoder": onnx_dir / "image_encoder.onnx",
+            "sensor_fusion_heads": onnx_dir / "sensor_fusion_heads.onnx",
+            "preprocessing_metadata": onnx_dir / "metadata.json",
+        }
+        runtime = "onnxruntime"
+        inference_file = "onnx_inference.py"
+    else:
+        if args.requirements is None:
+            parser.error("--checkpoint requires --requirements with PyTorch dependencies")
 
-    if not checkpoint_path.is_file():
-        raise FileNotFoundError(
-            f"Checkpoint not found: {checkpoint_path}"
-        )
+        artifact_paths = {"checkpoint": args.checkpoint.resolve()}
+        runtime = "pytorch"
+        inference_file = "inference.py"
 
-    requirements_path = BASE_DIR / "requirements.txt"
+    for path in artifact_paths.values():
+        if not path.is_file():
+            raise FileNotFoundError(f"Model artifact not found: {path}")
 
+    artifacts = {name: str(path) for name, path in artifact_paths.items()}
+
+    requirements_path = (args.requirements or BASE_DIR / "requirements.txt").resolve()
     if not requirements_path.is_file():
-        raise FileNotFoundError(
-            f"requirements.txt not found: {requirements_path}"
-        )
+        raise FileNotFoundError(f"Requirements file not found: {requirements_path}")
 
-    mlflow.set_tracking_uri(args.tracking_uri)
-    mlflow.set_experiment(args.experiment)
+    code_paths = [
+        str(BASE_DIR / "mlflow_model.py"),
+        str(BASE_DIR / inference_file),
+        str(BASE_DIR / "preprocessing.py"),
+    ]
 
+    # Examples define the signature without running inference on placeholder files.
     input_example = pd.DataFrame(
         [
             {
@@ -100,7 +95,6 @@ def main():
             }
         ]
     )
-
     output_example = pd.DataFrame(
         [
             {
@@ -116,27 +110,19 @@ def main():
             }
         ]
     )
+    signature = infer_signature(input_example, output_example)
 
-    signature = infer_signature(
-        input_example,
-        output_example,
-    )
+    mlflow.set_tracking_uri(args.tracking_uri)
+    mlflow.set_experiment(args.experiment)
 
-    code_paths = [
-        str(BASE_DIR / "mlflow_model.py"),
-        str(BASE_DIR / "inference.py"),
-        str(BASE_DIR / "preprocessing.py"),
-    ]
-
-    with mlflow.start_run(
-        run_name="register-epoch10-candidate"
-    ) as run:
+    with mlflow.start_run(run_name=f"register-epoch10-{runtime}-candidate") as run:
         mlflow.set_tags(
             {
                 "model_role": "multitask",
                 "checkpoint_epoch": "10",
                 "deployment_status": "candidate",
                 "inference_batch_size": str(args.batch_size),
+                "runtime": runtime,
                 "dependency_pins": "pending",
             }
         )
@@ -147,48 +133,47 @@ def main():
                 batch_size=args.batch_size,
                 device="cpu",
             ),
-            artifacts={
-                "checkpoint": str(checkpoint_path),
-            },
+            artifacts=artifacts,
             code_paths=code_paths,
             registered_model_name=args.model_name,
             signature=signature,
             pip_requirements=str(requirements_path),
             metadata={
-                "checkpoint": checkpoint_path.name,
+                "runtime": runtime,
                 "batch_size": args.batch_size,
                 "device": "cpu",
             },
         )
 
         version = model_info.registered_model_version
-
         if version is None:
             raise RuntimeError(
                 "Model was logged but no registered model version was returned."
             )
 
-        client = MlflowClient()
-
         if args.alias:
-            try:
-                existing = str(
-                    client.get_model_version_by_alias(args.model_name, args.alias).version
-                )
-            except Exception:
-                existing = None
+            client = MlflowClient()
+            existing = next(
+                (
+                    str(model_version.version)
+                    for model_version in client.get_registered_model(
+                        args.model_name
+                    ).latest_versions
+                    if args.alias in (model_version.aliases or [])
+                ),
+                None,
+            )
+            # Read the alias mapping from the registered model, including older versions.
+            aliases = client.get_registered_model(args.model_name).aliases or {}
+            existing = str(aliases[args.alias]) if args.alias in aliases else None
 
             if existing not in (None, str(version)) and not args.force_alias:
                 print(
-                    f"alias '{args.alias}' already points to v{existing}; "
-                    f"left unchanged (use --force-alias or model_lifecycle.py promote)"
+                    f"alias '{args.alias}' already points to v{existing}. "
+                    "Use --force-alias or model_lifecycle.py promote to move it."
                 )
             else:
-                client.set_registered_model_alias(
-                    args.model_name,
-                    args.alias,
-                    str(version),
-                )
+                client.set_registered_model_alias(args.model_name, args.alias, str(version))
                 print(f"alias={args.alias} -> v{version}")
 
         print("MLflow registration complete")
