@@ -14,7 +14,7 @@ pipeline {
     }
 
     environment {
-        REGISTRY = 'aim-registry.lab.terminal-lab.kr'
+        REGISTRY = 'kang-zot.lab.terminal-lab.kr'
         ZOT_PUSH = credentials('zot-push')
     }
 
@@ -79,13 +79,13 @@ pipeline {
                     AUTH_DIR=$(mktemp -d)
                     trap 'rm -rf "$AUTH_DIR"' EXIT
                     printf '%s' "$ZOT_PUSH_PSW" | buildah login \
-                        --tls-verify=false \
+                        --tls-verify=true \
                         --authfile "$AUTH_DIR/auth.json" \
                         --username "$ZOT_PUSH_USR" \
-                        --password-stdin 10.250.252.210:5000
-                    buildah push --tls-verify=false \
+                        --password-stdin kang-zot.lab.terminal-lab.kr
+                    buildah push --tls-verify=true \
                         --authfile "$AUTH_DIR/auth.json" \
-                        "$IMAGE" "docker://10.250.252.210:5000/aim/${IMAGE##*/}"
+                        "$IMAGE" "docker://kang-zot.lab.terminal-lab.kr/aim/${IMAGE##*/}"
                 '''
             }
         }
@@ -101,13 +101,13 @@ pipeline {
                     AUTH_DIR=$(mktemp -d)
                     trap 'rm -rf "$AUTH_DIR"' EXIT
                     printf '%s' "$ZOT_PUSH_PSW" | buildah login \
-                        --tls-verify=false \
+                        --tls-verify=true \
                         --authfile "$AUTH_DIR/auth.json" \
                         --username "$ZOT_PUSH_USR" \
-                        --password-stdin 10.250.252.210:5000
-                    buildah push --tls-verify=false \
+                        --password-stdin kang-zot.lab.terminal-lab.kr
+                    buildah push --tls-verify=true \
                         --authfile "$AUTH_DIR/auth.json" \
-                        "$IMAGE" "docker://10.250.252.210:5000/aim/${IMAGE##*/}"
+                        "$IMAGE" "docker://kang-zot.lab.terminal-lab.kr/aim/${IMAGE##*/}"
                 '''
             }
         }
@@ -123,13 +123,13 @@ pipeline {
                     AUTH_DIR=$(mktemp -d)
                     trap 'rm -rf "$AUTH_DIR"' EXIT
                     printf '%s' "$ZOT_PUSH_PSW" | buildah login \
-                        --tls-verify=false \
+                        --tls-verify=true \
                         --authfile "$AUTH_DIR/auth.json" \
                         --username "$ZOT_PUSH_USR" \
-                        --password-stdin 10.250.252.210:5000
-                    buildah push --tls-verify=false \
+                        --password-stdin kang-zot.lab.terminal-lab.kr
+                    buildah push --tls-verify=true \
                         --authfile "$AUTH_DIR/auth.json" \
-                        "$IMAGE" "docker://10.250.252.210:5000/aim/${IMAGE##*/}"
+                        "$IMAGE" "docker://kang-zot.lab.terminal-lab.kr/aim/${IMAGE##*/}"
                 '''
             }
         }
@@ -145,13 +145,13 @@ pipeline {
                     AUTH_DIR=$(mktemp -d)
                     trap 'rm -rf "$AUTH_DIR"' EXIT
                     printf '%s' "$ZOT_PUSH_PSW" | buildah login \
-                        --tls-verify=false \
+                        --tls-verify=true \
                         --authfile "$AUTH_DIR/auth.json" \
                         --username "$ZOT_PUSH_USR" \
-                        --password-stdin 10.250.252.210:5000
-                    buildah push --tls-verify=false \
+                        --password-stdin kang-zot.lab.terminal-lab.kr
+                    buildah push --tls-verify=true \
                         --authfile "$AUTH_DIR/auth.json" \
-                        "$IMAGE" "docker://10.250.252.210:5000/aim/${IMAGE##*/}"
+                        "$IMAGE" "docker://kang-zot.lab.terminal-lab.kr/aim/${IMAGE##*/}"
                 '''
             }
         }
@@ -167,13 +167,13 @@ pipeline {
                     AUTH_DIR=$(mktemp -d)
                     trap 'rm -rf "$AUTH_DIR"' EXIT
                     printf '%s' "$ZOT_PUSH_PSW" | buildah login \
-                        --tls-verify=false \
+                        --tls-verify=true \
                         --authfile "$AUTH_DIR/auth.json" \
                         --username "$ZOT_PUSH_USR" \
-                        --password-stdin 10.250.252.210:5000
-                    buildah push --tls-verify=false \
+                        --password-stdin kang-zot.lab.terminal-lab.kr
+                    buildah push --tls-verify=true \
                         --authfile "$AUTH_DIR/auth.json" \
-                        "$IMAGE" "docker://10.250.252.210:5000/aim/${IMAGE##*/}"
+                        "$IMAGE" "docker://kang-zot.lab.terminal-lab.kr/aim/${IMAGE##*/}"
                 '''
             }
         }
@@ -182,9 +182,9 @@ pipeline {
             steps {
                 dir('deployment-repo') {
                     deleteDir()
-                    git branch: 'main',
+                    git branch: 'jikang',
                         credentialsId: 'gitea-deploy-write',
-                        url: 'http://git-aim.lab.terminal-lab.kr/aimgitea/aim-deploy.git'
+                        url: 'https://git-aim.lab.terminal-lab.kr/aimgitea/aim-deploy.git'
 
                     withCredentials([usernamePassword(
                         credentialsId: 'gitea-deploy-write',
@@ -233,7 +233,7 @@ ASKPASS
                             chmod 700 "$ASKPASS_FILE"
                             GIT_ASKPASS="$ASKPASS_FILE" \
                             GIT_TERMINAL_PROMPT=0 \
-                            git -c credential.helper= push origin HEAD:main
+                            git -c credential.helper= push origin HEAD:jikang
                         '''
                     }
                 }
