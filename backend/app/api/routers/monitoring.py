@@ -125,7 +125,7 @@ def start():
             cursor.execute("""
                 SELECT s.set_number, m.id AS measurement_id, m.image_name, m.sensor_name
                 FROM measurements AS m
-                JOIN tool_sets AS s ON s.set_id = m.set_id
+                JOIN tool_sets AS s ON s.id = m.set_id
                 WHERE s.set_number BETWEEN 4 AND 11 AND m.image_name IS NOT NULL
                 ORDER BY m.id
             """)

@@ -207,7 +207,7 @@ def _keys(row):
                 t.set_number
             FROM measurements AS m
             LEFT JOIN tool_sets AS t
-                ON m.set_id = t.set_id
+                ON m.set_id = t.id
             WHERE m.id = %s
             """,
             (measurement_id,),

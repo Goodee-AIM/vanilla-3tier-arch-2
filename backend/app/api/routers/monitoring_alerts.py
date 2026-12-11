@@ -54,7 +54,7 @@ FEED_SQL = """
         CONVERT(m.image_name USING utf8mb4) COLLATE utf8mb4_0900_ai_ci,
         CONVERT(m.sensor_name USING utf8mb4) COLLATE utf8mb4_0900_ai_ci,
         p.predicted_wear_um,
-        CONVERT(l.original_type USING utf8mb4) COLLATE utf8mb4_0900_ai_ci,
+        CONVERT(l.actual_type USING utf8mb4) COLLATE utf8mb4_0900_ai_ci,
         NULL,
         CONVERT('legacy' USING utf8mb4) COLLATE utf8mb4_0900_ai_ci,
         p.warning_threshold_um, p.danger_threshold_um,
@@ -63,7 +63,7 @@ FEED_SQL = """
     FROM alerts AS a
     JOIN predictions AS p ON p.id = a.prediction_id
     JOIN measurements AS m ON m.id = p.measurement_id
-    JOIN tool_sets AS s ON s.set_id = m.set_id
+    JOIN tool_sets AS s ON s.id = m.set_id
     LEFT JOIN wear_labels AS l ON l.measurement_id = m.id
     WHERE a.id <= %s
 """

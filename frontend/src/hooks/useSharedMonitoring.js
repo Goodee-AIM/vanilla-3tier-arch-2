@@ -186,6 +186,129 @@ export default function useSharedMonitoring(enabled, selectedSet) {
     cache.pin([sensorKey]);
   }, [enabled, sensorKey]);
 
+
+  // 다음 재생 항목 미리 준비: 현재 센서 요청을 공유하고 다음 CSV까지 파싱합니다.
+  const preloadImages = useRef(new Map());
+  const preloadCatalogs = useRef(new Map());
+  const preloadItem = selected?.measurement_id
+    ? selected
+    : Object.values(sets).find((item) => item.measurement_id);
+  const preloadSet = preloadItem?.set_number;
+  const preloadMeasurement = preloadItem?.measurement_id;
+
+  useEffect(() => {
+    if (!enabled || !sessionId || !preloadSet || !preloadMeasurement) return;
+    let disposed = false;
+    const cache = sensorCache.current;
+    if (!cache) return;
+
+    function warmImage(url) {
+      if (!url) return Promise.resolve();
+      const href = new URL(url, API_BASE).href;
+      let entry = preloadImages.current.get(href);
+      if (!entry) {
+        const image = new Image();
+        const promise = new Promise((resolve) => {
+          image.onload = () => {
+            if (image.decode) image.decode().catch(() => {}).then(resolve);
+            else resolve();
+          };
+          image.onerror = () => {
+            preloadImages.current.delete(href);
+            resolve();
+          };
+          image.src = href;
+        });
+        entry = { image, promise };
+        preloadImages.current.set(href, entry);
+        while (preloadImages.current.size > 6) {
+          preloadImages.current.delete(preloadImages.current.keys().next().value);
+        }
+      }
+      return entry.promise;
+    }
+
+    async function prepare() {
+      const catalogKey = JSON.stringify([sessionId, preloadSet]);
+      let catalog = preloadCatalogs.current.get(catalogKey);
+      if (!catalog) {
+        catalog = (async () => {
+          const images = await readMonitoringJson(
+            API_BASE, `/api/images/set${preloadSet}`,
+          );
+          const measurements = [];
+          let total;
+          do {
+            const page = await readMonitoringJson(
+              API_BASE,
+              `/api/sets/${preloadSet}/measurements?limit=500&offset=${measurements.length}`,
+            );
+            if (!Array.isArray(page.items) || !Number.isInteger(page.total)) {
+              throw new Error("미리 받기 측정 목록 형식 오류");
+            }
+            total = page.total;
+            if (!page.items.length && measurements.length < total) {
+              throw new Error("미리 받기 측정 목록이 불완전합니다.");
+            }
+            measurements.push(...page.items);
+          } while (measurements.length < total);
+
+          const byName = new Map();
+          for (const row of measurements) {
+            const stem = row.image_name?.replace(/\.[^.]+$/, "").toLowerCase();
+            if (stem && !byName.has(stem)) byName.set(stem, row);
+          }
+          return images.items.flatMap((image) => {
+            const row = byName.get(
+              image.name.replace(/\.[^.]+$/, "").toLowerCase(),
+            );
+            return row ? [{
+              ...row,
+              imageUrl: image.url,
+              sensorUrl: row.sensor_name
+                ? `/api/sensors/set${preloadSet}/${encodeURIComponent(row.sensor_name)}`
+                : null,
+            }] : [];
+          });
+        })();
+        preloadCatalogs.current.set(catalogKey, catalog);
+        catalog.catch(() => preloadCatalogs.current.delete(catalogKey));
+      }
+
+      const items = await catalog;
+      if (disposed || !items.length) return;
+      const index = items.findIndex(
+        (item) => item.measurement_id === preloadMeasurement,
+      );
+      if (index < 0) return;
+
+      async function warm(item) {
+        const tasks = [warmImage(item.imageUrl)];
+        if (item.sensorUrl) {
+          const key = JSON.stringify([sessionId, preloadSet, item.sensorUrl]);
+          tasks.push(cache.read(key, item.sensorUrl));
+        }
+        await Promise.all(tasks);
+      }
+
+      // 현재 화면의 다운로드를 우선하고 다음 항목을 준비합니다.
+      await warm(items[index]);
+      if (!disposed && items.length > 1) {
+        await warm(items[(index + 1) % items.length]);
+      }
+    }
+
+    void prepare().catch((error) => {
+      if (!disposed) console.warn("다음 항목 미리 받기 실패:", error);
+    });
+    return () => { disposed = true; };
+  }, [enabled, sessionId, preloadSet, preloadMeasurement]);
+
+  useEffect(() => () => {
+    preloadImages.current.clear();
+    preloadCatalogs.current.clear();
+  }, []);
+
   const sensor = enabled ? sensors.get(sensorKey) : null;
 
   // 서버 상태와 센서 로딩 상태를 기존 대시보드에서 사용하는 rows/elapsed/message 구조로 변환합니다.
