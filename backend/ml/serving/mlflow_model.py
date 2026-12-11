@@ -23,17 +23,27 @@ class CncWearPointModel(mlflow.pyfunc.PythonModel):
         self.checkpoint = None
 
     def load_context(self, context):
-        from inference import load_model
+        artifacts = context.artifacts
 
-        checkpoint_path = context.artifacts["checkpoint"]
+        if "checkpoint" in artifacts:
+            from inference import load_model, predict_record
+
+            self.model, self.checkpoint = load_model(
+                artifacts["checkpoint"], self.device
+            )
+            self.predict_record = predict_record
+            return
+
+        from onnx_inference import load_model, predict_record
 
         self.model, self.checkpoint = load_model(
-            checkpoint_path,
-            self.device,
+            artifacts["image_encoder"],
+            artifacts["sensor_fusion_heads"],
+            artifacts["preprocessing_metadata"],
         )
+        self.predict_record = predict_record
 
     def predict(self, context, model_input, params=None):
-        from inference import predict_record
 
         if not isinstance(model_input, pd.DataFrame):
             model_input = pd.DataFrame(model_input)
@@ -88,7 +98,7 @@ class CncWearPointModel(mlflow.pyfunc.PythonModel):
                 int(row["crop_bottom"]),
             )
 
-            result = predict_record(
+            result = self.predict_record(
                 model=self.model,
                 checkpoint=self.checkpoint,
                 image_path=image_path,
