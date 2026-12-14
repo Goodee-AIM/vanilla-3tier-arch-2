@@ -23,6 +23,14 @@ pipeline {
         stage('Detect changed applications') {
             steps {
                 script {
+                    def revision = sh(
+                        returnStdout: true,
+                        script: 'git rev-parse --short=12 HEAD'
+                    ).trim()
+                    env.IMAGE_TAG = env.BRANCH_NAME == 'main'
+                        ? "jenkins-${env.BUILD_NUMBER}"
+                        : "test-${revision}-${env.BUILD_NUMBER}"
+
                     def changed = sh(
                         returnStdout: true,
                         script: '''
@@ -73,7 +81,7 @@ pipeline {
             steps {
                 sh '''
                     set -eu
-                    IMAGE="${REGISTRY}/aim/database:jenkins-${BUILD_NUMBER}"
+                    IMAGE="${REGISTRY}/aim/database:${IMAGE_TAG}"
                     buildah bud --format docker -f database/Containerfile.db -t "$IMAGE" database
                     set +x
                     AUTH_DIR=$(mktemp -d)
@@ -95,7 +103,7 @@ pipeline {
             steps {
                 sh '''
                     set -eu
-                    IMAGE="${REGISTRY}/aim/serve:jenkins-${BUILD_NUMBER}"
+                    IMAGE="${REGISTRY}/aim/serve:${IMAGE_TAG}"
                     buildah bud --format docker -f backend/ml/serving/Containerfile.serving -t "$IMAGE" backend/ml/serving
                     set +x
                     AUTH_DIR=$(mktemp -d)
@@ -117,7 +125,7 @@ pipeline {
             steps {
                 sh '''
                     set -eu
-                    IMAGE="${REGISTRY}/aim/backend:jenkins-${BUILD_NUMBER}"
+                    IMAGE="${REGISTRY}/aim/backend:${IMAGE_TAG}"
                     buildah bud --pull=always --format docker -f backend/Containerfile.app -t "$IMAGE" backend
                     set +x
                     AUTH_DIR=$(mktemp -d)
@@ -139,7 +147,7 @@ pipeline {
             steps {
                 sh '''
                     set -eu
-                    IMAGE="${REGISTRY}/aim/frontend:jenkins-${BUILD_NUMBER}"
+                    IMAGE="${REGISTRY}/aim/frontend:${IMAGE_TAG}"
                     buildah bud --format docker -f frontend/Containerfile.frontend -t "$IMAGE" frontend
                     set +x
                     AUTH_DIR=$(mktemp -d)
@@ -161,7 +169,7 @@ pipeline {
             steps {
                 sh '''
                     set -eu
-                    IMAGE="${REGISTRY}/aim/mlflow:jenkins-${BUILD_NUMBER}"
+                    IMAGE="${REGISTRY}/aim/mlflow:${IMAGE_TAG}"
                     buildah bud --format docker -f mlflow/Containerfile.mlflow -t "$IMAGE" mlflow
                     set +x
                     AUTH_DIR=$(mktemp -d)
@@ -178,7 +186,11 @@ pipeline {
             }
         }
         stage('Update deployment repository') {
-            when { expression { env.CHANGED_IMAGES?.trim() } }
+            when {
+                expression {
+                    env.BRANCH_NAME == 'main' && env.CHANGED_IMAGES?.trim()
+                }
+            }
             steps {
                 dir('deployment-repo') {
                     deleteDir()
@@ -194,7 +206,7 @@ pipeline {
                         sh '''
                             set +x
                             set -eu
-                            TAG="jenkins-${BUILD_NUMBER}"
+                            TAG="${IMAGE_TAG}"
 
                             for component in $CHANGED_IMAGES; do
                                 case "$component" in
