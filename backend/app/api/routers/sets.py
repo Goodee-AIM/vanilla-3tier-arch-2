@@ -142,9 +142,6 @@ def get_measurements(
                 item["prediction_status"] = wear_level(item["predicted_wear_um"])
                 item["warning_threshold_um"] = float(WARNING_UM)
                 item["danger_threshold_um"] = float(DANGER_UM)
-                item["prediction_status"] = wear_level(item["predicted_wear_um"])
-                item["warning_threshold_um"] = float(WARNING_UM)
-                item["danger_threshold_um"] = float(DANGER_UM)
                 for field in ("original_wear_um", "predicted_wear_um"):
                     if item[field] is not None:
                         item[field] = float(item[field])
