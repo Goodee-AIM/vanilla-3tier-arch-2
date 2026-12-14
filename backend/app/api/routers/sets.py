@@ -20,16 +20,16 @@ def get_sets():
             cursor.execute(
                 """
                 SELECT
-                    s.set_id,
+                    s.id AS set_id,
                     s.set_number,
                     s.set_name,
                     s.material,
                     COUNT(m.id) AS measurement_count
                 FROM tool_sets AS s
-                LEFT JOIN measurements AS m ON m.set_id = s.set_id
+                LEFT JOIN measurements AS m ON m.set_id = s.id
                 WHERE s.set_number BETWEEN 4 AND 11
                 GROUP BY
-                    s.set_id, s.set_number, s.set_name, s.material
+                    s.id, s.set_number, s.set_name, s.material
                 ORDER BY s.set_number
                 """
             )
@@ -57,7 +57,7 @@ def get_measurements(
         try:
             cursor.execute(
                 """
-                SELECT set_id, set_number, set_name
+                SELECT id AS set_id, set_number, set_name
                 FROM tool_sets
                 WHERE set_number = %s
                 """,
@@ -92,15 +92,15 @@ def get_measurements(
                     m.image_path,
                     m.sensor_name,
                     m.sensor_path,
-                    m.image_id,
-                    m.sensor_id,
+                    m.source_image_id AS image_id,
+                    m.source_sensor_id AS sensor_id,
                     m.image_captured_at,
                     m.sensor_started_at,
                     m.sensor_ended_at,
                     m.status AS measurement_status,
 
-                    l.original_wear_um,
-                    l.original_type,
+                    l.actual_wear_um AS original_wear_um,
+                    l.actual_type AS original_type,
 
                     p.id AS prediction_id,
                     p.predicted_wear_um,
@@ -126,7 +126,7 @@ def get_measurements(
                 WHERE m.set_id = %s
 
                 ORDER BY
-                    COALESCE(m.image_id, m.sensor_id),
+                    COALESCE(m.source_image_id, m.source_sensor_id),
                     m.id
 
                 LIMIT %s OFFSET %s
@@ -139,9 +139,6 @@ def get_measurements(
             # 예측 마모량과 정답 마모량을 서로 구분하여 반환합니다.
             for item in items:
                 # 저장된 모델 상태와 과거 알림을 수정하지 않고 현재 판정을 반환합니다.
-                item["prediction_status"] = wear_level(item["predicted_wear_um"])
-                item["warning_threshold_um"] = float(WARNING_UM)
-                item["danger_threshold_um"] = float(DANGER_UM)
                 item["prediction_status"] = wear_level(item["predicted_wear_um"])
                 item["warning_threshold_um"] = float(WARNING_UM)
                 item["danger_threshold_um"] = float(DANGER_UM)

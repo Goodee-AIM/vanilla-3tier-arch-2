@@ -29,7 +29,7 @@ def emit_due_alerts(cursor, state, now):
     recorded = {(row["cycle_number"], row["set_number"], row["position"])
                 for row in cursor.fetchall()}
     cursor.execute("""
-        SELECT i.*, l.original_wear_um, l.original_type,
+        SELECT i.*, l.actual_wear_um AS original_wear_um, l.actual_type AS original_type,
                p.id AS prediction_id, p.predicted_wear_um,
                p.predicted_type
         FROM monitoring_items AS i
@@ -40,7 +40,7 @@ def emit_due_alerts(cursor, state, now):
             ORDER BY latest.predicted_at DESC, latest.id DESC LIMIT 1
         )
         WHERE (
-              (i.set_number BETWEEN 4 AND 9 AND l.original_wear_um >= %s)
+              (i.set_number BETWEEN 4 AND 9 AND l.actual_wear_um >= %s)
               OR (i.set_number IN (10,11) AND p.predicted_wear_um >= %s)
           )
         ORDER BY i.start_ms, i.set_number, i.position
