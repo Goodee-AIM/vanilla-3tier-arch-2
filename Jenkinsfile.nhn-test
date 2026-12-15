@@ -1,0 +1,188 @@
+pipeline {
+    agent {
+        label 'buildah'
+    }
+
+    options {
+        skipDefaultCheckout(true)
+        disableConcurrentBuilds()
+        timeout(time: 20, unit: 'MINUTES')
+    }
+
+    environment {
+        REGISTRY = '127.0.0.1:5000'
+        IMAGE_NAME = 'aim/frontend'
+    }
+
+    stages {
+
+        stage('Branch Check') {
+            steps {
+                script {
+                    echo "현재 브랜치: ${env.BRANCH_NAME}"
+
+                    if (env.BRANCH_NAME != 'feature/nhn-ci-test') {
+                        error('테스트 브랜치만 실행 가능합니다.')
+                    }
+                }
+            }
+        }
+
+        stage('Gitea Checkout') {
+            steps {
+                deleteDir()
+
+                withEnv([
+                    'GIT_CONFIG_COUNT=1',
+                    'GIT_CONFIG_KEY_0=url.http://127.0.0.1:3000/.insteadOf',
+                    'GIT_CONFIG_VALUE_0=http://gitea:3000/'
+                ]) {
+                    checkout scm
+                }
+
+                script {
+                    def revision = sh(
+                        returnStdout: true,
+                        script: 'git rev-parse --short=12 HEAD'
+                    ).trim()
+
+                    env.IMAGE_TAG =
+                        "test-nhn-${revision}-${env.BUILD_NUMBER}"
+                }
+
+                sh '''
+                    set -eu
+
+                    echo "===== Checkout 완료 ====="
+                    git log -1 --oneline
+
+                    echo "===== 빌드 대상 확인 ====="
+                    ls -lah frontend/Containerfile.frontend
+
+                    echo "===== 생성할 이미지 태그 ====="
+                    echo "$IMAGE_TAG"
+                '''
+            }
+        }
+
+        stage('Environment Check') {
+            steps {
+                sh '''
+                    set -eu
+
+                    echo "===== 실행 계정 ====="
+                    whoami
+
+                    echo "===== Buildah 버전 ====="
+                    buildah --version
+
+                    echo "===== Git 버전 ====="
+                    git --version
+
+                    echo "===== Zot 연결 확인 ====="
+                    curl --noproxy '*' -fsS --max-time 10 \
+                      http://${REGISTRY}/v2/_catalog
+
+                    echo
+                '''
+            }
+        }
+
+        stage('Build Frontend') {
+            steps {
+                sh '''
+                    set -eu
+
+                    IMAGE="${REGISTRY}/${IMAGE_NAME}:${IMAGE_TAG}"
+
+                    echo "===== Frontend 이미지 빌드 ====="
+
+                    buildah bud \
+                      --format docker \
+                      -f frontend/Containerfile.frontend \
+                      -t "$IMAGE" \
+                      frontend
+
+                    echo "===== 빌드 결과 ====="
+
+                    buildah images
+                '''
+            }
+        }
+
+        stage('Push Frontend to Zot') {
+            steps {
+                withCredentials([
+                    usernamePassword(
+                        credentialsId: 'zot-push',
+                        usernameVariable: 'ZOT_USER',
+                        passwordVariable: 'ZOT_PASSWORD'
+                    )
+                ]) {
+                    sh '''
+                        set +x
+                        set -eu
+
+                        IMAGE="${REGISTRY}/${IMAGE_NAME}:${IMAGE_TAG}"
+
+                        AUTH_DIR=$(mktemp -d)
+                        trap 'rm -rf "$AUTH_DIR"' EXIT
+
+                        echo "===== Zot 로그인 ====="
+
+                        printf '%s' "$ZOT_PASSWORD" | \
+                          buildah login \
+                          --tls-verify=false \
+                          --authfile "$AUTH_DIR/auth.json" \
+                          --username "$ZOT_USER" \
+                          --password-stdin "$REGISTRY"
+
+                        echo "===== 이미지 Push ====="
+
+                        buildah push \
+                          --tls-verify=false \
+                          --authfile "$AUTH_DIR/auth.json" \
+                          "$IMAGE" \
+                          "docker://$IMAGE"
+
+                        echo "===== Push 완료 ====="
+                    '''
+                }
+            }
+        }
+
+        stage('Verify Image') {
+            steps {
+                sh '''
+                    set -eu
+
+                    echo "===== Zot 이미지 등록 검증 ====="
+
+                    curl --noproxy '*' -fsS --max-time 15 \
+                      -H 'Accept: application/vnd.docker.distribution.manifest.v2+json, application/vnd.oci.image.manifest.v1+json' \
+                      "http://${REGISTRY}/v2/${IMAGE_NAME}/manifests/${IMAGE_TAG}" \
+                      -o /dev/null
+
+                    echo "===== 이미지 등록 성공 ====="
+                    echo "${REGISTRY}/${IMAGE_NAME}:${IMAGE_TAG}"
+                '''
+            }
+        }
+    }
+
+    post {
+        success {
+            echo 'NHN Cloud 자동 CI 성공'
+            echo "Branch: ${env.BRANCH_NAME}"
+            echo "Image: ${env.REGISTRY}/${env.IMAGE_NAME}:${env.IMAGE_TAG}"
+        }
+
+        failure {
+            echo '자동 CI 실패 - Console Output 확인'
+        }
+
+        always {
+            deleteDir()
+        }
+    }
+}
