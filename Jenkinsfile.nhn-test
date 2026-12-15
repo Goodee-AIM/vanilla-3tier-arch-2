@@ -1,4 +1,4 @@
-// NHN Cloud Webhook Auto Build Test 01
+// NHN Cloud Webhook Auto Build Test 02
 pipeline {
     agent {
         label 'buildah'
