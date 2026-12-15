@@ -1,5 +1,6 @@
 FROM ghcr.io/mlflow/mlflow:v3.18.0
 
+
 # MinIO S3 Artifact Store 연동
 RUN python -m pip install --no-cache-dir boto3
 
