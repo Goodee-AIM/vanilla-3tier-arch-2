@@ -1,189 +1,104 @@
-// NHN Cloud Webhook Auto Build Test 02
+// NHN CI: build all five images on the test branch only.
 pipeline {
-    agent {
-        label 'buildah'
-    }
-
+    agent { label 'buildah' }
     options {
         skipDefaultCheckout(true)
         disableConcurrentBuilds()
-        timeout(time: 20, unit: 'MINUTES')
+        timeout(time: 90, unit: 'MINUTES')
     }
-
     environment {
         REGISTRY = '127.0.0.1:5000'
-        IMAGE_NAME = 'aim/frontend'
+        COMPONENTS = 'database serve backend frontend mlflow'
     }
-
     stages {
-
-        stage('Branch Check') {
+        stage('Checkout test revision') {
             steps {
                 script {
-                    echo "현재 브랜치: ${env.BRANCH_NAME}"
-
-                    if (env.BRANCH_NAME != 'feature/nhn-ci-test') {
-                        error('테스트 브랜치만 실행 가능합니다.')
+                    if (env.BRANCH_NAME != 'feature/nhn-ci-test' || env.CHANGE_ID) {
+                        error('Only feature/nhn-ci-test is allowed')
                     }
                 }
-            }
-        }
-
-        stage('Gitea Checkout') {
-            steps {
                 deleteDir()
-
-                withEnv([
-                    'GIT_CONFIG_COUNT=1',
-                    'GIT_CONFIG_KEY_0=url.http://127.0.0.1:3000/.insteadOf',
-                    'GIT_CONFIG_VALUE_0=http://gitea:3000/'
-                ]) {
-                    checkout scm
-                }
-
+                checkout scm
                 script {
-                    def revision = sh(
-                        returnStdout: true,
-                        script: 'git rev-parse --short=12 HEAD'
-                    ).trim()
-
-                    env.IMAGE_TAG =
-                        "test-nhn-${revision}-${env.BUILD_NUMBER}"
+                    def rev = sh(script: 'git rev-parse --short=12 HEAD', returnStdout: true).trim()
+                    env.IMAGE_TAG = "test-nhn-${rev}-${env.BUILD_NUMBER}"
+                    echo "Test tag: ${env.IMAGE_TAG}"
                 }
-
+            }
+        }
+        stage('Preflight') {
+            steps {
                 sh '''
                     set -eu
-
-                    echo "===== Checkout 완료 ====="
                     git log -1 --oneline
-
-                    echo "===== 빌드 대상 확인 ====="
-                    ls -lah frontend/Containerfile.frontend
-
-                    echo "===== 생성할 이미지 태그 ====="
-                    echo "$IMAGE_TAG"
-                '''
-            }
-        }
-
-        stage('Environment Check') {
-            steps {
-                sh '''
-                    set -eu
-
-                    echo "===== 실행 계정 ====="
-                    whoami
-
-                    echo "===== Buildah 버전 ====="
                     buildah --version
-
-                    echo "===== Git 버전 ====="
-                    git --version
-
-                    echo "===== Zot 연결 확인 ====="
-                    curl --noproxy '*' -fsS --max-time 10 \
-                      http://${REGISTRY}/v2/_catalog
-
-                    echo
+                    df -h .
+                    curl --noproxy '*' -fsS --max-time 10 "http://$REGISTRY/v2/" -o /dev/null
+                    for f in database/Containerfile.db backend/ml/serving/Containerfile.serving backend/Containerfile.app frontend/Containerfile.frontend mlflow/Containerfile.mlflow; do
+                        test -r "$f" || { echo "Missing $f"; exit 1; }
+                    done
                 '''
             }
         }
-
-        stage('Build Frontend') {
+        stage('Build database') {
             steps {
-                sh '''
-                    set -eu
-
-                    IMAGE="${REGISTRY}/${IMAGE_NAME}:${IMAGE_TAG}"
-
-                    echo "===== Frontend 이미지 빌드 ====="
-
-                    buildah bud \
-                      --format docker \
-                      -f frontend/Containerfile.frontend \
-                      -t "$IMAGE" \
-                      frontend
-
-                    echo "===== 빌드 결과 ====="
-
-                    buildah images
-                '''
+                sh 'buildah bud --format docker -f database/Containerfile.db -t "$REGISTRY/aim/database:$IMAGE_TAG" database'
             }
         }
-
-        stage('Push Frontend to Zot') {
+        stage('Build serve') {
             steps {
-                withCredentials([
-                    usernamePassword(
-                        credentialsId: 'zot-push',
-                        usernameVariable: 'ZOT_USER',
-                        passwordVariable: 'ZOT_PASSWORD'
-                    )
-                ]) {
+                sh 'buildah bud --format docker -f backend/ml/serving/Containerfile.serving -t "$REGISTRY/aim/serve:$IMAGE_TAG" backend/ml/serving'
+            }
+        }
+        stage('Build backend') {
+            steps {
+                sh 'buildah bud --pull=always --format docker -f backend/Containerfile.app -t "$REGISTRY/aim/backend:$IMAGE_TAG" backend'
+            }
+        }
+        stage('Build frontend') {
+            steps {
+                sh 'buildah bud --format docker -f frontend/Containerfile.frontend -t "$REGISTRY/aim/frontend:$IMAGE_TAG" frontend'
+            }
+        }
+        stage('Build mlflow') {
+            steps {
+                sh 'buildah bud --format docker -f mlflow/Containerfile.mlflow -t "$REGISTRY/aim/mlflow:$IMAGE_TAG" mlflow'
+            }
+        }
+        stage('Push and verify five manifests') {
+            steps {
+                withCredentials([usernamePassword(credentialsId: 'zot-push',
+                    usernameVariable: 'ZOT_USER', passwordVariable: 'ZOT_PASSWORD')]) {
                     sh '''
                         set +x
                         set -eu
-
-                        IMAGE="${REGISTRY}/${IMAGE_NAME}:${IMAGE_TAG}"
-
-                        AUTH_DIR=$(mktemp -d)
-                        trap 'rm -rf "$AUTH_DIR"' EXIT
-
-                        echo "===== Zot 로그인 ====="
-
-                        printf '%s' "$ZOT_PASSWORD" | \
-                          buildah login \
-                          --tls-verify=false \
-                          --authfile "$AUTH_DIR/auth.json" \
-                          --username "$ZOT_USER" \
-                          --password-stdin "$REGISTRY"
-
-                        echo "===== 이미지 Push ====="
-
-                        buildah push \
-                          --tls-verify=false \
-                          --authfile "$AUTH_DIR/auth.json" \
-                          "$IMAGE" \
-                          "docker://$IMAGE"
-
-                        echo "===== Push 완료 ====="
+                        umask 077
+                        tmp=$(mktemp -d)
+                        trap 'rm -rf "$tmp"' EXIT
+                        printf '%s' "$ZOT_PASSWORD" | buildah login --tls-verify=false --authfile "$tmp/auth.json" --username "$ZOT_USER" --password-stdin "$REGISTRY"
+                        unset ZOT_PASSWORD
+                        count=0
+                        for app in $COMPONENTS; do
+                            image="$REGISTRY/aim/$app:$IMAGE_TAG"
+                            echo "PUSH $image"
+                            buildah push --tls-verify=false --authfile "$tmp/auth.json" --digestfile "$tmp/$app.digest" "$image" "docker://$image"
+                            curl --noproxy '*' -fsS --retry 2 --max-time 30 -H 'Accept: application/vnd.docker.distribution.manifest.v2+json, application/vnd.oci.image.manifest.v1+json' "http://$REGISTRY/v2/aim/$app/manifests/$IMAGE_TAG" -o "$tmp/manifest"
+                            expected=$(cat "$tmp/$app.digest")
+                            actual="sha256:$(sha256sum "$tmp/manifest" | cut -d' ' -f1)"
+                            test "$expected" = "$actual" || { echo "Digest mismatch: $image"; exit 1; }
+                            count=$((count + 1))
+                            echo "VERIFIED $count/5 $image $actual"
+                        done
+                        test "$count" -eq 5
                     '''
                 }
             }
         }
-
-        stage('Verify Image') {
-            steps {
-                sh '''
-                    set -eu
-
-                    echo "===== Zot 이미지 등록 검증 ====="
-
-                    curl --noproxy '*' -fsS --max-time 15 \
-                      -H 'Accept: application/vnd.docker.distribution.manifest.v2+json, application/vnd.oci.image.manifest.v1+json' \
-                      "http://${REGISTRY}/v2/${IMAGE_NAME}/manifests/${IMAGE_TAG}" \
-                      -o /dev/null
-
-                    echo "===== 이미지 등록 성공 ====="
-                    echo "${REGISTRY}/${IMAGE_NAME}:${IMAGE_TAG}"
-                '''
-            }
-        }
     }
-
     post {
-        success {
-            echo 'NHN Cloud 자동 CI 성공'
-            echo "Branch: ${env.BRANCH_NAME}"
-            echo "Image: ${env.REGISTRY}/${env.IMAGE_NAME}:${env.IMAGE_TAG}"
-        }
-
-        failure {
-            echo '자동 CI 실패 - Console Output 확인'
-        }
-
-        always {
-            deleteDir()
-        }
+        success { echo "5/5 verified in Zot: ${env.IMAGE_TAG}" }
+        failure { echo 'Check the first failing stage. Previously pushed test tags may remain.' }
+        always { deleteDir() }
     }
 }
