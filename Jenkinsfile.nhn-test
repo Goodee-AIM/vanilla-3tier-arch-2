@@ -1,3 +1,4 @@
+// Verify CI after reboot
 // Verify CI after Jenkins cutover
 // NHN CI: build all five images on the test branch only.
 pipeline {
