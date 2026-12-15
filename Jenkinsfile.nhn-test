@@ -34,6 +34,8 @@ pipeline {
                     git log -1 --oneline
                     buildah --version
                     df -h .
+                    command -v python3
+                    GIT_TERMINAL_PROMPT=0 git ls-remote --exit-code http://127.0.0.1:3000/aimgitea/aim-deploy.git refs/heads/main
                     curl --noproxy '*' -fsS --max-time 10 "http://$REGISTRY/v2/" -o /dev/null
                     for f in database/Containerfile.db backend/ml/serving/Containerfile.serving backend/Containerfile.app frontend/Containerfile.frontend mlflow/Containerfile.mlflow; do
                         test -r "$f" || { echo "Missing $f"; exit 1; }
@@ -95,9 +97,88 @@ pipeline {
                 }
             }
         }
+        stage('Update aim-deploy test branch') {
+            steps {
+                dir('deployment-repo') {
+                    deleteDir()
+                    sh '''#!/bin/bash
+set -euo pipefail
+export GIT_TERMINAL_PROMPT=0
+git clone --no-tags --no-checkout http://127.0.0.1:3000/aimgitea/aim-deploy.git .
+branch=feature/nhn-deploy-test
+base=origin/main
+if git show-ref --verify --quiet "refs/remotes/origin/$branch"; then
+    base="origin/$branch"
+fi
+git checkout -b "$branch" --no-track "$base"
+echo "Deployment base: $base $(git rev-parse HEAD)"
+python3 - <<'PY'
+import os, re, pathlib, subprocess
+tag = os.environ['IMAGE_TAG']
+if not re.fullmatch('test-nhn-[0-9a-f]{12,40}-[0-9]+', tag):
+    raise SystemExit('Invalid test tag')
+registry = 'aim-registry.lab.terminal-lab.kr/aim/'
+targets = {'database':'mysql','serve':'serving','backend':'backend','frontend':'frontend','mlflow':'mlflow'}
+changes = {}
+for image, stem in targets.items():
+    path = pathlib.Path('k8s', stem + '-k8s.yaml')
+    if path.is_symlink() or not path.is_file():
+        raise SystemExit('Invalid file: ' + str(path))
+    data = path.read_bytes()
+    prefix = re.escape((registry + image + ':').encode())
+    pattern = rb'(?m)^([ ]*image:[ ]*' + prefix + rb')([A-Za-z0-9_.-]+)(?=[ ]*(?:#.*)?\\r?$)'
+    matches = list(re.finditer(pattern, data))
+    if len(matches) != 1:
+        raise SystemExit('Expected exactly one image for ' + image)
+    m = matches[0]
+    old = m.group(2).decode()
+    if not re.fullmatch('jenkins-[0-9]+|test-nhn-[0-9a-f]{12,40}-[0-9]+', old):
+        raise SystemExit('Unexpected old tag in ' + str(path))
+    print(str(path), old, '->', tag)
+    changes[path] = data[:m.start(2)] + tag.encode() + data[m.end(2):]
+for path, data in changes.items():
+    path.write_bytes(data)
+subprocess.run(['git','add','--'] + [str(p) for p in changes], check=True)
+PY
+git diff --cached --stat
+if ! git diff --cached --quiet; then
+    git -c user.name='Jenkins NHN CI' -c user.email='jenkins@aim.local' commit -m "Test image tags $IMAGE_TAG"
+fi
+'''
+                    withCredentials([usernamePassword(credentialsId: 'gitea-deploy-write',
+                        usernameVariable: 'GITEA_USER', passwordVariable: 'GITEA_PASSWORD')]) {
+                        sh '''#!/bin/bash
+set +x
+set -euo pipefail
+branch=feature/nhn-deploy-test
+test "$BRANCH_NAME" = feature/nhn-ci-test
+test "$(git branch --show-current)" = "$branch"
+test "$(git remote get-url --push origin)" = http://127.0.0.1:3000/aimgitea/aim-deploy.git
+umask 077
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+cat > "$tmp/askpass" <<'ASK'
+#!/bin/sh
+case "$1" in
+    *Username*) echo "$GITEA_USER" ;;
+    *Password*) echo "$GITEA_PASSWORD" ;;
+    *) exit 1 ;;
+esac
+ASK
+chmod 700 "$tmp/askpass"
+export LC_ALL=C GIT_ASKPASS="$tmp/askpass" GIT_TERMINAL_PROMPT=0
+git -c credential.helper= -c http.followRedirects=false -c push.followTags=false push origin "HEAD:refs/heads/$branch"
+remote=$(git -c credential.helper= ls-remote --exit-code origin "refs/heads/$branch" | cut -f1)
+test "$remote" = "$(git rev-parse HEAD)"
+echo "VERIFIED aim-deploy $branch $remote $IMAGE_TAG"
+'''
+                    }
+                }
+            }
+        }
     }
     post {
-        success { echo "5/5 verified in Zot: ${env.IMAGE_TAG}" }
+        success { echo "5/5 verified in Zot and aim-deploy test branch: ${env.IMAGE_TAG}" }
         failure { echo 'Check the first failing stage. Previously pushed test tags may remain.' }
         always { deleteDir() }
     }
