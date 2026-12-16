@@ -28,27 +28,48 @@ _RETRY_TTL_SECONDS = 3600
 
 
 def _authorize_auto_prediction(request: Request) -> None:
+    # 1. 자동 추론 기능 활성화 여부 확인
     if (
         os.getenv("AUTO_PREDICTION_ENABLED", "0") != "1"
         or os.getenv("PREDICTION_API_ENABLED", "0") != "1"
     ):
-        raise HTTPException(503, "Automatic prediction is disabled")
+        raise HTTPException(
+            status_code=503,
+            detail="Automatic prediction is disabled",
+        )
 
+    # 2. 허용할 Origin 확인
     origin = os.getenv("AUTO_PREDICTION_ORIGIN", "")
     parsed = urlsplit(origin)
-    if (
-        parsed.scheme != "https"
-        or not parsed.netloc
-        or origin != f"https://{parsed.netloc}"
-    ):
-        raise HTTPException(503, "Automatic prediction origin is not configured")
 
-    # Origin/Host protects browsers from cross-site POST, not forged curl requests.
+    # 로컬 테스트 환경에서는 HTTP 허용
+    is_local_http = (
+        parsed.scheme == "http"
+        and parsed.hostname in ("localhost", "127.0.0.1")
+    )
+
+    # 운영 환경은 HTTPS, 로컬 환경은 HTTP 허용
+    is_valid_origin = (
+        (parsed.scheme == "https" or is_local_http)
+        and bool(parsed.netloc)
+        and origin == f"{parsed.scheme}://{parsed.netloc}"
+    )
+
+    if not is_valid_origin:
+        raise HTTPException(
+            status_code=503,
+            detail="Automatic prediction origin is not configured",
+        )
+
+    # 3. 브라우저 Origin 및 Host 검증
     if (
         request.headers.get("origin") != origin
         or request.headers.get("host") != parsed.netloc
     ):
-        raise HTTPException(403, "Automatic prediction origin is not allowed")
+        raise HTTPException(
+            status_code=403,
+            detail="Automatic prediction origin is not allowed",
+        )
 
 
 def _retry_signing_key() -> bytes:
