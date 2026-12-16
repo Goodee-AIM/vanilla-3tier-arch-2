@@ -1,0 +1,18 @@
+FROM python:3.11-slim
+
+WORKDIR /opt/register/serving
+
+COPY backend/ml/serving/requirements.txt ./requirements.txt
+
+RUN pip install --no-cache-dir -r requirements.txt boto3
+
+COPY backend/ml/serving/register_candidate.py .
+COPY backend/ml/serving/mlflow_model.py .
+COPY backend/ml/serving/onnx_inference.py .
+COPY backend/ml/serving/preprocessing.py .
+
+COPY mlflow/register_from_minio.py /opt/register/register_from_minio.py
+
+WORKDIR /opt/register
+
+CMD ["python", "/opt/register/register_from_minio.py"]
