@@ -17,7 +17,7 @@ pipeline {
         booleanParam(
             name: 'PUSH_MODEL_REGISTER',
             defaultValue: false,
-            description: '기존 모델 등록 이미지를 Zot Registry에 Push'
+            description: '모델 등록 이미지 빌드 및 Zot Registry Push'
         )
     }
 
@@ -304,9 +304,9 @@ pipeline {
         }
 
         // ==========================================
-        // 7. Model Register 이미지 Push
+        // 7. Model Register 이미지 빌드 및 Push
         // ==========================================
-        stage('Push model-register') {
+        stage('Build and push model-register') {
             when {
                 expression { params.PUSH_MODEL_REGISTER }
             }
@@ -317,7 +317,15 @@ pipeline {
 
                     IMAGE="${REGISTRY}/aim/model-register:onnx-v1"
 
-                    echo "Pushing existing model-register image"
+                    echo "Building model-register image"
+
+                    buildah bud \
+                        --format docker \
+                        -f mlflow/Containerfile.register \
+                        -t "$IMAGE" \
+                        .
+
+                    echo "Model-register image build completed"
 
                     set +x
 
@@ -335,6 +343,8 @@ pipeline {
                         --authfile "$AUTH_DIR/auth.json" \
                         "$IMAGE" \
                         "docker://$IMAGE"
+
+                    echo "Model-register image push completed"
                 '''
             }
         }
