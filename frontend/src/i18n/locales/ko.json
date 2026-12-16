@@ -3,7 +3,11 @@
     "title": "공구 마모 진단 대시보드"
   },
   "header": {
-    "admin": "관리자",
+    "login": "로그인",
+    "logout": "로그아웃",
+    "roleAdmin": "관리자",
+    "roleUser": "일반 사용자",
+    "admin": "관리자 페이지",
     "preview": "UI 미리보기",
     "alertHistory": "알림 이력",
     "currentAlerts": "현재 알림",
@@ -236,13 +240,10 @@
       "revoke": "{{username}} 권한 회수 완료",
       "enable": "{{username}} 차단 해제 완료"
     },
-    "sideTitle": "관리자",
+    "sideTitle": "관리자 페이지",
     "menu": {
-      "users": "사용자 권한 관리",
-      "mail": "메일 설정",
-      "logs": "작업 기록"
+      "users": "사용자 권한 관리"
     },
-    "soon": "준비 중",
     "denied": "관리자 권한이 필요합니다."
   }
 }

@@ -3,7 +3,11 @@
     "title": "Tool Wear Diagnosis Dashboard"
   },
   "header": {
-    "admin": "Admin",
+    "login": "Sign in",
+    "logout": "Sign out",
+    "roleAdmin": "Admin",
+    "roleUser": "User",
+    "admin": "Admin Console",
     "preview": "UI Preview",
     "alertHistory": "Alert History",
     "currentAlerts": "Current Alerts",
@@ -236,13 +240,10 @@
       "revoke": "{{username}} access revoked",
       "enable": "{{username}} unblocked"
     },
-    "sideTitle": "Admin",
+    "sideTitle": "Admin Console",
     "menu": {
-      "users": "User access",
-      "mail": "Mail settings",
-      "logs": "Activity log"
+      "users": "User access"
     },
-    "soon": "Soon",
     "denied": "Administrator access required."
   }
 }

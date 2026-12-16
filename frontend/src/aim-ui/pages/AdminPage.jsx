@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { hasRole } from "../../auth/session.js";
 import { ADMIN_ROLE } from "../../utils/adminUsers.js";
-import { ADMIN_MENUS, ENABLED_ADMIN_MENUS, adminMenuFromPath } from "../../utils/adminRoute.js";
+import { ADMIN_MENUS, adminMenuFromPath } from "../../utils/adminRoute.js";
 import AdminUsers from "../components/AdminUsers.jsx";
 import { Footer, Header } from "../components/shared";
 import "../styles/global.css";
@@ -45,21 +45,16 @@ export default function AdminPage() {
         <div className="admin-layout">
           <aside className="admin-side">
             <h2>{t("admin.sideTitle")}</h2>
-            {ADMIN_MENUS.map((key) => {
-              const enabled = ENABLED_ADMIN_MENUS.includes(key);
-              return (
-                <button
-                  key={key}
-                  type="button"
-                  className={`admin-menu ${menu === key ? "active" : ""}`}
-                  disabled={!enabled}
-                  onClick={() => open(key)}
-                >
-                  {t(`admin.menu.${key}`)}
-                  {!enabled && <span className="admin-menu-soon">{t("admin.soon")}</span>}
-                </button>
-              );
-            })}
+            {ADMIN_MENUS.map((key) => (
+              <button
+                key={key}
+                type="button"
+                className={`admin-menu ${menu === key ? "active" : ""}`}
+                onClick={() => open(key)}
+              >
+                {t(`admin.menu.${key}`)}
+              </button>
+            ))}
           </aside>
           {menu === "users" && <AdminUsers />}
         </div>

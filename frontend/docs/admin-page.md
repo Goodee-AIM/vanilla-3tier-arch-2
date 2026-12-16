@@ -1,12 +1,13 @@
 # 관리자 화면 (/admin)
 
-왼쪽 메뉴가 있는 관리자 화면. 첫 메뉴는 사용자 권한 관리(가입 승인). 현재 목업 데이터로 동작하고, Keycloak 연동은 다음 단계.
+왼쪽 메뉴가 있는 관리자 화면. 메뉴는 사용자 권한 관리(가입 승인) 하나. 현재 목업 데이터로 동작하고, Keycloak 연동은 다음 단계.
 
 ## 진입
-- 대시보드·알림 이력 헤더의 [관리자] 버튼 → `/admin` (`aim-admin`일 때만 표시)
+- 대시보드·알림 이력 헤더의 [관리자 페이지] 버튼 → `/admin` (`aim-admin`일 때만 표시)
 - 관리자 화면 헤더의 [전체 모니터링으로] → `/dashboard`
-- 메뉴 경로: `/admin/users`. 메일 설정, 작업 기록은 자리만 있음
-- 로그인 정보: `src/auth/session.js`. Keycloak 연동 전에는 `npm run dev`에서만 `aim-admin` 목업 사용자. 빌드 결과물에서는 [관리자] 버튼이 보이지 않고 `/admin`은 권한 없음으로 표시
+- 메뉴 경로: `/admin/users`. 메뉴 추가 시 `src/utils/adminRoute.js`의 `ADMIN_MENUS`와 `admin.menu.*` 키 추가
+- 헤더 오른쪽 로그인 상태: 아이디, 역할(관리자/일반 사용자), [로그아웃]. 비로그인 시 [로그인]
+- 로그인 정보: `src/auth/session.js`. Keycloak 연동 전에는 `npm run dev`에서만 `aim-admin` 목업 사용자(로그아웃·로그인은 sessionStorage로 흉내). 빌드 결과물에서는 로그인 상태·[로그인]·[관리자 페이지] 버튼이 보이지 않고 `/admin`은 권한 없음으로 표시
 
 ## Keycloak 설정
 | 항목 | 값 |
@@ -42,7 +43,7 @@
 - `src/admin/adminApi.js`, `adminApiMock.js`, `keycloakConfig.js`
 - `src/utils/adminUsers.js`, `src/utils/adminRoute.js`
 - `tests/adminUsers.test.js`
-- 기존 파일 수정: `src/main.jsx`(/admin 분기), `src/aim-ui/components/shared.jsx`(헤더 [관리자] 버튼), `src/i18n/locales/ko.json`, `en.json`(`admin`, `header.admin` 키)
+- 기존 파일 수정: `src/main.jsx`(/admin 분기), `src/aim-ui/components/shared.jsx`(헤더 [관리자 페이지] 버튼, 로그인 상태), 새 파일 `src/aim-ui/styles/user-status.css`, `src/i18n/locales/ko.json`, `en.json`(`admin`, `header.admin`·`login`·`logout`·`roleAdmin`·`roleUser` 키)
 
 ## 실행
 ```bash
@@ -53,7 +54,21 @@ npm run dev   # http://localhost:5173/admin
 
 ## 다음 단계
 - `src/admin/adminApiKeycloak.js` 작성 후 `adminApi.js` import 교체 (함수: `whoami`, `listUsers`, `getRealmRoles`, `addRealmRole`, `removeRealmRole`, `getUserGroups`, `addToGroup`, `removeFromGroup`, `setEnabled`)
-- `src/auth/session.js`를 `aim-frontend` 로그인 정보로 교체. `aim-admin`만 접근
+- `src/auth/session.js`의 `getSession`, `login`, `logout`, `canLogin`을 `aim-frontend` 로그인으로 교체. `aim-admin`만 접근
 - Admin API는 `aim-backend` 경유 (서비스 계정 `view-users`, `manage-users`)
 - 공개 입구에서 `/admin` 접근 제한 여부
 - 가입·승인 알림 메일 (Gmail SMTP)
+
+## 다음 단계: Grafana 패널 (2026-12-16 결정, 미구현)
+관리자 페이지에 모니터링 메뉴를 추가하고 Grafana 패널 몇 개를 iframe으로 넣는다 (대시보드 전체가 아닌 패널 단위, `/d-solo/<대시보드 uid>?panelId=<id>`).
+
+| 조건 | 내용 |
+|---|---|
+| 로그인 | Grafana를 Keycloak SSO(Generic OAuth, realm `aim`)로 연결. 관리자 페이지 로그인과 같은 계정 |
+| iframe 허용 | `grafana.ini` `[security] allow_embedding = true`, CSP `frame-ancestors`는 관리자 페이지 주소만 허용 |
+| 접근 범위 | 관리자 페이지와 Grafana 모두 VPN 전용 |
+| 패널 주소 | 대시보드·패널 uid 고정 (대시보드를 다시 만들어도 주소 유지) |
+
+- 메뉴 추가: `src/utils/adminRoute.js` `ADMIN_MENUS`, `admin.menu.*` 키
+- 패널 주소는 코드 설정 파일로 분리 (비밀 값 없음)
+- Grafana 설정 변경은 k8s 담당자와 협의

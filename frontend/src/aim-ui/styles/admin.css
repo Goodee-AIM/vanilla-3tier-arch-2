@@ -88,8 +88,6 @@ td > .admin-tag.warn { margin: 0 0 0 6px; }
   font-size: 15px; padding: 12px 14px; color: #4d5d75; border-color: transparent;
 }
 .admin-menu.active { background: #f0f5ff; border-color: #b2c7ff; color: var(--blue); font-weight: 700; }
-.admin-menu:disabled { color: #a3adbc; opacity: 1; }
-.admin-menu-soon { font-size: 12px; color: #a3adbc; }
 .admin-denied { font-size: 16px; color: #61718b; padding: 60px 0; text-align: center; }
 @media (max-width: 900px) {
   .admin-layout { grid-template-columns: 1fr; }
