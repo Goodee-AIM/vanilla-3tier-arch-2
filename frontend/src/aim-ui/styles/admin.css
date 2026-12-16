@@ -1,0 +1,51 @@
+/* 관리자 화면(/admin). 기존 global.css·alerts.css 변수와 톤을 그대로 따릅니다. */
+.admin-main { padding-top: 32px; }
+.admin-me { font-size: 11px; color: #8c98aa; }
+.admin-mock-badge { color: #b88e34; border-color: #f0dca8; background: #fff7e3; }
+.admin-card { margin-bottom: 8px; }
+.admin-tabs { display: flex; gap: 4px; padding: 0 22px; border-bottom: 1px solid #eaf0f6; }
+.admin-tab {
+  border: 0; background: none; border-bottom: 3px solid transparent;
+  padding: 16px 12px 13px; color: #8c97a9; font-weight: 500;
+  display: inline-flex; align-items: center; gap: 8px;
+}
+.admin-tab.active { color: var(--blue); border-bottom-color: var(--blue); font-weight: 700; }
+.admin-count {
+  min-width: 20px; padding: 1px 6px; border-radius: 10px; font-size: 10px;
+  background: #eef2f8; color: #7a879b; text-align: center;
+}
+.admin-tab.active .admin-count { background: var(--blue); color: #fff; }
+.admin-filters { flex-wrap: wrap; }
+.admin-search {
+  font: inherit; font-size: 12px; color: #53677f; width: 280px; max-width: 100%;
+  border: 1px solid #dee5ef; border-radius: 5px; padding: 8px 10px; background: #fff;
+}
+.admin-hint { font-size: 10px; color: #8a97ab; flex: 1; min-width: 200px; }
+.admin-actions-head { text-align: right; }
+.admin-actions { text-align: right; }
+.admin-actions .admin-button + .admin-button { margin-left: 6px; }
+.admin-empty { text-align: center; color: #96a4b9; padding: 32px 22px; }
+.admin-tag {
+  margin-left: 6px; font-size: 9px; padding: 2px 6px; border-radius: 4px;
+  background: #eaf1ff; color: #3e66c4; font-weight: 500;
+}
+.admin-tag.warn { background: #fff7e3; color: #b88e34; }
+.level-badge.admin-status.pending { background: #fff7e3; color: #b88e34; }
+.level-badge.admin-status.approved { background: #e8f6ef; color: #3f8f6a; }
+.level-badge.admin-status.disabled { background: #fff0ed; color: #c16a60; }
+.admin-button {
+  border: 1px solid var(--border); background: #fff; color: #61718b;
+  border-radius: 6px; padding: 6px 12px; font-size: 11px;
+}
+.admin-button:hover:not(:disabled) { background: #f0f5ff; border-color: #b2c7ff; }
+.admin-button.primary { background: var(--blue); border-color: var(--blue); color: #fff; }
+.admin-button.primary:hover:not(:disabled) { background: #2a59cc; border-color: #2a59cc; }
+.admin-button.danger { background: #fff; border-color: #f0c4be; color: #c16a60; }
+.admin-dialog-actions .admin-button.danger { background: #c9584c; border-color: #c9584c; color: #fff; }
+.admin-button:disabled { opacity: 0.5; cursor: default; }
+.admin-dialog p { font-size: 13px; color: #61718b; line-height: 1.7; margin: 0 0 8px; }
+.admin-dialog .admin-warn { color: #b88e34; }
+.admin-dialog-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 18px; }
+.admin-dialog-actions .admin-button { padding: 8px 16px; font-size: 12px; }
+.admin-message { color: #3f8f6a; }
+.admin-error { color: #c16a60; }

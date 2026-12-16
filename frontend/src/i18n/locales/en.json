@@ -183,5 +183,74 @@
     "restore": "Show hidden alerts",
     "latest": "Latest status by Set · shared across Sets",
     "viewAll": "View all alerts ↗"
+  },
+  "admin": {
+    "eyebrow": "ADMIN",
+    "title": "Sign-up approvals",
+    "mockBadge": "Mock data",
+    "signedInAs": "Signed in as {{username}} ({{role}})",
+    "error": "Request failed: {{message}}",
+    "tabs": {
+      "pending": "Pending",
+      "approved": "Approved",
+      "disabled": "Rejected / blocked"
+    },
+    "searchPlaceholder": "Search username, name, email",
+    "reload": "Reload",
+    "hints": {
+      "pending": "Users without a role yet. Approving adds the {{viewer}} role.",
+      "approved": "Users with the {{viewer}} role. Revoking moves them back to pending.",
+      "disabled": "Accounts that cannot sign in. Re-enabling moves them back to pending."
+    },
+    "table": {
+      "username": "Username",
+      "name": "Name",
+      "email": "Email",
+      "created": "Signed up",
+      "status": "Status",
+      "actions": "Actions"
+    },
+    "empty": "No users to show.",
+    "adminTag": "Admin",
+    "unverified": "Email not verified",
+    "status": {
+      "pending": "Pending",
+      "approved": "Approved",
+      "disabled": "Blocked"
+    },
+    "actions": {
+      "approve": "Approve",
+      "reject": "Reject",
+      "rejectApproved": "Block",
+      "revoke": "Revoke role",
+      "enable": "Re-enable"
+    },
+    "confirm": {
+      "approve": {
+        "title": "Approve sign-up",
+        "body": "Add the {{viewer}} role to {{username}}."
+      },
+      "reject": {
+        "title": "Reject / block",
+        "body": "Block sign-in for {{username}}. The account is not deleted."
+      },
+      "revoke": {
+        "title": "Revoke role",
+        "body": "Remove the {{viewer}} role from {{username}}. They return to pending."
+      },
+      "enable": {
+        "title": "Re-enable",
+        "body": "Allow {{username}} to sign in again. They return to pending."
+      },
+      "unverifiedWarn": "This user has not verified their email yet."
+    },
+    "cancel": "Cancel",
+    "ok": "Confirm",
+    "done": {
+      "approve": "{{username}}: approved.",
+      "reject": "{{username}}: blocked.",
+      "revoke": "{{username}}: role revoked.",
+      "enable": "{{username}}: re-enabled."
+    }
   }
 }
