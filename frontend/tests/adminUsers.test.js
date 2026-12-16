@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { isAdminRoute } from "../src/utils/adminRoute.js";
+import { adminMenuFromPath, isAdminRoute } from "../src/utils/adminRoute.js";
 import { shouldRenderDashboard } from "../src/utils/entryRoute.js";
 import {
   approvedRoles, availableActions, countByStatus, filterUsers, isUnassigned, userStatus,
@@ -53,4 +53,11 @@ test("filter by tab and search, newest first, and count by status", () => {
   assert.deepEqual(filterUsers(users, "pending").map((u) => u.id), ["b", "a"]);
   assert.deepEqual(filterUsers(users, "pending", "ALP").map((u) => u.id), ["a"]);
   assert.deepEqual(countByStatus(users), { pending: 2, approved: 1, disabled: 0 });
+});
+
+test("admin menu comes from the path and falls back to user access", () => {
+  assert.equal(adminMenuFromPath("/admin"), "users");
+  assert.equal(adminMenuFromPath("/admin/users"), "users");
+  assert.equal(adminMenuFromPath("/admin/mail"), "users");
+  assert.equal(adminMenuFromPath("/admin/unknown/"), "users");
 });

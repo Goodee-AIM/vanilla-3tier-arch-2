@@ -3,6 +3,7 @@
     "title": "Tool Wear Diagnosis Dashboard"
   },
   "header": {
+    "admin": "Admin",
     "preview": "UI Preview",
     "alertHistory": "Alert History",
     "currentAlerts": "Current Alerts",
@@ -185,35 +186,25 @@
     "viewAll": "View all alerts ↗"
   },
   "admin": {
-    "eyebrow": "ADMIN",
-    "title": "Sign-up approvals",
-    "mockBadge": "Mock data",
-    "signedInAs": "Signed in as {{username}} ({{role}})",
     "error": "Request failed: {{message}}",
     "tabs": {
       "pending": "Pending",
       "approved": "Approved",
-      "disabled": "Rejected / blocked"
+      "disabled": "Blocked"
     },
-    "searchPlaceholder": "Search username, name, email",
+    "search": "Username, name, email",
     "reload": "Reload",
-    "hints": {
-      "pending": "New sign-ups with the {{pendingRole}} role and {{group}} group. Approving clears the pending markers and adds the role you choose.",
-      "approved": "Users with the {{user}} or {{admin}} role. Revoking removes the role and moves them back to pending.",
-      "disabled": "Accounts that cannot sign in. Re-enabling restores their previous state (pending or approved)."
-    },
     "table": {
       "username": "Username",
       "name": "Name",
       "email": "Email",
       "created": "Signed up",
+      "access": "Access",
       "status": "Status",
-      "actions": "Actions",
-      "access": "Roles / groups"
+      "actions": "Actions"
     },
-    "empty": "No users to show.",
-    "adminTag": "Admin",
-    "unverified": "Email not verified",
+    "empty": "No users.",
+    "unverified": "Unverified",
     "status": {
       "pending": "Pending",
       "approved": "Approved",
@@ -222,43 +213,36 @@
     "actions": {
       "approve": "Approve",
       "reject": "Reject",
-      "rejectApproved": "Block",
-      "revoke": "Revoke role",
-      "enable": "Re-enable"
+      "block": "Block",
+      "revoke": "Revoke",
+      "enable": "Unblock"
     },
     "confirm": {
-      "approve": {
-        "title": "Approve sign-up",
-        "body": "Remove the {{pendingRole}} role and {{group}} group from {{username}}, and add the role selected below."
-      },
-      "reject": {
-        "title": "Reject / block",
-        "body": "Block sign-in for {{username}}. The account, roles and groups are kept."
-      },
-      "revoke": {
-        "title": "Revoke role",
-        "body": "Remove the approval role from {{username}} and give back the {{pendingRole}} role and {{group}} group."
-      },
-      "enable": {
-        "title": "Re-enable",
-        "body": "Allow {{username}} to sign in again. Their previous state is restored."
-      },
-      "unverifiedWarn": "This user has not verified their email yet.",
-      "pickRole": "Role to assign",
-      "adminWarn": "The admin role can approve and block users. Assign it to team members only."
+      "approve": "Approve",
+      "reject": "Block",
+      "revoke": "Revoke access",
+      "enable": "Unblock"
+    },
+    "role": "Role",
+    "roleName": {
+      "user": "User",
+      "admin": "Administrator"
     },
     "cancel": "Cancel",
-    "ok": "Confirm",
+    "ok": "OK",
     "done": {
-      "approve": "{{username}}: approved as {{role}}.",
-      "reject": "{{username}}: blocked.",
-      "revoke": "{{username}}: role revoked.",
-      "enable": "{{username}}: re-enabled."
+      "approve": "{{username}} approved",
+      "reject": "{{username}} blocked",
+      "revoke": "{{username}} access revoked",
+      "enable": "{{username}} unblocked"
     },
-    "noGroup": "No pending marker",
-    "roleHelp": {
-      "user": "User: dashboard access",
-      "admin": "Admin: dashboard + this admin page"
-    }
+    "sideTitle": "Admin",
+    "menu": {
+      "users": "User access",
+      "mail": "Mail settings",
+      "logs": "Activity log"
+    },
+    "soon": "Soon",
+    "denied": "Administrator access required."
   }
 }

@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { wearTypeKey } from "../../utils/wearAdvice.js";
 import { useTranslation } from "react-i18next";
 import RestartMonitoringButton from "./RestartMonitoringButton.jsx";
+import { hasRole } from "../../auth/session.js";
 
 
 export function Icon({ name }) {
@@ -85,6 +86,12 @@ export function Header({
         ) : (
           <button type="button" onClick={onDashboard}>
             ← {t("header.backToMonitoring")}
+          </button>
+        )}
+
+        {page !== "admin" && hasRole("aim-admin") && (
+          <button type="button" onClick={() => { window.location.href = "/admin"; }}>
+            {t("header.admin")}
           </button>
         )}
 

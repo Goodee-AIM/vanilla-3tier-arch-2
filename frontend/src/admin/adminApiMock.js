@@ -1,16 +1,4 @@
-// 가짜 데이터 계층 (Keycloak 연결 전).
-// 함수 이름과 반환 형식을 Keycloak Admin REST API(realm "aim")에 맞춰 두었습니다.
-// Keycloak 연결 시 같은 함수를 가진 adminApiKeycloak.js를 만들고 adminApi.js의 import만 바꿉니다.
-//   whoami()                      로그인한 관리자 (aim-frontend 토큰의 preferred_username, realm 역할)
-//   listUsers()                   GET    /admin/realms/aim/users
-//   getRealmRoles(id)             GET    /admin/realms/aim/users/{id}/role-mappings/realm
-//   addRealmRole(id, role)        POST   /admin/realms/aim/users/{id}/role-mappings/realm   [{id, name}]
-//   removeRealmRole(id, role)     DELETE /admin/realms/aim/users/{id}/role-mappings/realm   [{id, name}]
-//   getUserGroups(id)             GET    /admin/realms/aim/users/{id}/groups
-//   addToGroup(id, group)         PUT    /admin/realms/aim/users/{id}/groups/{groupId}
-//   removeFromGroup(id, group)    DELETE /admin/realms/aim/users/{id}/groups/{groupId}
-//   setEnabled(id, enabled)       PUT    /admin/realms/aim/users/{id}  {"enabled": ...}
-// (group은 이름으로 받는다. 실제 구현에서는 GET /admin/realms/aim/groups?search=<이름> 으로 id를 찾는다.)
+// 관리자 화면 목업 데이터 (Keycloak Admin REST API 응답 형식)
 const DAY = 86400000;
 const now = Date.now();
 
@@ -50,7 +38,6 @@ const add = (map, id, value) => { find(id); map[id] = [...new Set([...(map[id] |
 const remove = (map, id, value) => { find(id); map[id] = (map[id] || []).filter((item) => item !== value); return reply(null); };
 
 export const adminApiMock = {
-  source: "mock",
   whoami: () => reply({ username: "admin.demo", roles: ["aim-admin"] }),
   listUsers: () => reply(users),
   getRealmRoles: (id) => reply((roles[id] || []).map((name) => ({ name }))),
