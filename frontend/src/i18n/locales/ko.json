@@ -198,9 +198,9 @@
     "searchPlaceholder": "아이디, 이름, 이메일 검색",
     "reload": "새로고침",
     "hints": {
-      "pending": "가입 후 아직 역할이 없는 사용자입니다. 승인하면 {{viewer}} 역할이 붙습니다.",
-      "approved": "{{viewer}} 역할이 있는 사용자입니다. 회수하면 승인 대기로 돌아갑니다.",
-      "disabled": "로그인이 막힌 계정입니다. 다시 허용하면 승인 대기로 돌아갑니다."
+      "pending": "{{pendingRole}} 역할·{{group}} 그룹이 있는 신규 가입자입니다. 승인하면 대기 표시가 빠지고 선택한 역할이 붙습니다.",
+      "approved": "{{user}} 또는 {{admin}} 역할이 있는 사용자입니다. 회수하면 역할이 빠지고 승인 대기로 돌아갑니다.",
+      "disabled": "로그인이 막힌 계정입니다. 다시 허용하면 이전 상태(대기 또는 승인)로 돌아갑니다."
     },
     "table": {
       "username": "아이디",
@@ -208,7 +208,8 @@
       "email": "이메일",
       "created": "가입일",
       "status": "상태",
-      "actions": "작업"
+      "actions": "작업",
+      "access": "역할·그룹"
     },
     "empty": "표시할 사용자가 없습니다.",
     "adminTag": "관리자",
@@ -228,29 +229,36 @@
     "confirm": {
       "approve": {
         "title": "가입 승인",
-        "body": "{{username}} 님에게 {{viewer}} 역할을 붙입니다."
+        "body": "{{username}} 님의 {{pendingRole}} 역할과 {{group}} 그룹을 빼고, 아래에서 고른 역할을 붙입니다."
       },
       "reject": {
         "title": "거절·차단",
-        "body": "{{username}} 계정의 로그인을 막습니다. 계정은 삭제하지 않습니다."
+        "body": "{{username}} 계정의 로그인을 막습니다. 계정·역할·그룹은 그대로 둡니다."
       },
       "revoke": {
         "title": "역할 회수",
-        "body": "{{username}} 님의 {{viewer}} 역할을 회수합니다. 승인 대기로 돌아갑니다."
+        "body": "{{username}} 님의 승인 역할을 빼고 {{pendingRole}} 역할·{{group}} 그룹을 다시 붙입니다. 승인 대기로 돌아갑니다."
       },
       "enable": {
         "title": "다시 허용",
-        "body": "{{username}} 계정의 로그인을 다시 허용합니다. 승인 대기로 돌아갑니다."
+        "body": "{{username}} 계정의 로그인을 다시 허용합니다. 이전 상태로 돌아갑니다."
       },
-      "unverifiedWarn": "이메일 인증을 아직 하지 않은 사용자입니다."
+      "unverifiedWarn": "이메일 인증을 아직 하지 않은 사용자입니다.",
+      "pickRole": "부여할 역할",
+      "adminWarn": "관리자 역할은 가입 승인·차단 권한까지 줍니다. 팀원에게만 부여하세요."
     },
     "cancel": "취소",
     "ok": "확인",
     "done": {
-      "approve": "{{username}}: 승인했습니다.",
+      "approve": "{{username}}: {{role}} 역할로 승인했습니다.",
       "reject": "{{username}}: 차단했습니다.",
       "revoke": "{{username}}: 역할을 회수했습니다.",
       "enable": "{{username}}: 다시 허용했습니다."
+    },
+    "noGroup": "대기 표시 없음",
+    "roleHelp": {
+      "user": "일반 사용자: 대시보드 사용",
+      "admin": "관리자: 대시보드 + 이 관리자 화면"
     }
   }
 }

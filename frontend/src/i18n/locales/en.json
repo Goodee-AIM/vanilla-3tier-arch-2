@@ -198,9 +198,9 @@
     "searchPlaceholder": "Search username, name, email",
     "reload": "Reload",
     "hints": {
-      "pending": "Users without a role yet. Approving adds the {{viewer}} role.",
-      "approved": "Users with the {{viewer}} role. Revoking moves them back to pending.",
-      "disabled": "Accounts that cannot sign in. Re-enabling moves them back to pending."
+      "pending": "New sign-ups with the {{pendingRole}} role and {{group}} group. Approving clears the pending markers and adds the role you choose.",
+      "approved": "Users with the {{user}} or {{admin}} role. Revoking removes the role and moves them back to pending.",
+      "disabled": "Accounts that cannot sign in. Re-enabling restores their previous state (pending or approved)."
     },
     "table": {
       "username": "Username",
@@ -208,7 +208,8 @@
       "email": "Email",
       "created": "Signed up",
       "status": "Status",
-      "actions": "Actions"
+      "actions": "Actions",
+      "access": "Roles / groups"
     },
     "empty": "No users to show.",
     "adminTag": "Admin",
@@ -228,29 +229,36 @@
     "confirm": {
       "approve": {
         "title": "Approve sign-up",
-        "body": "Add the {{viewer}} role to {{username}}."
+        "body": "Remove the {{pendingRole}} role and {{group}} group from {{username}}, and add the role selected below."
       },
       "reject": {
         "title": "Reject / block",
-        "body": "Block sign-in for {{username}}. The account is not deleted."
+        "body": "Block sign-in for {{username}}. The account, roles and groups are kept."
       },
       "revoke": {
         "title": "Revoke role",
-        "body": "Remove the {{viewer}} role from {{username}}. They return to pending."
+        "body": "Remove the approval role from {{username}} and give back the {{pendingRole}} role and {{group}} group."
       },
       "enable": {
         "title": "Re-enable",
-        "body": "Allow {{username}} to sign in again. They return to pending."
+        "body": "Allow {{username}} to sign in again. Their previous state is restored."
       },
-      "unverifiedWarn": "This user has not verified their email yet."
+      "unverifiedWarn": "This user has not verified their email yet.",
+      "pickRole": "Role to assign",
+      "adminWarn": "The admin role can approve and block users. Assign it to team members only."
     },
     "cancel": "Cancel",
     "ok": "Confirm",
     "done": {
-      "approve": "{{username}}: approved.",
+      "approve": "{{username}}: approved as {{role}}.",
       "reject": "{{username}}: blocked.",
       "revoke": "{{username}}: role revoked.",
       "enable": "{{username}}: re-enabled."
+    },
+    "noGroup": "No pending marker",
+    "roleHelp": {
+      "user": "User: dashboard access",
+      "admin": "Admin: dashboard + this admin page"
     }
   }
 }

@@ -2,9 +2,11 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { isAdminRoute } from "../src/utils/adminRoute.js";
 import { shouldRenderDashboard } from "../src/utils/entryRoute.js";
-import { availableActions, countByStatus, filterUsers, userStatus } from "../src/utils/adminUsers.js";
+import {
+  approvedRoles, availableActions, countByStatus, filterUsers, isUnassigned, userStatus,
+} from "../src/utils/adminUsers.js";
 
-const user = (over) => ({ id: "x", username: "u", email: "u@example.com", enabled: true, roles: [], createdTimestamp: 0, ...over });
+const user = (over) => ({ id: "x", username: "u", email: "u@example.com", enabled: true, roles: [], groups: [], createdTimestamp: 0, ...over });
 
 test("only /admin paths open the admin page; existing routes are unchanged", () => {
   assert.equal(isAdminRoute("/admin"), true);
@@ -17,25 +19,36 @@ test("only /admin paths open the admin page; existing routes are unchanged", () 
   assert.equal(shouldRenderDashboard("/dashboard"), true);
 });
 
-test("status: disabled wins, then viewer/admin role means approved, otherwise pending", () => {
-  assert.equal(userStatus(user({})), "pending");
-  assert.equal(userStatus(user({ roles: ["aim-viewer"] })), "approved");
+test("status: disabled wins, then aim-user/aim-admin means approved, otherwise pending", () => {
+  assert.equal(userStatus(user({ groups: ["pending-members"] })), "pending");
+  assert.equal(userStatus(user({ roles: ["aim-pending"], groups: ["pending-members"] })), "pending");
+  assert.equal(userStatus(user({ roles: ["aim-pending", "aim-user"] })), "approved");
+  assert.equal(userStatus(user({ roles: ["aim-user"] })), "approved");
   assert.equal(userStatus(user({ roles: ["aim-admin"] })), "approved");
-  assert.equal(userStatus(user({ enabled: false, roles: ["aim-viewer"] })), "disabled");
+  assert.equal(userStatus(user({ roles: ["default-roles-aim", "offline_access"] })), "pending");
+  assert.equal(userStatus(user({ enabled: false, roles: ["aim-user"] })), "disabled");
+});
+
+test("approvedRoles ignores Keycloak default roles; unassigned = pending without the group", () => {
+  assert.deepEqual(approvedRoles(user({ roles: ["default-roles-aim", "aim-user"] })), ["aim-user"]);
+  assert.equal(isUnassigned(user({})), true);
+  assert.equal(isUnassigned(user({ groups: ["pending-members"] })), false);
+  assert.equal(isUnassigned(user({ roles: ["aim-pending"] })), false);
+  assert.equal(isUnassigned(user({ roles: ["aim-user"] })), false);
 });
 
 test("admins cannot be revoked or blocked from the page", () => {
-  assert.deepEqual(availableActions(user({})), ["approve", "reject"]);
-  assert.deepEqual(availableActions(user({ roles: ["aim-viewer"] })), ["revoke", "reject"]);
+  assert.deepEqual(availableActions(user({ groups: ["pending-members"] })), ["approve", "reject"]);
+  assert.deepEqual(availableActions(user({ roles: ["aim-user"] })), ["revoke", "reject"]);
   assert.deepEqual(availableActions(user({ roles: ["aim-admin"] })), []);
   assert.deepEqual(availableActions(user({ enabled: false })), ["enable"]);
 });
 
 test("filter by tab and search, newest first, and count by status", () => {
   const users = [
-    user({ id: "a", username: "alpha", createdTimestamp: 1 }),
-    user({ id: "b", username: "beta", createdTimestamp: 2 }),
-    user({ id: "c", username: "gamma", roles: ["aim-viewer"] }),
+    user({ id: "a", username: "alpha", groups: ["pending-members"], createdTimestamp: 1 }),
+    user({ id: "b", username: "beta", groups: ["pending-members"], createdTimestamp: 2 }),
+    user({ id: "c", username: "gamma", roles: ["aim-user"] }),
   ];
   assert.deepEqual(filterUsers(users, "pending").map((u) => u.id), ["b", "a"]);
   assert.deepEqual(filterUsers(users, "pending", "ALP").map((u) => u.id), ["a"]);

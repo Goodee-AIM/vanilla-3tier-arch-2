@@ -4,8 +4,8 @@ import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import useAdminUsers from "../../hooks/useAdminUsers.js";
 import {
-  ADMIN_ROLE, USER_TABS, VIEWER_ROLE,
-  availableActions, countByStatus, displayName, filterUsers, userStatus,
+  ADMIN_ROLE, ASSIGNABLE_ROLES, PENDING_GROUP, PENDING_ROLE, USER_ROLE, USER_TABS,
+  approvedRoles, availableActions, hasPendingRole, countByStatus, displayName, filterUsers, isUnassigned, userStatus,
 } from "../../utils/adminUsers.js";
 import { Footer, Header } from "../components/shared";
 import "../styles/global.css";
@@ -22,12 +22,13 @@ export default function AdminPage() {
   const [tab, setTab] = useState("pending");
   const [query, setQuery] = useState("");
   const [pending, setPending] = useState(null); // { action, user }
+  const [selectedRole, setSelectedRole] = useState(USER_ROLE);
   const [message, setMessage] = useState("");
   const dialogRef = useRef(null);
 
   const counts = countByStatus(users);
   const rows = filterUsers(users, tab, query);
-  const roleVars = { viewer: VIEWER_ROLE, admin: ADMIN_ROLE };
+  const roleVars = { user: USER_ROLE, admin: ADMIN_ROLE, group: PENDING_GROUP, pendingRole: PENDING_ROLE };
 
   useEffect(() => {
     const dialog = dialogRef.current;
@@ -45,8 +46,8 @@ export default function AdminPage() {
   const confirm = async () => {
     const { action, user } = pending;
     setPending(null);
-    const ok = await run(action, user);
-    if (ok) setMessage(t(`admin.done.${action}`, { username: user.username }));
+    const ok = await run(action, user, selectedRole);
+    if (ok) setMessage(t(`admin.done.${action}`, { username: user.username, role: selectedRole }));
   };
 
   const formatDate = (ts) => new Date(ts).toLocaleString(locale, {
@@ -113,15 +114,16 @@ export default function AdminPage() {
                   <th>{t("admin.table.name")}</th>
                   <th>{t("admin.table.email")}</th>
                   <th>{t("admin.table.created")}</th>
+                  <th>{t("admin.table.access")}</th>
                   <th>{t("admin.table.status")}</th>
                   <th className="admin-actions-head">{t("admin.table.actions")}</th>
                 </tr>
               </thead>
               <tbody>
                 {loading && users.length === 0 ? (
-                  <tr><td colSpan={6} className="admin-empty">{t("common.loading")}</td></tr>
+                  <tr><td colSpan={7} className="admin-empty">{t("common.loading")}</td></tr>
                 ) : rows.length === 0 ? (
-                  <tr><td colSpan={6} className="admin-empty">{t("admin.empty")}</td></tr>
+                  <tr><td colSpan={7} className="admin-empty">{t("admin.empty")}</td></tr>
                 ) : rows.map((user) => {
                   const status = userStatus(user);
                   return (
@@ -137,6 +139,12 @@ export default function AdminPage() {
                       </td>
                       <td className="row-time">{formatDate(user.createdTimestamp)}</td>
                       <td>
+                        {approvedRoles(user).map((role) => <span key={role} className="admin-tag role">{role}</span>)}
+                        {hasPendingRole(user) && <span className="admin-tag group">{PENDING_ROLE}</span>}
+                        {user.groups.includes(PENDING_GROUP) && <span className="admin-tag group">{PENDING_GROUP}</span>}
+                        {isUnassigned(user) && <span className="admin-tag warn">{t("admin.noGroup")}</span>}
+                      </td>
+                      <td>
                         <span className={`level-badge admin-status ${status}`}><i />{t(`admin.status.${status}`)}</span>
                       </td>
                       <td className="admin-actions">
@@ -146,7 +154,7 @@ export default function AdminPage() {
                             type="button"
                             className={`admin-button ${action === "approve" ? "primary" : ""} ${DANGER_ACTIONS.has(action) ? "danger" : ""}`}
                             disabled={busyId === user.id}
-                            onClick={() => setPending({ action, user })}
+                            onClick={() => { setSelectedRole(USER_ROLE); setPending({ action, user }); }}
                           >
                             {t(`admin.actions.${action}${status === "approved" && action === "reject" ? "Approved" : ""}`)}
                           </button>
@@ -169,6 +177,27 @@ export default function AdminPage() {
               <h2>{t(`admin.confirm.${pending.action}.title`)}</h2>
             </div>
             <p>{t(`admin.confirm.${pending.action}.body`, { username: pending.user.username, ...roleVars })}</p>
+            {pending.action === "approve" && (
+              <fieldset className="admin-role-picker">
+                <legend>{t("admin.confirm.pickRole")}</legend>
+                {ASSIGNABLE_ROLES.map((role) => (
+                  <label key={role} className={selectedRole === role ? "selected" : ""}>
+                    <input
+                      type="radio"
+                      name="admin-role"
+                      value={role}
+                      checked={selectedRole === role}
+                      onChange={() => setSelectedRole(role)}
+                    />
+                    <b>{role}</b>
+                    <span>{t(`admin.roleHelp.${role === ADMIN_ROLE ? "admin" : "user"}`)}</span>
+                  </label>
+                ))}
+              </fieldset>
+            )}
+            {pending.action === "approve" && selectedRole === ADMIN_ROLE && (
+              <p className="admin-warn">{t("admin.confirm.adminWarn")}</p>
+            )}
             {pending.action === "approve" && !pending.user.emailVerified && (
               <p className="admin-warn">{t("admin.confirm.unverifiedWarn")}</p>
             )}
