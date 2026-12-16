@@ -13,6 +13,12 @@ pipeline {
             defaultValue: false,
             description: '변경 여부와 관계없이 이미지 5개 전체 빌드'
         )
+
+        booleanParam(
+            name: 'PUSH_MODEL_REGISTER',
+            defaultValue: false,
+            description: '기존 모델 등록 이미지를 Zot Registry에 Push'
+        )
     }
 
     environment {
@@ -28,7 +34,6 @@ pipeline {
         stage('Detect changed applications') {
             steps {
                 script {
-                    // 일반 Pipeline Item: main 브랜치 사용
                     env.IMAGE_TAG = "jenkins-${env.BUILD_NUMBER}"
 
                     def changed = sh(
@@ -52,7 +57,6 @@ pipeline {
                     def all = params.FORCE_REBUILD ||
                               changed.contains('__BUILD_ALL__')
 
-                    // 애플리케이션별 변경 경로
                     def paths = [
                         database: 'database/',
                         serve: 'backend/ml/serving/',
@@ -71,7 +75,6 @@ pipeline {
                         }
                     }
 
-                    // 빌드 대상 환경 변수
                     env.CHANGED_IMAGES = selected.join(' ')
 
                     env.BUILD_DATABASE =
@@ -301,7 +304,43 @@ pipeline {
         }
 
         // ==========================================
-        // 7. Deployment Repository 이미지 태그 갱신
+        // 7. Model Register 이미지 Push
+        // ==========================================
+        stage('Push model-register') {
+            when {
+                expression { params.PUSH_MODEL_REGISTER }
+            }
+
+            steps {
+                sh '''
+                    set -eu
+
+                    IMAGE="${REGISTRY}/aim/model-register:onnx-v1"
+
+                    echo "Pushing existing model-register image"
+
+                    set +x
+
+                    AUTH_DIR=$(mktemp -d)
+                    trap 'rm -rf "$AUTH_DIR"' EXIT
+
+                    printf '%s' "$ZOT_PUSH_PSW" | buildah login \
+                        --tls-verify=false \
+                        --authfile "$AUTH_DIR/auth.json" \
+                        --username "$ZOT_PUSH_USR" \
+                        --password-stdin "$REGISTRY"
+
+                    buildah push \
+                        --tls-verify=false \
+                        --authfile "$AUTH_DIR/auth.json" \
+                        "$IMAGE" \
+                        "docker://$IMAGE"
+                '''
+            }
+        }
+
+        // ==========================================
+        // 8. Deployment Repository 이미지 태그 갱신
         // ==========================================
         stage('Update deployment repository') {
             when {
@@ -315,7 +354,6 @@ pipeline {
 
                     deleteDir()
 
-                    // NHN Cloud Gitea 저장소 Clone
                     git branch: 'main',
                         credentialsId: 'gitea-deploy-write',
                         url: 'http://10.10.2.12:3000/aimgitea/aim-deploy.git'
@@ -380,7 +418,6 @@ pipeline {
 
                             git commit -m "Deploy ${TAG}"
 
-                            # Gitea Push 인증
                             ASKPASS_FILE=$(mktemp)
                             trap 'rm -f "$ASKPASS_FILE"' EXIT
 
@@ -420,3 +457,4 @@ ASKPASS
         }
     }
 }
+
