@@ -3,12 +3,10 @@
 왼쪽 메뉴가 있는 관리자 화면. 메뉴는 사용자 권한 관리(가입 승인) 하나. 현재 목업 데이터로 동작하고, Keycloak 연동은 다음 단계.
 
 ## VPN 전용 (2026-12-17 결정)
-- 주소: `http://admin.aim.internal/admin` (VPN 연결 필요)
-- `nginx.conf`: Host가 `admin.aim.internal`이 아니면 `/admin` 404 → 공개 주소(aimw.duckdns.org)에서는 열리지 않음
-- 헤더 [관리자 페이지] 버튼: 빌드 결과물은 `http://admin.aim.internal/admin`, 개발 서버는 `/admin` (`dashboardConfig.js` `ADMIN_URL`, `VITE_ADMIN_URL`로 변경 가능)
+- 주소: `https://aimw.duckdns.org/admin` (공개와 같음)
+- VPN 사용자만 열림: 내부 DNS가 server-lb 사설 IP를 알려주고, server-lb Nginx가 `/admin`, `/api/admin/`을 VPN 출발지만 허용. 설정은 aim-vpn 저장소 `docs/admin-access.md`
 - 목업 데이터는 개발 서버에서만 사용, 빌드 결과물에는 들어가지 않음 (`src/admin/adminApi.js`)
-- VPN 입구(DNS, server-ci Nginx → 프론트 NodePort)는 aim-vpn 저장소에서 관리
-- 화면만 막은 것. Keycloak 연동 때 관리자 API도 `aim-admin` 토큰 + VPN 출발지로 제한
+- Keycloak 연동 때 관리자 API(`/api/admin/`)에서 `aim-admin` 검사
 
 ## 진입
 - 대시보드·알림 이력 헤더의 [관리자 페이지] 버튼 → `/admin` (`aim-admin`일 때만 표시)
