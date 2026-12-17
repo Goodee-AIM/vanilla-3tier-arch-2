@@ -63,7 +63,7 @@ FEED_SQL = """
     FROM alerts AS a
     JOIN predictions AS p ON p.id = a.prediction_id
     JOIN measurements AS m ON m.id = p.measurement_id
-    JOIN tool_sets AS s ON s.id = m.set_id
+    JOIN tool_sets AS s ON s.set_id = m.set_id
     LEFT JOIN wear_labels AS l ON l.measurement_id = m.id
     WHERE a.id <= %s
 """
