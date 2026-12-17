@@ -43,3 +43,16 @@ def approve_user(
         role_name=payload.role,
         approver_id=admin["id"],
     )
+
+# 승인 대기 회원 가입 거절
+@router.post("/{user_id}/reject")
+def reject_user(
+    user_id: UUID,
+    admin: dict = Depends(require_admin),
+):
+    keycloak = KeycloakAdmin()
+
+    return keycloak.reject_user(
+        user_id=str(user_id),
+        rejector_id=admin["id"],
+    )

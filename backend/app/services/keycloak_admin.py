@@ -181,9 +181,11 @@ class KeycloakAdmin:
             members.extend(page)
             first += len(page)
 
+        # 활성화된 일반 회원만 승인 대기 목록에 포함
         return [
             member for member in members
             if self.is_human_user(member)
+            and member.get("enabled", False) is True
         ]
 
     def list_pending_users(self):
@@ -308,4 +310,95 @@ class KeycloakAdmin:
                 "username": user.get("username"),
                 "role": role_name,
                 "status": "approved",
+            }
+
+    def reject_user(self, user_id, rejector_id):
+        """승인 대기 회원의 가입을 거절합니다."""
+
+        # 자신의 계정에 대한 가입 거절 요청 차단
+        if user_id == rejector_id:
+            raise HTTPException(
+                status_code=403,
+                detail="Self rejection is not allowed",
+            )
+
+        # 동일 프로세스 내 승인 및 거절 요청의 동시 실행 방지
+        with APPROVAL_LOCK:
+            # 승인 대기 그룹 조회
+            pending_group = self.get_pending_group()
+            pending_group_id = pending_group["id"]
+
+            # 활성화된 승인 대기 회원 조회
+            members = self.get_pending_members(
+                pending_group_id
+            )
+
+            user = next(
+                (
+                    member for member in members
+                    if member["id"] == user_id
+                ),
+                None,
+            )
+
+            # 승인 대기 상태가 아닌 회원의 거절 요청 차단
+            if user is None:
+                raise HTTPException(
+                    status_code=409,
+                    detail="User is not eligible for rejection",
+                )
+
+            # 승인 완료 그룹 목록 조회
+            approved_group_ids = {
+                self.get_group(group_name)["id"]
+                for group_name in APPROVED_GROUPS.values()
+            }
+
+            # 대상 회원의 현재 그룹 소속 확인
+            memberships = self.get_user_group_ids(user_id)
+
+            if pending_group_id not in memberships:
+                raise HTTPException(
+                    status_code=409,
+                    detail="User is no longer pending",
+                )
+
+            # 이미 승인된 회원의 계정 비활성화 차단
+            if memberships.intersection(approved_group_ids):
+                raise HTTPException(
+                    status_code=409,
+                    detail="Approved user cannot be rejected",
+                )
+
+            # 계정 비활성화를 통한 가입 거절 처리
+            self.api(
+                f"/users/{user_id}",
+                method="PUT",
+                body={
+                    "enabled": False,
+                },
+            )
+
+            # 계정 비활성화 여부 확인
+            updated_user = self.api(
+                f"/users/{user_id}"
+            )
+
+            if updated_user.get("enabled") is not False:
+                raise HTTPException(
+                    status_code=502,
+                    detail="User rejection verification failed",
+                )
+
+            # 가입 거절 처리 로그 기록
+            logger.info(
+                "Membership rejected: rejector=%s user=%s",
+                rejector_id,
+                user_id,
+            )
+
+            return {
+                "id": user_id,
+                "username": user.get("username"),
+                "status": "rejected",
             }
