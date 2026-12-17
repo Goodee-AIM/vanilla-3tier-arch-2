@@ -11,7 +11,7 @@ pipeline {
         booleanParam(
             name: 'FORCE_REBUILD',
             defaultValue: false,
-            description: '변경 여부와 관계없이 이미지 5개 전체 빌드'
+            description: '변경 여부와 관계없이 이미지 6개 전체 빌드'
         )
 
         booleanParam(
@@ -62,7 +62,8 @@ pipeline {
                         serve: 'backend/ml/serving/',
                         backend: 'backend/',
                         frontend: 'frontend/',
-                        mlflow: 'mlflow/'
+                        mlflow: 'mlflow/',
+                        keycloak: 'keycloak/'
                     ]
 
                     def selected = []
@@ -91,6 +92,9 @@ pipeline {
 
                     env.BUILD_MLFLOW =
                         selected.contains('mlflow').toString()
+
+                    env.BUILD_KEYCLOAK =
+                        selected.contains('keycloak').toString()
 
                     echo "=================================="
                     echo "IMAGE TAG: ${env.IMAGE_TAG}"
@@ -304,7 +308,49 @@ pipeline {
         }
 
         // ==========================================
-        // 7. Model Register 이미지 빌드 및 Push
+        // 7. Keycloak 이미지 빌드 및 Push
+        // ==========================================
+        stage('Build and push Keycloak') {
+            when {
+                expression {
+                    env.BUILD_KEYCLOAK == 'true'
+                }
+            }
+
+            steps {
+                sh '''
+                    set -eu
+
+                    IMAGE="${REGISTRY}/aim/keycloak:${IMAGE_TAG}"
+
+                    buildah bud \
+                        --format docker \
+                        -f keycloak/Containerfile.keycloak \
+                        -t "$IMAGE" \
+                        keycloak
+
+                    set +x
+
+                    AUTH_DIR=$(mktemp -d)
+                    trap 'rm -rf "$AUTH_DIR"' EXIT
+
+                    printf '%s' "$ZOT_PUSH_PSW" | buildah login \
+                        --tls-verify=false \
+                        --authfile "$AUTH_DIR/auth.json" \
+                        --username "$ZOT_PUSH_USR" \
+                        --password-stdin "$REGISTRY"
+
+                    buildah push \
+                        --tls-verify=false \
+                        --authfile "$AUTH_DIR/auth.json" \
+                        "$IMAGE" \
+                        "docker://$IMAGE"
+                '''
+            }
+        }
+
+        // ==========================================
+        // 8. Model Register 이미지 빌드 및 Push
         // ==========================================
         stage('Build and push model-register') {
             when {
@@ -350,7 +396,7 @@ pipeline {
         }
 
         // ==========================================
-        // 8. Deployment Repository 이미지 태그 갱신
+        // 9. Deployment Repository 이미지 태그 갱신
         // ==========================================
         stage('Update deployment repository') {
             when {
@@ -402,6 +448,19 @@ pipeline {
                                     mlflow)
                                         file=k8s/mlflow-k8s.yaml
                                         ;;
+                                    keycloak)
+                                        file=auth/keycloak-k8s.yaml
+
+                                        if [ ! -f "$file" ]; then
+                                            echo "Keycloak deployment manifest not ready"
+                                            continue
+                                        fi
+
+                                        if ! grep -Fq "image: ${REGISTRY}/aim/keycloak:" "$file"; then
+                                            echo "Initial Keycloak deployment not configured"
+                                            continue
+                                        fi
+                                        ;;
                                     *)
                                         echo "Unknown component: $component"
                                         exit 1
@@ -414,12 +473,12 @@ pipeline {
                                   "s|(image: ${REGISTRY}/aim/[^:[:space:]]+:)[^[:space:]]+|\\1${TAG}|" \
                                   "$file"
 
+                                git add -- "$file"
+
                             done
 
                             git config user.name "Jenkins"
                             git config user.email "jenkins@aim.local"
-
-                            git add k8s/
 
                             if git diff --cached --quiet; then
                                 echo "배포 태그 변경 없음"
