@@ -1,3 +1,5 @@
+from app.api.routers.admin_users import router as admin_users_router
+from app.api.routers.auth import router as auth_router
 import asyncio
 import os
 from contextlib import asynccontextmanager
@@ -57,7 +59,7 @@ app.add_middleware(
     CORSMiddleware,
     allow_origins=get_cors_origins(),
     allow_methods=["GET", "POST", "PATCH"],
-    allow_headers=["Content-Type", "X-Monitoring-Control-Token"],
+    allow_headers=["Content-Type", "Authorization", "X-Monitoring-Control-Token"],
     allow_credentials=False,
 )
 
@@ -79,3 +81,7 @@ app.include_router(measurements_router)
 app.include_router(auto_prediction_router)
 app.include_router(prediction_auth_router)
 app.include_router(predictions_router)
+
+app.include_router(auth_router)
+
+app.include_router(admin_users_router)
