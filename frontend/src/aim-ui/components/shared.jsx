@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { wearTypeKey } from "../../utils/wearAdvice.js";
 import { useTranslation } from "react-i18next";
 import RestartMonitoringButton from "./RestartMonitoringButton.jsx";
+import { ADMIN_URL, SHOW_RESTART_BUTTON } from "../../dashboardConfig.js";
 import { canLogin, getSession, hasRole, login, logout } from "../../auth/session.js";
 import "../styles/user-status.css";
 
@@ -91,7 +92,7 @@ export function Header({
         )}
 
         {page !== "admin" && hasRole("aim-admin") && (
-          <button type="button" onClick={() => { window.location.href = "/admin"; }}>
+          <button type="button" onClick={() => { window.location.href = ADMIN_URL; }}>
             {t("header.admin")}
           </button>
         )}
@@ -153,7 +154,7 @@ export function Footer({
         CNC WearPoint | (팀장)구민석, 강지인, 김정훈, 신상석, 오성일
       </span>
 
-      {page === "dashboard" && showRestart && (
+      {page === "dashboard" && showRestart && SHOW_RESTART_BUTTON && (
         <RestartMonitoringButton />
       )}
 

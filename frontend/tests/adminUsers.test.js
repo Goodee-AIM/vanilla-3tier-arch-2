@@ -61,3 +61,13 @@ test("admin menu comes from the path and falls back to user access", () => {
   assert.equal(adminMenuFromPath("/admin/mail"), "users");
   assert.equal(adminMenuFromPath("/admin/unknown/"), "users");
 });
+
+test("public nginx serves /admin only for the VPN host", async () => {
+  const { readFileSync } = await import("node:fs");
+  const conf = readFileSync(new URL("../nginx.conf", import.meta.url), "utf8");
+  const block = conf.match(/location \^~ \/admin \{[\s\S]*?\n {4}\}/)?.[0];
+  assert.ok(block, "admin location block is missing");
+  assert.match(block, /\$host != "admin\.aim\.internal"/);
+  assert.match(block, /return 404;/);
+  assert.ok(conf.indexOf("location ^~ /admin") < conf.indexOf("location / {"));
+});

@@ -2,6 +2,14 @@
 
 왼쪽 메뉴가 있는 관리자 화면. 메뉴는 사용자 권한 관리(가입 승인) 하나. 현재 목업 데이터로 동작하고, Keycloak 연동은 다음 단계.
 
+## VPN 전용 (2026-12-17 결정)
+- 주소: `http://admin.aim.internal/admin` (VPN 연결 필요)
+- `nginx.conf`: Host가 `admin.aim.internal`이 아니면 `/admin` 404 → 공개 주소(aimw.duckdns.org)에서는 열리지 않음
+- 헤더 [관리자 페이지] 버튼: 빌드 결과물은 `http://admin.aim.internal/admin`, 개발 서버는 `/admin` (`dashboardConfig.js` `ADMIN_URL`, `VITE_ADMIN_URL`로 변경 가능)
+- 목업 데이터는 개발 서버에서만 사용, 빌드 결과물에는 들어가지 않음 (`src/admin/adminApi.js`)
+- VPN 입구(DNS, server-ci Nginx → 프론트 NodePort)는 aim-vpn 저장소에서 관리
+- 화면만 막은 것. Keycloak 연동 때 관리자 API도 `aim-admin` 토큰 + VPN 출발지로 제한
+
 ## 진입
 - 대시보드·알림 이력 헤더의 [관리자 페이지] 버튼 → `/admin` (`aim-admin`일 때만 표시)
 - 관리자 화면 헤더의 [전체 모니터링으로] → `/dashboard`
@@ -51,6 +59,11 @@ npm ci
 node --test tests/*.test.js
 npm run dev   # http://localhost:5173/admin
 ```
+
+## 대시보드 [분석 시작] 버튼 (2026-12-16)
+- 화면에서만 숨김. 코드(`RestartMonitoringButton.jsx`)와 서버 API(`POST /api/monitoring/restart`)는 그대로
+- 다시 표시: 빌드 시 `VITE_SHOW_RESTART_BUTTON=1` (`src/dashboardConfig.js` `SHOW_RESTART_BUTTON`)
+- 버튼을 숨겨도 API는 열려 있음. 권한 제한은 Keycloak 연동 때 검토
 
 ## 다음 단계
 - `src/admin/adminApiKeycloak.js` 작성 후 `adminApi.js` import 교체 (함수: `whoami`, `listUsers`, `getRealmRoles`, `addRealmRole`, `removeRealmRole`, `getUserGroups`, `addToGroup`, `removeFromGroup`, `setEnabled`)
