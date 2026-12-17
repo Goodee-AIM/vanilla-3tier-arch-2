@@ -1,16 +1,26 @@
-// Keycloak 연동 전: 개발 서버에서만 목업 사용, 빌드 결과물에는 목업 데이터를 넣지 않음
+// 관리자 API. 백엔드(/api/admin/)가 Keycloak을 대신 호출. Keycloak 주소가 없는 개발 서버에서는 목업
+import { API_BASE } from "../dashboardConfig.js";
+import { authFetch, isMockMode } from "../auth/session.js";
+import { pendingList } from "../utils/adminUsers.js";
 import { adminApiMock } from "./adminApiMock.js";
 
-const notConnected = () => Promise.reject(new Error("Keycloak not connected"));
+async function call(method, path, body) {
+  const response = await authFetch(new URL(path, API_BASE), {
+    method,
+    headers: body ? { "Content-Type": "application/json" } : undefined,
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  if (!response.ok) throw new Error(`HTTP ${response.status}`);
+  const text = await response.text();
+  return text ? JSON.parse(text) : null;
+}
 
-export const adminApi = import.meta.env.DEV ? adminApiMock : {
-  whoami: notConnected,
-  listUsers: notConnected,
-  getRealmRoles: notConnected,
-  addRealmRole: notConnected,
-  removeRealmRole: notConnected,
-  getUserGroups: notConnected,
-  addToGroup: notConnected,
-  removeFromGroup: notConnected,
-  setEnabled: notConnected,
+const userPath = (id, action) => `/api/admin/users/${encodeURIComponent(id)}/${action}`;
+
+const backendApi = {
+  listPending: () => call("GET", "/api/admin/users/pending").then(pendingList),
+  approve: (id, role) => call("POST", userPath(id, "approve"), { role }),
+  reject: (id) => call("POST", userPath(id, "reject")),
 };
+
+export const adminApi = isMockMode() ? adminApiMock : backendApi;

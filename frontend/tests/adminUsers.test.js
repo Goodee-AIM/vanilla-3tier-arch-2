@@ -1,12 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { adminMenuFromPath, isAdminRoute } from "../src/utils/adminRoute.js";
-import { shouldRenderDashboard } from "../src/utils/entryRoute.js";
-import {
-  approvedRoles, availableActions, countByStatus, filterUsers, isUnassigned, userStatus,
-} from "../src/utils/adminUsers.js";
-
-const user = (over) => ({ id: "x", username: "u", email: "u@example.com", enabled: true, roles: [], groups: [], createdTimestamp: 0, ...over });
+import { isLoginRoute, loginNext, shouldRenderDashboard } from "../src/utils/entryRoute.js";
+import { displayName, filterUsers, pendingList } from "../src/utils/adminUsers.js";
 
 test("only /admin paths open the admin page; existing routes are unchanged", () => {
   assert.equal(isAdminRoute("/admin"), true);
@@ -19,46 +15,41 @@ test("only /admin paths open the admin page; existing routes are unchanged", () 
   assert.equal(shouldRenderDashboard("/dashboard"), true);
 });
 
-test("status: disabled wins, then aim-user/aim-admin means approved, otherwise pending", () => {
-  assert.equal(userStatus(user({ groups: ["pending-members"] })), "pending");
-  assert.equal(userStatus(user({ roles: ["aim-pending"], groups: ["pending-members"] })), "pending");
-  assert.equal(userStatus(user({ roles: ["aim-pending", "aim-user"] })), "approved");
-  assert.equal(userStatus(user({ roles: ["aim-user"] })), "approved");
-  assert.equal(userStatus(user({ roles: ["aim-admin"] })), "approved");
-  assert.equal(userStatus(user({ roles: ["default-roles-aim", "offline_access"] })), "pending");
-  assert.equal(userStatus(user({ enabled: false, roles: ["aim-user"] })), "disabled");
+test("/login is the login entry; next only allows same-site paths", () => {
+  assert.equal(isLoginRoute("/login"), true);
+  assert.equal(isLoginRoute("/login/"), true);
+  assert.equal(isLoginRoute("/loginx"), false);
+  assert.equal(isLoginRoute("/keycloak/realms/aim"), false);
+  assert.equal(loginNext(""), "/dashboard");
+  assert.equal(loginNext("?next=/admin"), "/admin");
+  assert.equal(loginNext("?next=https://evil.example"), "/dashboard");
+  assert.equal(loginNext("?next=//evil.example"), "/dashboard");
+  assert.equal(loginNext("?next=/\\evil.example"), "/dashboard");
 });
 
-test("approvedRoles ignores Keycloak default roles; unassigned = pending without the group", () => {
-  assert.deepEqual(approvedRoles(user({ roles: ["default-roles-aim", "aim-user"] })), ["aim-user"]);
-  assert.equal(isUnassigned(user({})), true);
-  assert.equal(isUnassigned(user({ groups: ["pending-members"] })), false);
-  assert.equal(isUnassigned(user({ roles: ["aim-pending"] })), false);
-  assert.equal(isUnassigned(user({ roles: ["aim-user"] })), false);
+test("pending list accepts an array or { users } and fills missing fields", () => {
+  const raw = { id: "a", username: "kim", createdTimestamp: 5 };
+  assert.deepEqual(pendingList([raw]), pendingList({ users: [raw] }));
+  assert.deepEqual(pendingList(null), []);
+  const [user] = pendingList([{ id: "b", username: "lee", emailVerified: false }]);
+  assert.equal(user.email, "");
+  assert.equal(user.emailVerified, false);
+  assert.equal(user.createdTimestamp, 0);
 });
 
-test("admins cannot be revoked or blocked from the page", () => {
-  assert.deepEqual(availableActions(user({ groups: ["pending-members"] })), ["approve", "reject"]);
-  assert.deepEqual(availableActions(user({ roles: ["aim-user"] })), ["revoke", "reject"]);
-  assert.deepEqual(availableActions(user({ roles: ["aim-admin"] })), []);
-  assert.deepEqual(availableActions(user({ enabled: false })), ["enable"]);
-});
-
-test("filter by tab and search, newest first, and count by status", () => {
-  const users = [
-    user({ id: "a", username: "alpha", groups: ["pending-members"], createdTimestamp: 1 }),
-    user({ id: "b", username: "beta", groups: ["pending-members"], createdTimestamp: 2 }),
-    user({ id: "c", username: "gamma", roles: ["aim-user"] }),
-  ];
-  assert.deepEqual(filterUsers(users, "pending").map((u) => u.id), ["b", "a"]);
-  assert.deepEqual(filterUsers(users, "pending", "ALP").map((u) => u.id), ["a"]);
-  assert.deepEqual(countByStatus(users), { pending: 2, approved: 1, disabled: 0 });
+test("search and newest first", () => {
+  const users = pendingList([
+    { id: "a", username: "alpha", lastName: "김", firstName: "민준", createdTimestamp: 1 },
+    { id: "b", username: "beta", createdTimestamp: 2 },
+  ]);
+  assert.deepEqual(filterUsers(users).map((u) => u.id), ["b", "a"]);
+  assert.deepEqual(filterUsers(users, "ALP").map((u) => u.id), ["a"]);
+  assert.deepEqual(filterUsers(users, "김민준").map((u) => u.id), ["a"]);
+  assert.equal(displayName(users[0]), "김민준");
 });
 
 test("admin menu comes from the path and falls back to user access", () => {
   assert.equal(adminMenuFromPath("/admin"), "users");
   assert.equal(adminMenuFromPath("/admin/users"), "users");
-  assert.equal(adminMenuFromPath("/admin/mail"), "users");
   assert.equal(adminMenuFromPath("/admin/unknown/"), "users");
 });
-

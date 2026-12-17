@@ -61,6 +61,7 @@ td > .admin-tag.warn { margin: 0 0 0 6px; }
 .admin-dialog .modal-head { margin-bottom: 12px; }
 .admin-dialog .modal-head h2 { font-size: 20px; }
 .admin-dialog p { font-size: 15px; color: #4d5d75; margin: 0; }
+.admin-dialog p.admin-note { font-size: 14px; color: #c16a60; margin-top: 8px; }
 .admin-role-picker { border: 0; padding: 0; margin: 18px 0 0; display: grid; gap: 8px; }
 .admin-role-picker legend { font-size: 14px; color: #8190a7; margin-bottom: 8px; padding: 0; }
 .admin-role-picker label {
