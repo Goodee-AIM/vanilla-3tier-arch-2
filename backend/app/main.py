@@ -13,6 +13,7 @@ from app.api.routers.sets import router as sets_router
 from app.api.routers.sensors import router as sensors_router
 
 from app.api.routers.measurements import router as measurements_router
+from app.api.routers.dataset_registration import router as dataset_registration_router
 from app.api.routers.auto_prediction import router as auto_prediction_router
 from app.api.routers.predictions import (
     router as predictions_router,
@@ -76,6 +77,7 @@ app.include_router(historical_reinfer_router)
 app.include_router(manual_inputs_router)
 
 app.include_router(measurements_router)
+app.include_router(dataset_registration_router)
 app.include_router(auto_prediction_router)
 app.include_router(prediction_auth_router)
 app.include_router(predictions_router)
