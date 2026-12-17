@@ -1,3 +1,339 @@
+"""Dataset registration from the canonical MATWI labels.csv.
+
+The labels file is the single source of truth for image/sensor pairing and
+ground-truth wear labels. MinIO can invoke /minio-event when labels.csv is
+uploaded; the same registration routine is also available through an
+administrative HTTP endpoint.
+"""
+import csv
+import io
+import logging
+import os
+from pathlib import PurePosixPath
+from urllib.parse import unquote_plus
+
+from botocore.exceptions import ClientError
+from fastapi import APIRouter, Header, HTTPException
+from pydantic import BaseModel, Field
+
+from app.core.database import get_connection
+from app.services.storage import (
+    get_image_path,
+    get_object_storage_object,
+    list_object_names,
+    using_object_storage,
+)
+from app.api.routers.measurements import validate_sensor_csv
+
+logger = logging.getLogger(__name__)
+
+router = APIRouter(
+    prefix="/api/measurements/datasets",
+    tags=["Dataset 등록"],
+)
+
+DEFAULT_LABELS_KEY = "labels/labels.csv"
+REQUIRED_LABEL_COLUMNS = {
+    "Set", "ImageName", "SensorName", "ImageID", "SensorID", "wear", "type",
+}
+
+
+class DatasetPair(BaseModel):
+    image_name: str = Field(min_length=1, max_length=255)
+    sensor_name: str = Field(min_length=1, max_length=255)
+
+
+class DatasetRegistrationRequest(BaseModel):
+    set_number: int = Field(ge=4, le=11)
+    pairs: list[DatasetPair] = Field(min_length=1, max_length=500)
+
+
+class LabelsRegistrationRequest(BaseModel):
+    set_number: int = Field(ge=4, le=11)
+    labels_key: str = Field(default=DEFAULT_LABELS_KEY, min_length=1, max_length=1024)
+
+
+def _read_object(key: str) -> bytes:
+    if not using_object_storage():
+        path = get_image_path(key)
+        if not path.is_file():
+            raise FileNotFoundError(key)
+        return path.read_bytes()
+
+    response = get_object_storage_object(key)
+    body = response["Body"]
+    try:
+        return body.read()
+    finally:
+        body.close()
+
+
+def _safe_key(value: str) -> str:
+    key = value.replace("\\", "/")
+    path = PurePosixPath(key)
+    if not key or path.is_absolute() or ".." in path.parts:
+        raise HTTPException(422, "유효하지 않은 Object Storage 경로입니다.")
+    return path.as_posix()
+
+
+def _parse_set(value: str) -> int | None:
+    value = (value or "").strip()
+    if value.lower().startswith("set"):
+        value = value[3:].strip()
+    try:
+        number = int(float(value))
+    except (TypeError, ValueError):
+        return None
+    return number
+
+
+def _parse_int(value: str, column: str, line: int) -> int | None:
+    value = (value or "").strip()
+    if not value:
+        return None
+    try:
+        number = int(float(value))
+    except (TypeError, ValueError):
+        raise HTTPException(422, f"labels.csv {line}행의 {column} 값이 정수가 아닙니다.")
+    return number
+
+
+def _load_labels(labels_key: str, set_number: int) -> list[dict]:
+    try:
+        raw = _read_object(labels_key)
+    except (FileNotFoundError, ClientError) as exc:
+        raise HTTPException(404, f"labels.csv를 찾을 수 없습니다: {labels_key}") from exc
+    except Exception as exc:
+        raise HTTPException(502, "Object Storage에서 labels.csv를 읽지 못했습니다.") from exc
+
+    try:
+        text = raw.decode("utf-8-sig")
+        reader = csv.DictReader(io.StringIO(text))
+        columns = set(reader.fieldnames or [])
+        missing = REQUIRED_LABEL_COLUMNS - columns
+        if missing:
+            raise HTTPException(422, f"labels.csv 필수 컬럼 누락: {sorted(missing)}")
+
+        selected = []
+        for line, row in enumerate(reader, start=2):
+            row_set = _parse_set(row.get("Set", ""))
+            if row_set != set_number:
+                continue
+
+            image_name = (row.get("ImageName") or "").strip()
+            sensor_name = (row.get("SensorName") or "").strip()
+            wear_text = (row.get("wear") or "").strip()
+            wear_type = (row.get("type") or "").strip()
+
+            if not image_name or not sensor_name:
+                raise HTTPException(422, f"labels.csv {line}행에 ImageName 또는 SensorName이 없습니다.")
+            if PurePosixPath(image_name).name != image_name or "/" in image_name or "\\" in image_name:
+                raise HTTPException(422, f"labels.csv {line}행의 ImageName은 파일명이어야 합니다.")
+            if PurePosixPath(sensor_name).name != sensor_name or "/" in sensor_name or "\\" in sensor_name:
+                raise HTTPException(422, f"labels.csv {line}행의 SensorName은 파일명이어야 합니다.")
+            try:
+                wear = float(wear_text)
+            except (TypeError, ValueError):
+                raise HTTPException(422, f"labels.csv {line}행의 wear 값이 숫자가 아닙니다.")
+            if wear < 0:
+                raise HTTPException(422, f"labels.csv {line}행의 wear 값은 음수일 수 없습니다.")
+            if not wear_type:
+                raise HTTPException(422, f"labels.csv {line}행의 type 값이 없습니다.")
+
+            selected.append({
+                "image_name": image_name,
+                "sensor_name": sensor_name,
+                "image_id": _parse_int(row.get("ImageID", ""), "ImageID", line),
+                "sensor_id": _parse_int(row.get("SensorID", ""), "SensorID", line),
+                "wear": wear,
+                "type": wear_type,
+            })
+    except UnicodeDecodeError as exc:
+        raise HTTPException(422, "labels.csv는 UTF-8 또는 UTF-8 BOM 인코딩이어야 합니다.") from exc
+    except csv.Error as exc:
+        raise HTTPException(422, f"labels.csv 형식이 올바르지 않습니다: {exc}") from exc
+
+    if not selected:
+        raise HTTPException(404, f"labels.csv에 Set {set_number} 데이터가 없습니다.")
+
+    seen = set()
+    for row in selected:
+        identity = (row["image_name"].casefold(), row["sensor_name"].casefold())
+        if identity in seen:
+            raise HTTPException(422, "labels.csv에 중복된 이미지·센서 매핑이 있습니다.")
+        seen.add(identity)
+    return selected
+
+
+def _prepare_rows(set_number: int, labels_key: str) -> list[dict]:
+    rows = _load_labels(_safe_key(labels_key), set_number)
+    image_prefix = f"images/set{set_number}/original"
+    sensor_prefix = f"sensors/set{set_number}"
+
+    try:
+        image_names = set(list_object_names(image_prefix))
+        sensor_names = set(list_object_names(sensor_prefix))
+    except Exception as exc:
+        raise HTTPException(502, "Object Storage 파일 목록을 조회하지 못했습니다.") from exc
+
+    prepared = []
+    missing = []
+    for row in rows:
+        image_name, sensor_name = row["image_name"], row["sensor_name"]
+        if image_name not in image_names:
+            missing.append(f"이미지 없음: {image_name}")
+            continue
+        if sensor_name not in sensor_names:
+            missing.append(f"센서 파일 없음: {sensor_name}")
+            continue
+
+        image_key = f"{image_prefix}/{image_name}"
+        sensor_key = f"{sensor_prefix}/{sensor_name}"
+        try:
+            sensor_data = _read_object(sensor_key)
+            _, sensor_started_at, sensor_ended_at = validate_sensor_csv(sensor_data)
+        except Exception as exc:
+            missing.append(f"센서 CSV 검증 실패: {sensor_name} ({exc})")
+            continue
+
+        row.update({
+            "measurement_key": f"set{set_number}:{image_name}:{sensor_name}",
+            "image_path": image_key,
+            "sensor_path": sensor_key,
+            "sensor_started_at": sensor_started_at,
+            "sensor_ended_at": sensor_ended_at,
+        })
+        prepared.append(row)
+
+    if missing:
+        # Fail closed: do not partially register an incomplete Set.
+        preview = "; ".join(missing[:10])
+        suffix = f" 외 {len(missing) - 10}건" if len(missing) > 10 else ""
+        raise HTTPException(422, f"Set {set_number} 파일 검증 실패. DB 등록은 수행하지 않았습니다: {preview}{suffix}")
+    return prepared
+
+
+def _insert_prepared(set_number: int, prepared: list[dict]) -> dict:
+    connection = get_connection()
+    created, existing, labels_created = [], [], 0
+    try:
+        cursor = connection.cursor(dictionary=True)
+        try:
+            cursor.execute("SELECT set_id FROM tool_sets WHERE set_number = %s", (set_number,))
+            tool_set = cursor.fetchone()
+            if tool_set is None:
+                raise HTTPException(404, f"tool_sets에 Set {set_number}가 등록되어 있지 않습니다.")
+
+            for item in prepared:
+                cursor.execute(
+                    """SELECT id FROM measurements
+                       WHERE set_id = %s AND measurement_key = %s""",
+                    (tool_set["set_id"], item["measurement_key"]),
+                )
+                found = cursor.fetchone()
+                if found:
+                    measurement_id = found["id"]
+                    existing.append({"measurement_id": measurement_id, "measurement_key": item["measurement_key"]})
+                else:
+                    cursor.execute(
+                        """INSERT INTO measurements (
+                               set_id, source_type, measurement_key,
+                               image_name, image_path, sensor_name, sensor_path,
+                               image_id, sensor_id, sensor_started_at, sensor_ended_at, status
+                           ) VALUES (%s, 'dataset', %s, %s, %s, %s, %s, %s, %s, %s, %s, 'ready')""",
+                        (
+                            tool_set["set_id"], item["measurement_key"],
+                            item["image_name"], item["image_path"],
+                            item["sensor_name"], item["sensor_path"],
+                            item["image_id"], item["sensor_id"],
+                            item["sensor_started_at"], item["sensor_ended_at"],
+                        ),
+                    )
+                    measurement_id = cursor.lastrowid
+                    created.append({"measurement_id": measurement_id, "measurement_key": item["measurement_key"]})
+
+                # Existing labels are never overwritten. The legacy explicit-pair
+                # endpoint has no ground-truth values, so it must not create an
+                # empty wear_labels row.
+                if item.get("wear") is not None and item.get("type"):
+                    cursor.execute("SELECT id FROM wear_labels WHERE measurement_id = %s", (measurement_id,))
+                    if cursor.fetchone() is None:
+                        cursor.execute(
+                            """INSERT INTO wear_labels (measurement_id, original_wear_um, original_type)
+                               VALUES (%s, %s, %s)""",
+                            (measurement_id, item["wear"], item["type"]),
+                        )
+                        labels_created += 1
+
+            connection.commit()
+        except HTTPException:
+            connection.rollback()
+            raise
+        except Exception:
+            connection.rollback()
+            raise
+        finally:
+            cursor.close()
+    finally:
+        connection.close()
+
+    return {
+        "set_number": set_number,
+        "total_rows": len(prepared),
+        "created_count": len(created),
+        "existing_count": len(existing),
+        "wear_labels_created": labels_created,
+        "created": created,
+        "existing": existing,
+    }
+
+
+@router.post("/register")
+def register_dataset(request: DatasetRegistrationRequest):
+    """Backward-compatible explicit-pair registration endpoint."""
+    image_prefix = f"images/set{request.set_number}/original"
+    sensor_prefix = f"sensors/set{request.set_number}"
+    try:
+        image_names = set(list_object_names(image_prefix))
+        sensor_names = set(list_object_names(sensor_prefix))
+    except Exception as exc:
+        raise HTTPException(502, "Object Storage 파일 목록을 조회하지 못했습니다.") from exc
+
+    prepared = []
+    seen = set()
+    for pair in request.pairs:
+        image_name, sensor_name = pair.image_name, pair.sensor_name
+        if PurePosixPath(image_name).name != image_name or PurePosixPath(sensor_name).name != sensor_name:
+            raise HTTPException(422, "파일명만 입력할 수 있습니다.")
+        if image_name not in image_names:
+            raise HTTPException(404, f"Dataset 이미지가 없습니다: {image_name}")
+        if sensor_name not in sensor_names:
+            raise HTTPException(404, f"Dataset 센서 파일이 없습니다: {sensor_name}")
+        identity = (image_name.casefold(), sensor_name.casefold())
+        if identity in seen:
+            raise HTTPException(422, "요청에 중복된 이미지·센서 쌍이 있습니다.")
+        seen.add(identity)
+        sensor_key = f"{sensor_prefix}/{sensor_name}"
+        try:
+            _, started, ended = validate_sensor_csv(_read_object(sensor_key))
+        except Exception as exc:
+            raise HTTPException(422, f"센서 CSV 검증 실패 ({sensor_name}): {exc}") from exc
+        prepared.append({
+            "image_name": image_name, "sensor_name": sensor_name,
+            "measurement_key": f"set{request.set_number}:{image_name}:{sensor_name}",
+            "image_path": f"{image_prefix}/{image_name}", "sensor_path": sensor_key,
+            "sensor_started_at": started, "sensor_ended_at": ended,
+            "image_id": None, "sensor_id": None, "wear": None, "type": None,
+        })
+    return _insert_prepared(request.set_number, prepared)
+
+
+@router.post("/register-from-labels")
+def register_from_labels(request: LabelsRegistrationRequest):
+    """Register every row for one Set using the canonical labels.csv mapping."""
+    prepared = _prepare_rows(request.set_number, request.labels_key)
+    return _insert_prepared(request.set_number, prepared)
+
 
 @router.post("/minio-event")
 async def minio_event(
@@ -44,12 +380,10 @@ async def minio_event(
             ignored_records += 1
             continue
 
-        # 통합 labels.csv를 기준으로 Set별 독립 등록
         for set_number in range(4, 12):
             try:
                 prepared = _prepare_rows(set_number, key)
                 result = _insert_prepared(set_number, prepared)
-
                 processed_sets.append(result)
 
             except HTTPException as exc:
@@ -73,7 +407,6 @@ async def minio_event(
                     })
                     continue
 
-                # 인증, DB 연결 등 예상하지 못한 시스템 오류는 전달
                 raise
 
             except Exception:
