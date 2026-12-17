@@ -126,7 +126,12 @@ def _load_labels(labels_key: str, set_number: int) -> list[dict]:
             wear_type = (row.get("type") or "").strip()
 
             if not image_name or not sensor_name:
-                raise HTTPException(422, f"labels.csv {line}행에 ImageName 또는 SensorName이 없습니다.")
+                logging.warning(
+                    "Skipping empty pair in labels.csv: line=%s, set=%s",
+                    line,
+                    set_number,
+                )
+                continue
             if PurePosixPath(image_name).name != image_name or "/" in image_name or "\\" in image_name:
                 raise HTTPException(422, f"labels.csv {line}행의 ImageName은 파일명이어야 합니다.")
             if PurePosixPath(sensor_name).name != sensor_name or "/" in sensor_name or "\\" in sensor_name:
@@ -380,7 +385,7 @@ async def minio_event(
             ignored_records += 1
             continue
 
-        for set_number in range(4, 12):
+        for set_number in (11,):
             try:
                 prepared = _prepare_rows(set_number, key)
                 result = _insert_prepared(set_number, prepared)
