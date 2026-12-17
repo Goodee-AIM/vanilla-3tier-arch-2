@@ -1,0 +1,543 @@
+
+/* ==========================================
+   AIM Keycloak Login Theme
+   Keycloak 26.8.2 / PatternFly 5
+   ========================================== */
+
+/* 1. Font and design tokens */
+
+@font-face {
+    font-family: AIMMono;
+    src: url("../fonts/aim-bold.ttf") format("truetype");
+    font-weight: 700;
+    font-display: swap;
+}
+
+:root {
+    --aim-blue: #0750e8;
+    --aim-header: #263c62;
+    --aim-text: #111111;
+    --aim-muted: #53647a;
+    --aim-background: #f5f7fb;
+    --aim-border: #e2e7ef;
+    --aim-white: #ffffff;
+    --aim-header-height: 78px;
+    --aim-font: -apple-system, BlinkMacSystemFont,
+        "Segoe UI", "Noto Sans KR", sans-serif;
+}
+
+
+/* 2. Base layout */
+
+* {
+    box-sizing: border-box;
+}
+
+html.login-pf {
+    height: auto !important;
+    min-height: 100%;
+    background: var(--aim-background);
+    color-scheme: light;
+}
+
+body#keycloak-bg {
+    margin: 0;
+    height: auto !important;
+    min-height: 100vh;
+    min-height: 100dvh;
+    display: flex;
+    flex-direction: column;
+    overflow-y: auto !important;
+    background: var(--aim-background);
+    color: var(--aim-text);
+    font-family: var(--aim-font);
+}
+
+a {
+    color: var(--aim-blue);
+}
+
+a:focus-visible,
+.pf-v5-c-button:focus-visible {
+    outline: 2px solid var(--aim-blue);
+    outline-offset: 3px;
+}
+
+
+/* 3. Header */
+
+.aim-topbar {
+    position: static;
+    flex: 0 0 auto;
+    min-height: var(--aim-header-height);
+    padding: 12px 3.3%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    background: var(--aim-white);
+    border-bottom: 1px solid var(--aim-border);
+}
+
+.aim-brand {
+    display: inline-flex;
+    align-items: center;
+    gap: 16px;
+    text-decoration: none !important;
+}
+
+.aim-logo {
+    color: var(--aim-blue);
+    font-family: AIMMono, monospace;
+    font-size: 30px;
+    font-weight: 700;
+    letter-spacing: 1px;
+}
+
+.aim-brand-separator {
+    color: #b8c3d4;
+    font-size: 23px;
+}
+
+.aim-brand-name {
+    color: var(--aim-header);
+    font-size: 16px;
+    font-weight: 600;
+}
+
+.aim-language-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 82px;
+    min-height: 40px;
+    padding: 8px 16px;
+    border: 1px solid #d8deea;
+    background: var(--aim-white);
+    color: var(--aim-header);
+    font-family: var(--aim-font);
+    font-size: 15px;
+    font-weight: 400;
+    text-decoration: none !important;
+    white-space: nowrap;
+}
+
+.aim-language-button:hover {
+    background: var(--aim-background);
+    border-color: var(--aim-blue);
+    color: var(--aim-blue);
+}
+
+
+/* 4. Independent AIM layout */
+
+#aim-layout {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-start;
+    width: 100%;
+    min-width: 0;
+    height: auto;
+    flex: 0 0 auto;
+    padding: 36px 24px 20px;
+    background: var(--aim-background);
+}
+
+#aim-container {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    width: 520px;
+    inline-size: 520px;
+    max-width: 100%;
+    max-inline-size: 100%;
+    min-width: 0;
+    height: auto;
+    margin: 0 auto;
+    gap: 26px;
+}
+
+#aim-card {
+    display: block;
+    width: 100%;
+    inline-size: 100%;
+    max-width: 100%;
+    max-inline-size: 100%;
+    min-width: 0;
+    height: auto;
+    background: var(--aim-white);
+    border: 1px solid var(--aim-border);
+    border-radius: 0;
+    box-shadow: 0 4px 16px rgba(38, 60, 98, 0.04);
+    overflow: visible;
+}
+
+
+/* 5. Hero branding */
+
+.aim-hero {
+    text-align: center;
+    width: 100%;
+}
+
+.aim-hero-logo {
+    color: var(--aim-blue);
+    font-family: AIMMono, monospace;
+    font-size: 42px;
+    font-weight: 700;
+    letter-spacing: 2px;
+    line-height: 1.2;
+}
+
+.aim-hero-title {
+    margin-top: 4px;
+    font-size: 20px;
+    font-weight: 700;
+    color: var(--aim-blue);
+}
+
+.aim-hero-description {
+    margin: 6px 0 0;
+    font-size: 14px;
+    color: var(--aim-muted);
+}
+
+
+/* 6. Card content */
+
+#aim-card .pf-v5-c-login__main-header {
+    padding: 28px 36px 10px !important;
+}
+
+#aim-card .pf-v5-c-login__main-body {
+    padding: 8px 36px 28px !important;
+}
+
+#aim-card .pf-v5-c-login__main-footer {
+    min-height: 0 !important;
+}
+
+#kc-page-title {
+    margin: 0;
+    font-family: var(--aim-font);
+    font-size: 24px;
+    font-weight: 700;
+    line-height: 1.4;
+    color: var(--aim-header);
+}
+
+.aim-login-description {
+    margin: 0 0 22px;
+    font-size: 14px;
+    line-height: 1.6;
+    color: var(--aim-muted);
+    word-break: keep-all;
+}
+
+
+/* 7. Form fields */
+
+#aim-card .pf-v5-c-form {
+    width: 100%;
+}
+
+#kc-form-login {
+    --pf-v5-c-form--GridGap: 18px;
+    row-gap: 18px !important;
+}
+
+.pf-v5-c-form__group {
+    min-width: 0;
+}
+
+.pf-v5-c-form__group-label {
+    padding-bottom: 6px;
+}
+
+.pf-v5-c-form__label-text {
+    font-family: var(--aim-font);
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--aim-header);
+}
+
+.pf-v5-c-form-control {
+    min-height: 42px;
+    border-radius: 0 !important;
+}
+
+#kc-form-login .pf-v5-c-form-control,
+#kc-register-form .pf-v5-c-form-control {
+    min-height: 44px;
+    border: 1px solid #d8deea;
+    background: var(--aim-white);
+}
+
+#kc-form-login .pf-v5-c-form-control.pf-m-error,
+#kc-register-form .pf-v5-c-form-control.pf-m-error {
+    border-color: #c9190b;
+}
+
+.pf-v5-c-form-control input,
+.pf-v5-c-form-control select {
+    font-family: var(--aim-font);
+    font-size: 15px;
+}
+
+.pf-v5-c-form-control:focus-within {
+    outline: 2px solid #98bdff;
+    outline-offset: 1px;
+}
+
+.pf-v5-c-input-group .pf-v5-c-button.pf-m-control {
+    min-height: 44px;
+    border-radius: 0;
+}
+
+
+/* 8. Buttons */
+
+.pf-v5-c-button {
+    font-family: var(--aim-font);
+    border-radius: 0 !important;
+}
+
+.pf-v5-c-button.pf-m-primary {
+    min-height: 46px;
+    background: var(--aim-blue);
+    color: var(--aim-white);
+    font-size: 15px;
+    font-weight: 600;
+}
+
+.pf-v5-c-button.pf-m-primary:hover {
+    background: #0340c2;
+}
+
+#kc-login {
+    width: 100%;
+    min-height: 46px;
+    margin-top: 4px;
+    font-size: 15px;
+}
+
+
+/* 9. Registration link */
+
+#kc-info {
+    margin-top: 8px !important;
+    padding: 18px 0 0 !important;
+    background: var(--aim-white);
+    border-top: 1px solid var(--aim-border);
+}
+
+#kc-info-wrapper {
+    padding: 0 !important;
+}
+
+#kc-registration {
+    font-size: 14px;
+    line-height: 1.6;
+    text-align: center;
+    color: var(--aim-muted);
+    word-break: keep-all;
+}
+
+#kc-registration a {
+    display: inline-block;
+    white-space: nowrap;
+    margin-left: 6px;
+    font-weight: 600;
+}
+
+
+/* 10. Registration page */
+
+body[data-page-id^="login-register"] #aim-container {
+    width: 640px;
+    inline-size: 640px;
+    max-width: 100%;
+    gap: 0;
+}
+
+body[data-page-id^="login-register"] #aim-layout {
+    padding-top: 32px;
+}
+
+body[data-page-id^="login-register"] .aim-hero {
+    display: none !important;
+}
+
+.aim-register-description {
+    margin: 0 0 16px;
+    font-size: 14px;
+    line-height: 1.5;
+    color: var(--aim-muted);
+}
+
+.aim-approval-notice {
+    padding: 12px 16px;
+    margin-bottom: 20px;
+    background: #edf4ff;
+    border-left: 3px solid var(--aim-blue);
+    border-radius: 0;
+    font-size: 14px;
+    line-height: 1.6;
+    word-break: keep-all;
+}
+
+.aim-approval-notice strong {
+    color: var(--aim-blue);
+}
+
+.aim-approval-notice p {
+    margin: 5px 0 0;
+    font-size: 14px;
+    color: var(--aim-muted);
+}
+
+#kc-register-form {
+    width: 100%;
+    --pf-v5-c-form--GridGap: 14px;
+    row-gap: 14px !important;
+}
+
+#kc-register-form .pf-v5-c-form__group {
+    min-width: 0;
+    margin: 0;
+}
+
+#kc-register-form .pf-v5-c-form-control {
+    min-height: 42px;
+    border-radius: 0 !important;
+}
+
+#kc-register-form .pf-v5-c-button.pf-m-primary {
+    width: 100%;
+    min-height: 46px;
+    margin-top: 6px;
+}
+
+
+/* 11. First name and last name columns */
+
+@media (min-width: 601px) {
+    #kc-register-form:has(> .pf-v5-c-form__group #firstName):has(> .pf-v5-c-form__group #lastName) {
+        display: grid !important;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        column-gap: 16px;
+    }
+
+    #kc-register-form:has(> .pf-v5-c-form__group #firstName):has(> .pf-v5-c-form__group #lastName) > * {
+        grid-column: 1 / -1;
+    }
+
+    #kc-register-form > .pf-v5-c-form__group:has(#firstName),
+    #kc-register-form > .pf-v5-c-form__group:has(#lastName) {
+        grid-column: auto;
+    }
+}
+
+
+/* 12. Home link and footer */
+
+.aim-home-link {
+    position: static;
+    flex: 0 0 auto;
+    display: block;
+    margin: 4px auto 28px;
+    padding: 8px;
+    color: var(--aim-muted);
+    text-decoration: none;
+    font-size: 14px;
+}
+
+.aim-home-link:hover {
+    color: var(--aim-blue);
+    text-decoration: underline;
+}
+
+.aim-footer {
+    position: static;
+    flex: 0 0 auto;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    min-height: 42px;
+    margin-top: auto;
+    padding: 10px 3.3%;
+    background: var(--aim-white);
+    border-top: 1px solid var(--aim-border);
+    color: var(--aim-muted);
+    font-size: 12px;
+}
+
+
+/* 13. Mobile responsive layout */
+
+@media (max-width: 600px) {
+    .aim-topbar {
+        min-height: 64px;
+        padding: 10px 16px;
+    }
+
+    .aim-logo {
+        font-size: 25px;
+    }
+
+    .aim-brand {
+        gap: 8px;
+    }
+
+    .aim-brand-name {
+        font-size: 12px;
+    }
+
+    .aim-language-button {
+        min-width: 64px;
+        min-height: 36px;
+        padding: 6px 10px;
+        font-size: 13px;
+    }
+
+    #aim-layout {
+        padding: 24px 16px 16px;
+    }
+
+    #aim-container {
+        width: 100%;
+        inline-size: 100%;
+        gap: 20px;
+    }
+
+    body[data-page-id^="login-register"] #aim-container {
+        width: 100%;
+        inline-size: 100%;
+    }
+
+    #aim-card .pf-v5-c-login__main-header {
+        padding: 24px 20px 10px !important;
+    }
+
+    #aim-card .pf-v5-c-login__main-body {
+        padding: 8px 20px 24px !important;
+    }
+
+    .aim-hero-logo {
+        font-size: 36px;
+    }
+
+    .aim-hero-title {
+        font-size: 18px;
+    }
+
+    #kc-register-form {
+        grid-template-columns: 1fr !important;
+    }
+
+    .aim-footer {
+        flex-wrap: wrap;
+    }
+}
