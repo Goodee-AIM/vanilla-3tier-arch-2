@@ -7,6 +7,7 @@
     "logout": "Sign out",
     "roleAdmin": "Admin",
     "roleUser": "User",
+    "rolePending": "Pending",
     "admin": "Admin Console",
     "preview": "UI Preview",
     "alertHistory": "Alert History",
@@ -191,11 +192,6 @@
   },
   "admin": {
     "error": "Request failed: {{message}}",
-    "tabs": {
-      "pending": "Pending",
-      "approved": "Approved",
-      "disabled": "Blocked"
-    },
     "search": "Username, name, email",
     "reload": "Reload",
     "table": {
@@ -203,29 +199,17 @@
       "name": "Name",
       "email": "Email",
       "created": "Signed up",
-      "access": "Access",
-      "status": "Status",
       "actions": "Actions"
     },
-    "empty": "No users.",
+    "empty": "No users waiting for approval.",
     "unverified": "Unverified",
-    "status": {
-      "pending": "Pending",
-      "approved": "Approved",
-      "disabled": "Blocked"
-    },
     "actions": {
       "approve": "Approve",
-      "reject": "Reject",
-      "block": "Block",
-      "revoke": "Revoke",
-      "enable": "Unblock"
+      "reject": "Reject"
     },
     "confirm": {
-      "approve": "Approve",
-      "reject": "Block",
-      "revoke": "Revoke access",
-      "enable": "Unblock"
+      "approve": "Approve sign-up",
+      "reject": "Reject sign-up"
     },
     "role": "Role",
     "roleName": {
@@ -236,14 +220,13 @@
     "ok": "OK",
     "done": {
       "approve": "{{username}} approved",
-      "reject": "{{username}} blocked",
-      "revoke": "{{username}} access revoked",
-      "enable": "{{username}} unblocked"
+      "reject": "{{username}} rejected"
     },
     "sideTitle": "Admin Console",
     "menu": {
-      "users": "User access"
+      "users": "Sign-up approval"
     },
-    "denied": "Administrator access required."
+    "denied": "Administrator access required.",
+    "rejectNote": "The account will be disabled and cannot sign in."
   }
 }

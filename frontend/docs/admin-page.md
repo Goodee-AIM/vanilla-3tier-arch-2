@@ -1,50 +1,40 @@
 # 관리자 화면 (/admin)
 
-왼쪽 메뉴가 있는 관리자 화면. 메뉴는 사용자 권한 관리(가입 승인) 하나. 현재 목업 데이터로 동작하고, Keycloak 연동은 다음 단계.
+왼쪽 메뉴가 있는 관리자 화면. 메뉴는 가입 승인 하나. 승인 대기 회원을 승인(일반 사용자/관리자 선택)하거나 거절한다. 권한 회수·변경은 범위 밖(12-17 Keycloak 담당 합의).
 
 ## VPN 전용 (2026-12-17 결정)
 - 주소: `https://aimw.duckdns.org/admin` (공개와 같음)
 - VPN 사용자만 열림: 내부 DNS가 server-lb 사설 IP를 알려주고, server-lb Nginx가 `/admin`, `/api/admin/`을 VPN 출발지만 허용. 설정은 aim-vpn 저장소 `docs/admin-access.md`
-- 목업 데이터는 개발 서버에서만 사용, 빌드 결과물에는 들어가지 않음 (`src/admin/adminApi.js`)
-- Keycloak 연동 때 관리자 API(`/api/admin/`)에서 `aim-admin` 검사
+- 목업 데이터는 Keycloak 주소가 없는 개발 서버에서만 사용 (`src/admin/adminApi.js`)
+- 관리자 API(`/api/admin/`)는 백엔드에서 `aim-admin` 검사
 
 ## 진입
 - 대시보드·알림 이력 헤더의 [관리자 페이지] 버튼 → `/admin` (`aim-admin`일 때만 표시)
 - 관리자 화면 헤더의 [전체 모니터링으로] → `/dashboard`
 - 메뉴 경로: `/admin/users`. 메뉴 추가 시 `src/utils/adminRoute.js`의 `ADMIN_MENUS`와 `admin.menu.*` 키 추가
-- 헤더 오른쪽 로그인 상태: 아이디, 역할(관리자/일반 사용자), [로그아웃]. 비로그인 시 [로그인]
-- 로그인 정보: `src/auth/session.js`. Keycloak 연동 전에는 `npm run dev`에서만 `aim-admin` 목업 사용자(로그아웃·로그인은 sessionStorage로 흉내). 빌드 결과물에서는 로그인 상태·[로그인]·[관리자 페이지] 버튼이 보이지 않고 `/admin`은 권한 없음으로 표시
+- 헤더 오른쪽 로그인 상태: 아이디, 역할(관리자/일반 사용자/승인 대기), [로그아웃]. 비로그인 시 [로그인]
+- 로그인: `docs/keycloak-login.md`
 
-## Keycloak 설정
+## Keycloak 설정 (Keycloak 담당, 12-17)
 | 항목 | 값 |
 |---|---|
 | Realm | `aim` |
-| Frontend Client | `aim-frontend` (대시보드, /admin 공용) |
-| Backend Client | `aim-backend` |
-| 일반 사용자 Role | `aim-user` |
-| 관리자 Role | `aim-admin` |
-| 승인 대기 Role / Group | `aim-pending` / `pending-members` |
-
-## 상태
-| 상태 | 조건 |
-|---|---|
-| 차단 | `enabled=false` |
-| 승인 | `aim-user` 또는 `aim-admin` 보유 |
-| 대기 | 그 외 |
+| Frontend Client | `aim-frontend` (Public, PKCE S256) |
+| Backend Client | `aim-backend` (서비스 계정, Fine-Grained Admin Permissions) |
+| 그룹 → 역할 | `pending-members` → `aim-pending`, `approved-users` → `aim-user`, `approved-admins` → `aim-admin` |
 
 ## 동작
-| 버튼 | 처리 |
-|---|---|
-| 승인 | 선택한 Role(`aim-user`/`aim-admin`) 부여 → `aim-pending` 제거 → `pending-members` 제거 |
-| 거절, 차단 | `enabled=false` (계정·Role·Group 유지) |
-| 회수 | `aim-pending`, `pending-members` 부여 → 승인 Role 제거 |
-| 해제 | `enabled=true` |
+| 버튼 | 백엔드 API | 처리 (백엔드) |
+|---|---|---|
+| 목록 | `GET /api/admin/users/pending` | 승인 대기 회원 |
+| 승인 | `POST /api/admin/users/{id}/approve` 본문 `{"role": "aim-user"}` 또는 `aim-admin` | 승인 그룹 추가, `pending-members` 제거 |
+| 거절 | `POST /api/admin/users/{id}/reject` | `enabled=false` (미구현) |
 
-`aim-admin` 계정은 회수·차단 버튼 없음. 회수 방식과 거절 방식은 Keycloak 담당자 확인 필요.
+요청에는 `Authorization: Bearer <토큰>`이 붙는다. 승인 본문 형식과 거절 API 주소는 백엔드 담당 확인 필요.
 
 ## 파일
-- `src/aim-ui/pages/AdminPage.jsx`(메뉴 레이아웃), `src/aim-ui/components/AdminUsers.jsx`(사용자 권한 관리), `src/aim-ui/styles/admin.css`
-- `src/auth/session.js`
+- `src/aim-ui/pages/AdminPage.jsx`(메뉴 레이아웃), `src/aim-ui/components/AdminUsers.jsx`(가입 승인), `src/aim-ui/styles/admin.css`
+- `src/auth/session.js`, `src/auth/authConfig.js`
 - `src/hooks/useAdminUsers.js`
 - `src/admin/adminApi.js`, `adminApiMock.js`, `keycloakConfig.js`
 - `src/utils/adminUsers.js`, `src/utils/adminRoute.js`
@@ -64,10 +54,7 @@ npm run dev   # http://localhost:5173/admin
 - 버튼을 숨겨도 API는 열려 있음. 권한 제한은 Keycloak 연동 때 검토
 
 ## 다음 단계
-- `src/admin/adminApiKeycloak.js` 작성 후 `adminApi.js` import 교체 (함수: `whoami`, `listUsers`, `getRealmRoles`, `addRealmRole`, `removeRealmRole`, `getUserGroups`, `addToGroup`, `removeFromGroup`, `setEnabled`)
-- `src/auth/session.js`의 `getSession`, `login`, `logout`, `canLogin`을 `aim-frontend` 로그인으로 교체. `aim-admin`만 접근
-- Admin API는 `aim-backend` 경유 (서비스 계정 `view-users`, `manage-users`)
-- 공개 입구에서 `/admin` 접근 제한 여부
+- 백엔드: 거절 API, `/api/admin/` 토큰·`aim-admin` 검사
 - 가입·승인 알림 메일 (Gmail SMTP)
 
 ## 다음 단계: Grafana 패널 (2026-12-16 결정, 미구현)

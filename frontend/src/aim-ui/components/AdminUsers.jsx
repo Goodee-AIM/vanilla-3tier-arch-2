@@ -1,25 +1,21 @@
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import useAdminUsers from "../../hooks/useAdminUsers.js";
-import {
-  ADMIN_ROLE, ASSIGNABLE_ROLES, PENDING_GROUP, PENDING_ROLE, USER_ROLE, USER_TABS,
-  approvedRoles, availableActions, countByStatus, displayName, filterUsers,
-  hasPendingRole, isInPendingGroup, isUnassigned, userStatus,
-} from "../../utils/adminUsers.js";
+import { ADMIN_ROLE, ASSIGNABLE_ROLES, USER_ROLE, displayName, filterUsers } from "../../utils/adminUsers.js";
+
+const ACTIONS = ["approve", "reject"];
 
 export default function AdminUsers() {
   const { t, i18n } = useTranslation();
   const locale = i18n.resolvedLanguage?.startsWith("en") ? "en-US" : "ko-KR";
   const { users, loading, error, busyId, reload, run } = useAdminUsers();
-  const [tab, setTab] = useState("pending");
   const [query, setQuery] = useState("");
   const [pending, setPending] = useState(null);
   const [selectedRole, setSelectedRole] = useState(USER_ROLE);
   const [message, setMessage] = useState("");
   const dialogRef = useRef(null);
 
-  const counts = countByStatus(users);
-  const rows = filterUsers(users, tab, query);
+  const rows = filterUsers(users, query);
 
   useEffect(() => {
     const dialog = dialogRef.current;
@@ -61,22 +57,6 @@ export default function AdminUsers() {
         {error && <p className="request-message admin-error" role="alert">{t("admin.error", { message: error })}</p>}
 
         <section className="card admin-card">
-          <div className="admin-tabs" role="tablist">
-            {USER_TABS.map((key) => (
-              <button
-                key={key}
-                type="button"
-                role="tab"
-                aria-selected={tab === key}
-                className={`admin-tab ${tab === key ? "active" : ""}`}
-                onClick={() => setTab(key)}
-              >
-                {t(`admin.tabs.${key}`)}
-                <span className="admin-count">{counts[key]}</span>
-              </button>
-            ))}
-          </div>
-
           <div className="filters admin-filters">
             <input
               type="search"
@@ -99,19 +79,15 @@ export default function AdminUsers() {
                   <th>{t("admin.table.name")}</th>
                   <th>{t("admin.table.email")}</th>
                   <th>{t("admin.table.created")}</th>
-                  <th>{t("admin.table.access")}</th>
-                  <th>{t("admin.table.status")}</th>
                   <th className="admin-actions-head">{t("admin.table.actions")}</th>
                 </tr>
               </thead>
               <tbody>
                 {loading && users.length === 0 ? (
-                  <tr><td colSpan={7} className="admin-empty">{t("common.loading")}</td></tr>
+                  <tr><td colSpan={5} className="admin-empty">{t("common.loading")}</td></tr>
                 ) : rows.length === 0 ? (
-                  <tr><td colSpan={7} className="admin-empty">{t("admin.empty")}</td></tr>
-                ) : rows.map((user) => {
-                  const status = userStatus(user);
-                  return (
+                  <tr><td colSpan={5} className="admin-empty">{t("admin.empty")}</td></tr>
+                ) : rows.map((user) => (
                     <tr key={user.id}>
                       <td className="table-set">{user.username}</td>
                       <td>{displayName(user) || "-"}</td>
@@ -120,17 +96,8 @@ export default function AdminUsers() {
                         {!user.emailVerified && <span className="admin-tag warn">{t("admin.unverified")}</span>}
                       </td>
                       <td className="row-time">{formatDate(user.createdTimestamp)}</td>
-                      <td>
-                        {approvedRoles(user).map((role) => <span key={role} className="admin-tag role">{role}</span>)}
-                        {hasPendingRole(user) && <span className="admin-tag">{PENDING_ROLE}</span>}
-                        {isInPendingGroup(user) && <span className="admin-tag">{PENDING_GROUP}</span>}
-                        {isUnassigned(user) && "-"}
-                      </td>
-                      <td>
-                        <span className={`level-badge admin-status ${status}`}>{t(`admin.status.${status}`)}</span>
-                      </td>
                       <td className="admin-actions">
-                        {availableActions(user).map((action) => (
+                        {ACTIONS.map((action) => (
                           <button
                             key={action}
                             type="button"
@@ -138,13 +105,12 @@ export default function AdminUsers() {
                             disabled={busyId === user.id}
                             onClick={() => openConfirm(action, user)}
                           >
-                            {t(`admin.actions.${status === "approved" && action === "reject" ? "block" : action}`)}
+                            {t(`admin.actions.${action}`)}
                           </button>
                         ))}
                       </td>
                     </tr>
-                  );
-                })}
+                ))}
               </tbody>
             </table>
           </div>
@@ -158,6 +124,7 @@ export default function AdminUsers() {
               <h2>{t(`admin.confirm.${pending.action}`)}</h2>
             </div>
             <p>{pending.user.username}</p>
+            {pending.action === "reject" && <p className="admin-note">{t("admin.rejectNote")}</p>}
             {pending.action === "approve" && (
               <fieldset className="admin-role-picker">
                 <legend>{t("admin.role")}</legend>

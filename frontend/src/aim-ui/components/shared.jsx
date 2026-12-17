@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 import RestartMonitoringButton from "./RestartMonitoringButton.jsx";
 import { ADMIN_URL, SHOW_RESTART_BUTTON } from "../../dashboardConfig.js";
 import { canLogin, getSession, hasRole, login, logout } from "../../auth/session.js";
+import { roleLabelKey } from "../../auth/authConfig.js";
 import "../styles/user-status.css";
 
 
@@ -133,7 +134,7 @@ function UserStatus() {
     <div className="user-status">
       <span className="user-status-name">{session.username}</span>
       <span className="user-status-role">
-        {t(hasRole("aim-admin") ? "header.roleAdmin" : "header.roleUser")}
+        {t(roleLabelKey(session.roles))}
       </span>
       <button type="button" className="user-status-logout" onClick={logout}>
         {t("header.logout")}
