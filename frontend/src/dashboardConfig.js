@@ -7,3 +7,10 @@ export const DANGER = 200;
 // 로컬 개발은 VITE_API_BASE_URL을 지정합니다. 미지정 시 현재 사이트와 같은 주소로 API를 요청합니다.
 export const API_BASE =
   import.meta.env.VITE_API_BASE_URL || window.location.origin;
+
+// 하단 [분석 시작] 버튼 표시 (기본 숨김). 다시 켤 때는 VITE_SHOW_RESTART_BUTTON=1
+export const SHOW_RESTART_BUTTON = import.meta.env.VITE_SHOW_RESTART_BUTTON === "1";
+
+// 관리자 페이지 주소 (VPN 전용). 개발 서버는 /admin
+export const ADMIN_URL = import.meta.env.VITE_ADMIN_URL
+  || (import.meta.env.DEV ? "/admin" : "http://admin.aim.internal/admin");

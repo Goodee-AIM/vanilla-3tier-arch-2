@@ -1,0 +1,14 @@
+.user-status {
+  display: inline-flex; align-items: center; gap: 10px;
+  border: 1px solid var(--border); border-radius: 7px; background: #fff;
+  padding: 0 0 0 14px; height: 41px;
+}
+.user-status-name { font-size: 14px; font-weight: 600; color: #3a4a63; }
+.user-status-role {
+  font-size: 12px; padding: 2px 7px; border-radius: 4px;
+  background: #eaf1ff; color: #3e66c4;
+}
+.header-actions .user-status-logout {
+  border: 0; border-left: 1px solid var(--border); border-radius: 0 7px 7px 0;
+  height: 100%; padding: 0 14px; font-size: 13px; color: #6d7f99;
+}

@@ -3,6 +3,11 @@
     "title": "공구 마모 진단 대시보드"
   },
   "header": {
+    "login": "로그인",
+    "logout": "로그아웃",
+    "roleAdmin": "관리자",
+    "roleUser": "일반 사용자",
+    "admin": "관리자 페이지",
     "preview": "UI 미리보기",
     "alertHistory": "알림 이력",
     "currentAlerts": "현재 알림",
@@ -183,5 +188,62 @@
     "restore": "숨긴 알림 다시 보기",
     "latest": "Set별 최신 상태 · 전체 공통 표시",
     "viewAll": "전체 알림 보기 ↗"
+  },
+  "admin": {
+    "error": "요청 실패: {{message}}",
+    "tabs": {
+      "pending": "승인 대기",
+      "approved": "승인",
+      "disabled": "차단"
+    },
+    "search": "아이디, 이름, 이메일",
+    "reload": "새로고침",
+    "table": {
+      "username": "아이디",
+      "name": "이름",
+      "email": "이메일",
+      "created": "가입일",
+      "access": "권한",
+      "status": "상태",
+      "actions": "작업"
+    },
+    "empty": "사용자가 없습니다.",
+    "unverified": "미인증",
+    "status": {
+      "pending": "대기",
+      "approved": "승인",
+      "disabled": "차단"
+    },
+    "actions": {
+      "approve": "승인",
+      "reject": "거절",
+      "block": "차단",
+      "revoke": "회수",
+      "enable": "해제"
+    },
+    "confirm": {
+      "approve": "승인",
+      "reject": "차단",
+      "revoke": "권한 회수",
+      "enable": "차단 해제"
+    },
+    "role": "권한",
+    "roleName": {
+      "user": "일반 사용자",
+      "admin": "관리자"
+    },
+    "cancel": "취소",
+    "ok": "확인",
+    "done": {
+      "approve": "{{username}} 승인 완료",
+      "reject": "{{username}} 차단 완료",
+      "revoke": "{{username}} 권한 회수 완료",
+      "enable": "{{username}} 차단 해제 완료"
+    },
+    "sideTitle": "관리자 페이지",
+    "menu": {
+      "users": "사용자 권한 관리"
+    },
+    "denied": "관리자 권한이 필요합니다."
   }
 }

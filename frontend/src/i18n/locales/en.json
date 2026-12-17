@@ -3,6 +3,11 @@
     "title": "Tool Wear Diagnosis Dashboard"
   },
   "header": {
+    "login": "Sign in",
+    "logout": "Sign out",
+    "roleAdmin": "Admin",
+    "roleUser": "User",
+    "admin": "Admin Console",
     "preview": "UI Preview",
     "alertHistory": "Alert History",
     "currentAlerts": "Current Alerts",
@@ -183,5 +188,62 @@
     "restore": "Show hidden alerts",
     "latest": "Latest status by Set · shared across Sets",
     "viewAll": "View all alerts ↗"
+  },
+  "admin": {
+    "error": "Request failed: {{message}}",
+    "tabs": {
+      "pending": "Pending",
+      "approved": "Approved",
+      "disabled": "Blocked"
+    },
+    "search": "Username, name, email",
+    "reload": "Reload",
+    "table": {
+      "username": "Username",
+      "name": "Name",
+      "email": "Email",
+      "created": "Signed up",
+      "access": "Access",
+      "status": "Status",
+      "actions": "Actions"
+    },
+    "empty": "No users.",
+    "unverified": "Unverified",
+    "status": {
+      "pending": "Pending",
+      "approved": "Approved",
+      "disabled": "Blocked"
+    },
+    "actions": {
+      "approve": "Approve",
+      "reject": "Reject",
+      "block": "Block",
+      "revoke": "Revoke",
+      "enable": "Unblock"
+    },
+    "confirm": {
+      "approve": "Approve",
+      "reject": "Block",
+      "revoke": "Revoke access",
+      "enable": "Unblock"
+    },
+    "role": "Role",
+    "roleName": {
+      "user": "User",
+      "admin": "Administrator"
+    },
+    "cancel": "Cancel",
+    "ok": "OK",
+    "done": {
+      "approve": "{{username}} approved",
+      "reject": "{{username}} blocked",
+      "revoke": "{{username}} access revoked",
+      "enable": "{{username}} unblocked"
+    },
+    "sideTitle": "Admin Console",
+    "menu": {
+      "users": "User access"
+    },
+    "denied": "Administrator access required."
   }
 }
