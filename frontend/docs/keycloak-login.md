@@ -3,7 +3,7 @@
 ## 동작
 | Keycloak 주소 | 화면 |
 |---|---|
-| 없음 (지금) | 기존과 같음. 빌드: 로그인 숨김 / `npm run dev`: 목업 관리자 |
+| 없음 | 기존과 같음. 빌드: 로그인 숨김 / `npm run dev`: 목업 관리자 |
 | 있음 | 헤더 [로그인] 또는 `/login` → Keycloak 로그인 → 돌아오면 아이디·역할 표시 |
 
 - 역할은 토큰의 `realm_access.roles` 사용: `aim-admin` 관리자, `aim-user` 일반 사용자, 그 외 승인 대기.
@@ -15,7 +15,7 @@
 
 ## 주소 넣는 곳
 `src/admin/keycloakConfig.js` 의 `url` 에 `https://aimw.duckdns.org/keycloak`. 빌드 때 `VITE_KEYCLOAK_URL` 이 있으면 그 값 우선.
-Keycloak이 실제로 뜬 뒤에 넣기. 먼저 넣으면 Keycloak이 없는 동안 페이지마다 5초씩 기다린다.
+12-17 운영 Keycloak 배포 후 입력함. Keycloak이 응답하지 않으면 페이지마다 최대 5초 기다린 뒤 비로그인으로 표시.
 realm·client 변경 시 `VITE_KEYCLOAK_REALM`, `VITE_KEYCLOAK_CLIENT_ID`.
 
 ## API 호출
