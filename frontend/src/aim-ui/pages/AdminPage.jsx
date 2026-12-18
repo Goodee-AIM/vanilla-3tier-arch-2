@@ -5,6 +5,7 @@ import { ADMIN_ROLE } from "../../utils/adminUsers.js";
 import { ADMIN_MENUS, adminMenuFromPath } from "../../utils/adminRoute.js";
 import AdminUsers from "../components/AdminUsers.jsx";
 import AdminAudit from "../components/AdminAudit.jsx"; // [추가] 작업 기록
+import AdminMonitoring from "../components/AdminMonitoring.jsx"; // [추가] 모니터링(Grafana)
 import { Footer, Header } from "../components/shared";
 import "../styles/global.css";
 import "../styles/alerts.css";
@@ -30,17 +31,17 @@ export default function AdminPage() {
 
   if (!hasRole(ADMIN_ROLE)) {
     return (
-      <>
+      <div className="admin-page">{/* [변경] 푸터를 화면 맨 아래에 두기 위한 감싸기 */}
         {header}
         <main className="admin-main">
           <p className="admin-denied">{t("admin.denied")}</p>
         </main>
-      </>
+      </div>
     );
   }
 
   return (
-    <>
+    <div className="admin-page">{/* [변경] 푸터를 화면 맨 아래에 두기 위한 감싸기 */}
       {header}
       <main className="admin-main">
         <div className="admin-layout">
@@ -59,9 +60,10 @@ export default function AdminPage() {
           </aside>
           {menu === "users" && <AdminUsers />}
           {menu === "audit" && <AdminAudit />} {/* [추가] */}
+          {menu === "monitoring" && <AdminMonitoring />} {/* [추가] */}
         </div>
         <Footer page="admin" showRestart={false} />
       </main>
-    </>
+    </div>
   );
 }

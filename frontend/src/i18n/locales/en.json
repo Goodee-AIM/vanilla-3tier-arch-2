@@ -225,7 +225,8 @@
     "sideTitle": "Admin Console",
     "menu": {
       "users": "Sign-up approval",
-      "audit": "Activity log"
+      "audit": "Activity log",
+      "monitoring": "Monitoring"
     },
     "denied": "Administrator access required.",
     "rejectNote": "The account will be disabled and cannot sign in.",
@@ -250,6 +251,12 @@
         "denied": "Denied"
       },
       "system": "System"
+    },
+    "monitoring": {
+      "inference": "Inference monitoring",
+      "deploy": "Deployment flow",
+      "open": "Open in Grafana",
+      "noUid": "Dashboard uid is not set."
     }
   },
   "pending": {

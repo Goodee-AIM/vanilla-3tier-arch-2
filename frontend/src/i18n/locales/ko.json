@@ -225,7 +225,8 @@
     "sideTitle": "관리자 페이지",
     "menu": {
       "users": "가입 승인",
-      "audit": "작업 기록"
+      "audit": "작업 기록",
+      "monitoring": "모니터링"
     },
     "denied": "관리자 권한이 필요합니다.",
     "rejectNote": "계정이 비활성화되어 로그인할 수 없습니다.",
@@ -250,6 +251,12 @@
         "denied": "거부"
       },
       "system": "자동"
+    },
+    "monitoring": {
+      "inference": "추론 모니터링",
+      "deploy": "배포 흐름",
+      "open": "Grafana에서 열기",
+      "noUid": "대시보드 uid가 설정되지 않았습니다."
     }
   },
   "pending": {
