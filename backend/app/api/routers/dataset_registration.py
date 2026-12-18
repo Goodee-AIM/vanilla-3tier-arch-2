@@ -109,64 +109,130 @@ def _load_labels(labels_key: str, set_number: int) -> list[dict]:
     try:
         text = raw.decode("utf-8-sig")
         reader = csv.DictReader(io.StringIO(text))
+
         columns = set(reader.fieldnames or [])
         missing = REQUIRED_LABEL_COLUMNS - columns
         if missing:
             raise HTTPException(422, f"labels.csv 필수 컬럼 누락: {sorted(missing)}")
 
         selected = []
+        seen = set()
+        skipped = 0
+
         for line, row in enumerate(reader, start=2):
             row_set = _parse_set(row.get("Set", ""))
+
             if row_set != set_number:
                 continue
 
             image_name = (row.get("ImageName") or "").strip()
             sensor_name = (row.get("SensorName") or "").strip()
+            image_id_text = (row.get("ImageID") or "").strip()
+            sensor_id_text = (row.get("SensorID") or "").strip()
             wear_text = (row.get("wear") or "").strip()
             wear_type = (row.get("type") or "").strip()
 
-            if not image_name or not sensor_name:
+            # 필수 데이터가 하나라도 비어 있으면 해당 행만 제외
+            required_values = {
+                "ImageName": image_name,
+                "SensorName": sensor_name,
+                "ImageID": image_id_text,
+                "SensorID": sensor_id_text,
+                "wear": wear_text,
+                "type": wear_type,
+            }
+
+            empty_columns = [
+                name for name, value in required_values.items()
+                if not value
+            ]
+
+            if empty_columns:
                 logging.warning(
-                    "Skipping empty pair in labels.csv: line=%s, set=%s",
-                    line,
-                    set_number,
+                    "Skipping incomplete labels row: line=%s, set=%s, empty=%s",
+                    line, set_number, empty_columns,
                 )
+                skipped += 1
                 continue
-            if PurePosixPath(image_name).name != image_name or "/" in image_name or "\\" in image_name:
-                raise HTTPException(422, f"labels.csv {line}행의 ImageName은 파일명이어야 합니다.")
-            if PurePosixPath(sensor_name).name != sensor_name or "/" in sensor_name or "\\" in sensor_name:
-                raise HTTPException(422, f"labels.csv {line}행의 SensorName은 파일명이어야 합니다.")
+
+            # 파일명에 경로가 포함된 행 제외
+            if (
+                PurePosixPath(image_name).name != image_name
+                or "/" in image_name
+                or "\\" in image_name
+                or PurePosixPath(sensor_name).name != sensor_name
+                or "/" in sensor_name
+                or "\\" in sensor_name
+            ):
+                logging.warning(
+                    "Skipping invalid filename: line=%s, set=%s",
+                    line, set_number,
+                )
+                skipped += 1
+                continue
+
+            # 숫자 데이터 검증
             try:
+                image_id = _parse_int(image_id_text, "ImageID", line)
+                sensor_id = _parse_int(sensor_id_text, "SensorID", line)
                 wear = float(wear_text)
-            except (TypeError, ValueError):
-                raise HTTPException(422, f"labels.csv {line}행의 wear 값이 숫자가 아닙니다.")
-            if wear < 0:
-                raise HTTPException(422, f"labels.csv {line}행의 wear 값은 음수일 수 없습니다.")
-            if not wear_type:
-                raise HTTPException(422, f"labels.csv {line}행의 type 값이 없습니다.")
+
+                if image_id is None or sensor_id is None:
+                    raise ValueError("ImageID or SensorID is empty")
+
+                if not __import__("math").isfinite(wear) or wear < 0:
+                    raise ValueError("Invalid wear value")
+
+            except (ValueError, TypeError, HTTPException) as exc:
+                logging.warning(
+                    "Skipping invalid numeric row: line=%s, set=%s, reason=%s",
+                    line, set_number, exc,
+                )
+                skipped += 1
+                continue
+
+            # 중복 매핑도 해당 행만 제외
+            identity = (
+                image_name.casefold(),
+                sensor_name.casefold(),
+            )
+
+            if identity in seen:
+                logging.warning(
+                    "Skipping duplicate pair: line=%s, set=%s",
+                    line, set_number,
+                )
+                skipped += 1
+                continue
+
+            seen.add(identity)
 
             selected.append({
                 "image_name": image_name,
                 "sensor_name": sensor_name,
-                "image_id": _parse_int(row.get("ImageID", ""), "ImageID", line),
-                "sensor_id": _parse_int(row.get("SensorID", ""), "SensorID", line),
+                "image_id": image_id,
+                "sensor_id": sensor_id,
                 "wear": wear,
                 "type": wear_type,
             })
+
     except UnicodeDecodeError as exc:
-        raise HTTPException(422, "labels.csv는 UTF-8 또는 UTF-8 BOM 인코딩이어야 합니다.") from exc
+        raise HTTPException(
+            422, "labels.csv는 UTF-8 또는 UTF-8 BOM 인코딩이어야 합니다."
+        ) from exc
     except csv.Error as exc:
-        raise HTTPException(422, f"labels.csv 형식이 올바르지 않습니다: {exc}") from exc
+        raise HTTPException(
+            422, f"labels.csv 형식이 올바르지 않습니다: {exc}"
+        ) from exc
+
+    logging.info(
+        "Loaded labels: set=%s, valid=%s, skipped=%s",
+        set_number, len(selected), skipped,
+    )
 
     if not selected:
-        raise HTTPException(404, f"labels.csv에 Set {set_number} 데이터가 없습니다.")
+        raise HTTPException(404, f"labels.csv에 유효한 Set {set_number} 데이터가 없습니다.")
 
-    seen = set()
-    for row in selected:
-        identity = (row["image_name"].casefold(), row["sensor_name"].casefold())
-        if identity in seen:
-            raise HTTPException(422, "labels.csv에 중복된 이미지·센서 매핑이 있습니다.")
-        seen.add(identity)
     return selected
 
 
