@@ -4,8 +4,9 @@
 | Keycloak 주소 | 화면 |
 |---|---|
 | 없음 | 기존과 같음. 빌드: 로그인 숨김 / `npm run dev`: 목업 관리자 |
-| 있음 | 헤더 [로그인] 또는 `/login` → Keycloak 로그인 → 돌아오면 아이디·역할 표시 |
+| 있음 | `/dashboard`·`/admin` 은 로그인 필수: 비로그인이면 바로 Keycloak 로그인 화면으로. 소개(`/`)는 공개 |
 
+- 승인 대기(`aim-pending`)는 승인 대기 화면, Keycloak 연결 실패 시 안내 화면(다시 시도). 헤더에는 로그인 버튼 없음(아이디·역할·로그아웃만).
 - 역할은 토큰의 `realm_access.roles` 사용: `aim-admin` 관리자, `aim-user` 일반 사용자, 그 외 승인 대기.
 - [관리자 페이지] 버튼은 `aim-admin` 만 보임.
 - `/login`: 프론트의 로그인 입구. 로그인돼 있으면 `/dashboard`(또는 `?next=/admin`)로, 아니면 Keycloak 로그인 화면으로 보냄.

@@ -93,3 +93,15 @@ td > .admin-tag.warn { margin: 0 0 0 6px; }
 @media (max-width: 900px) {
   .admin-layout { grid-template-columns: 1fr; }
 }
+
+/* [추가] 승인 대기 화면 */
+.pending-card {
+  max-width: 520px;
+  margin: 48px auto;
+  padding: 32px;
+  display: grid;
+  gap: 12px;
+  justify-items: start;
+}
+.pending-card h1 { margin: 0; font-size: 22px; }
+.pending-card p { margin: 0; }
