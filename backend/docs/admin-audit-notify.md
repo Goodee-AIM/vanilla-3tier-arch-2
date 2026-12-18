@@ -55,3 +55,4 @@
 | 보관 | 1년(`AUDIT_RETENTION_DAYS`, 기본 365, 0이면 삭제 안 함). 하루 한 번 삭제 |
 | 표 | 기존 `audit_logs` 그대로(변경 없음) |
 | 조회 | `GET /api/admin/audit-logs?actor_type=user` |
+| 화면 표시 | 작업 기록 API가 응답할 때 Keycloak(aim-backend 서비스 계정)에 물어 UUID → 아이디. 5분 캐시, 실패·탈퇴는 UUID 앞 8자리 (1218e) |

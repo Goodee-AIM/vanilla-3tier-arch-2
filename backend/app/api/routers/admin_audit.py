@@ -2,7 +2,7 @@
 from fastapi import APIRouter, Depends, Query, Response
 
 from app.core.auth import require_admin
-from app.services import audit_log
+from app.services import audit_log, user_names  # [변경] 사용자 UUID → 아이디 표시
 
 
 router = APIRouter(
@@ -20,4 +20,6 @@ def list_audit_logs(
     actor_type: str | None = Query(None, pattern="^(admin|user|system)$"),  # [추가] 관리자/사용자 나눠 보기
 ):
     response.headers["Cache-Control"] = "no-store"
-    return {"logs": audit_log.list_logs(limit=limit, action=action, actor_type=actor_type)}  # [변경]
+    logs = audit_log.list_logs(limit=limit, action=action, actor_type=actor_type)
+    # [추가] 사용자 활동은 DB에 UUID만 있으므로 응답할 때 Keycloak 아이디로 바꿔 보여 줌(실패하면 그대로)
+    return {"logs": user_names.fill_actor_names(logs)}
