@@ -13,12 +13,14 @@ from app.services.monitoring_alerts import run_alert_worker
 from app.api.routers.monitoring import router as monitoring_router
 from app.api.routers.monitoring_inference import router as monitoring_inference_router
 from app.services.monitoring_inference_queue import run_inference_worker
+from app.services.iot_inference_worker import run_iot_inference_worker
 from app.api.routers.alerts import router as alerts_router
 from app.api.routers.sets import router as sets_router
 from app.api.routers.sensors import router as sensors_router
 
 from app.api.routers.measurements import router as measurements_router
 from app.api.routers.dataset_registration import router as dataset_registration_router
+from app.api.routers.iot_batches import router as iot_batches_router
 from app.api.routers.auto_prediction import router as auto_prediction_router
 from app.api.routers.predictions import (
     router as predictions_router,
@@ -43,9 +45,14 @@ async def lifespan(app):
     stop = asyncio.Event()
     worker = None
     inference_worker = None
+    iot_inference_worker = None
     signup_notifier = None  # [추가] 가입 알림(메일 설정이 있을 때만)
     if os.getenv("MONITORING_INFERENCE_ENABLED", "0") == "1":
         inference_worker = asyncio.create_task(run_inference_worker(stop))
+    if os.getenv("IOT_INFERENCE_ENABLED", "0") == "1":
+        iot_inference_worker = asyncio.create_task(
+            run_iot_inference_worker(stop)
+        )
     if os.getenv("MONITORING_ALERT_WORKER_ENABLED", "1") == "1":
         worker = asyncio.create_task(run_alert_worker(stop))
     retention_worker = asyncio.create_task(run_retention_worker(stop))  # [추가] 하루 한 번 오래된 기록 삭제
@@ -62,6 +69,8 @@ async def lifespan(app):
             await worker
         if inference_worker is not None:
             await inference_worker
+        if iot_inference_worker is not None:
+            await iot_inference_worker
 
 
 from app.services.input_file_metrics import router as input_file_metrics_router
@@ -103,6 +112,7 @@ app.include_router(manual_inputs_router)
 
 app.include_router(measurements_router)
 app.include_router(dataset_registration_router)
+app.include_router(iot_batches_router)
 app.include_router(auto_prediction_router)
 app.include_router(prediction_auth_router)
 app.include_router(predictions_router)
