@@ -4,6 +4,7 @@ import { hasRole } from "../../auth/session.js";
 import { ADMIN_ROLE } from "../../utils/adminUsers.js";
 import { ADMIN_MENUS, adminMenuFromPath } from "../../utils/adminRoute.js";
 import AdminUsers from "../components/AdminUsers.jsx";
+import AdminAudit from "../components/AdminAudit.jsx"; // [추가] 작업 기록
 import { Footer, Header } from "../components/shared";
 import "../styles/global.css";
 import "../styles/alerts.css";
@@ -57,6 +58,7 @@ export default function AdminPage() {
             ))}
           </aside>
           {menu === "users" && <AdminUsers />}
+          {menu === "audit" && <AdminAudit />} {/* [추가] */}
         </div>
         <Footer page="admin" showRestart={false} />
       </main>

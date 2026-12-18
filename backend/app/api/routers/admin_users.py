@@ -1,0 +1,92 @@
+from typing import Literal
+from uuid import UUID
+
+from fastapi import APIRouter, Depends, HTTPException, Request, Response  # [변경] 작업 기록용 import 추가
+from pydantic import BaseModel
+
+from app.core.auth import require_admin
+from app.services import audit_log  # [추가] 작업 기록
+from app.services.keycloak_admin import KeycloakAdmin
+
+
+router = APIRouter(
+    prefix="/api/admin/users",
+    tags=["Admin Users"],
+    dependencies=[Depends(require_admin)],
+)
+
+
+class ApproveUserRequest(BaseModel):
+    role: Literal["aim-user", "aim-admin"]
+
+
+@router.get("/pending")
+def list_pending_users(response: Response):
+    response.headers["Cache-Control"] = "no-store"
+
+    keycloak = KeycloakAdmin()
+
+    return {
+        "users": keycloak.list_pending_users()
+    }
+
+
+@router.post("/{user_id}/approve")
+def approve_user(
+    user_id: UUID,
+    payload: ApproveUserRequest,
+    request: Request,  # [추가] 출발지 IP 기록용
+    admin: dict = Depends(require_admin),
+):
+    keycloak = KeycloakAdmin()
+
+    # [변경] 결과를 바로 반환하지 않고 기록 후 반환. 실패도 기록
+    try:
+        result = keycloak.approve_user(
+            user_id=str(user_id),
+            role_name=payload.role,
+            approver_id=admin["id"],
+        )
+    except HTTPException as exc:
+        _record("user.approve", "failed", admin, request, str(user_id), None, f"role={payload.role} http={exc.status_code}")
+        raise
+
+    _record("user.approve", "success", admin, request, str(user_id), result.get("username"), f"role={payload.role}")
+    return result
+
+# 승인 대기 회원 가입 거절
+@router.post("/{user_id}/reject")
+def reject_user(
+    user_id: UUID,
+    request: Request,  # [추가] 출발지 IP 기록용
+    admin: dict = Depends(require_admin),
+):
+    keycloak = KeycloakAdmin()
+
+    # [변경] 결과를 바로 반환하지 않고 기록 후 반환. 실패도 기록
+    try:
+        result = keycloak.reject_user(
+            user_id=str(user_id),
+            rejector_id=admin["id"],
+        )
+    except HTTPException as exc:
+        _record("user.reject", "failed", admin, request, str(user_id), None, f"http={exc.status_code}")
+        raise
+
+    _record("user.reject", "success", admin, request, str(user_id), result.get("username"), None)
+    return result
+
+
+# [추가] 승인·거절 기록 한 줄. 기록 실패는 승인·거절 결과에 영향 없음
+def _record(action, result, admin, request, target_id, target_name, detail):
+    audit_log.record(
+        action=action,
+        result=result,
+        actor=admin,
+        actor_type="admin",
+        target_type="user",
+        target_id=target_id,
+        target_name=target_name,
+        detail=detail,
+        source_ip=audit_log.client_ip(request),
+    )

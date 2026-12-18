@@ -1,6 +1,6 @@
 // 로그인 사용자. Keycloak 주소가 있으면 Keycloak, 없으면 개발 서버에서만 목업
 import Keycloak from "keycloak-js";
-import { keycloakSettings, sessionFromToken } from "./authConfig.js";
+import { isPendingRoles, keycloakSettings, loginRedirectUri, sessionFromToken } from "./authConfig.js"; // [변경] isPendingRoles 추가
 
 const MOCK_SESSION = { username: "admin.demo", roles: ["aim-admin"] };
 const MOCK_LOGOUT_KEY = "aim-mock-logged-out";
@@ -9,6 +9,7 @@ const INIT_TIMEOUT_MS = 5000;
 const env = import.meta.env || {};
 const settings = keycloakSettings(env);
 let keycloak = null;
+let authFailed = false; // [추가] Keycloak 연결 실패 여부 (로그인 필수 화면에서 안내용)
 
 // 화면을 그리기 전에 한 번 호출. 실패해도 비로그인 상태로 계속 진행
 export async function initAuth() {
@@ -28,6 +29,7 @@ export async function initAuth() {
       new Promise((_, reject) => setTimeout(() => reject(new Error("keycloak init timeout")), INIT_TIMEOUT_MS)),
     ]);
   } catch (error) {
+    authFailed = true; // [추가]
     console.warn("Keycloak 연결 실패, 비로그인으로 표시", error);
   }
   keycloak = kc;
@@ -51,8 +53,10 @@ export function canLogin() {
 }
 
 // 로그인 후 돌아올 주소. 기본은 지금 페이지
-export function login(target = window.location.href) {
-  if (keycloak) return keycloak.login({ redirectUri: new URL(target, window.location.origin).href });
+// [변경] target 검사는 loginRedirectUri에서 (이벤트 객체가 넘어와도 안전하게)
+export function login(target) {
+  const { href, origin } = window.location;
+  if (keycloak) return keycloak.login({ redirectUri: loginRedirectUri(target, href, origin) });
   sessionStorage.removeItem(MOCK_LOGOUT_KEY);
   window.location.reload();
 }
@@ -82,4 +86,27 @@ export async function authFetch(input, options = {}) {
   const headers = new Headers(options.headers);
   headers.set("Authorization", `Bearer ${token}`);
   return fetch(input, { ...options, headers });
+}
+
+// [추가] 로그인했지만 아직 승인 전인 사용자 (승인 대기 화면 표시용)
+export function isPendingSession() {
+  const session = getSession();
+  return Boolean(session) && isPendingRoles(session.roles);
+}
+
+// [추가] 토큰을 강제로 새로 받아 최신 역할 확인. 거절(계정 비활성화)·세션 만료·네트워크 오류면 ok:false
+export async function refreshSession() {
+  if (!keycloak) return { ok: Boolean(getSession()), session: getSession() };
+  if (!keycloak.authenticated) return { ok: false, session: null };
+  try {
+    await keycloak.updateToken(-1);
+    return { ok: true, session: sessionFromToken(keycloak.tokenParsed) };
+  } catch {
+    return { ok: false, session: null };
+  }
+}
+
+// [추가] Keycloak 주소는 있는데 연결에 실패한 상태
+export function isAuthUnavailable() {
+  return authFailed;
 }

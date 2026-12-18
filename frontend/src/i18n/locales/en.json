@@ -224,9 +224,44 @@
     },
     "sideTitle": "Admin Console",
     "menu": {
-      "users": "Sign-up approval"
+      "users": "Sign-up approval",
+      "audit": "Activity log"
     },
     "denied": "Administrator access required.",
-    "rejectNote": "The account will be disabled and cannot sign in."
+    "rejectNote": "The account will be disabled and cannot sign in.",
+    "audit": {
+      "empty": "No records.",
+      "table": {
+        "time": "Time",
+        "actor": "By",
+        "action": "Action",
+        "target": "Target",
+        "result": "Result",
+        "source": "Source"
+      },
+      "action": {
+        "user_approve": "Approve",
+        "user_reject": "Reject",
+        "user_signup": "Sign-up"
+      },
+      "result": {
+        "success": "Success",
+        "failed": "Failed",
+        "denied": "Denied"
+      },
+      "system": "System"
+    }
+  },
+  "pending": {
+    "title": "Waiting for approval",
+    "body": "You will be taken to the dashboard automatically once an administrator approves.",
+    "checkedAt": "Last checked {{time}}",
+    "endedTitle": "Signed out",
+    "endedBody": "Your sign-up was rejected or your session has ended."
+  },
+  "authUnavailable": {
+    "title": "Cannot reach the sign-in server",
+    "body": "Please try again in a moment.",
+    "retry": "Try again"
   }
 }
