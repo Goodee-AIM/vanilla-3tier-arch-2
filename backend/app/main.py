@@ -2,6 +2,7 @@ from app.api.routers.admin_users import router as admin_users_router
 from app.api.routers.auth import router as auth_router
 from app.api.routers.admin_audit import router as admin_audit_router  # [추가] 작업 기록 조회
 from app.services.signup_notifier import is_enabled as signup_notifier_enabled, run_signup_notifier  # [추가] 가입 알림
+from app.services.activity_log import ActivityLogMiddleware, run_retention_worker  # [추가] 사용자 활동 기록, 1년 지난 기록 삭제
 import asyncio
 import os
 from contextlib import asynccontextmanager
@@ -47,12 +48,14 @@ async def lifespan(app):
         inference_worker = asyncio.create_task(run_inference_worker(stop))
     if os.getenv("MONITORING_ALERT_WORKER_ENABLED", "1") == "1":
         worker = asyncio.create_task(run_alert_worker(stop))
+    retention_worker = asyncio.create_task(run_retention_worker(stop))  # [추가] 하루 한 번 오래된 기록 삭제
     if signup_notifier_enabled():  # [추가] SMTP·관리자 메일·Keycloak 설정이 모두 있을 때만 실행
         signup_notifier = asyncio.create_task(run_signup_notifier(stop))
     try:
         yield
     finally:
         stop.set()
+        await retention_worker  # [추가]
         if signup_notifier is not None:  # [추가]
             await signup_notifier
         if worker is not None:
@@ -73,6 +76,8 @@ app.add_api_route(
     methods=["GET"],
     include_in_schema=False,
 )
+
+app.add_middleware(ActivityLogMiddleware)  # [추가] 사용자 활동 기록(요청은 막지 않음)
 
 app.add_middleware(
     CORSMiddleware,

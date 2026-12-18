@@ -15,6 +15,9 @@ let users = [
 // [추가] 작업 기록 목업
 const iso = (ms) => new Date(ms).toISOString();
 const audit = [
+  // [추가] 사용자 활동 목업
+  { id: 5, created_at: iso(now - 0.01 * DAY), actor_type: "user", actor_id: "5f0c2a9e-1b7d-4c1e-9a55-2f1e0c6d8b11", action: "measurement.upload", target_id: "1042", result: "success", detail: "http=201", source_ip: "14.36.0.10" },
+  { id: 4, created_at: iso(now - 0.02 * DAY), actor_type: "user", action: "alert.acknowledge", target_id: "318", result: "denied", detail: "http=429", source_ip: "14.36.0.11" },
   { id: 3, created_at: iso(now - 0.05 * DAY), actor_type: "admin", actor_name: "admin", action: "user.approve", target_name: "choi.ops", result: "success", detail: "role=aim-user", source_ip: "10.10.1.77", via_vpn: true },
   { id: 2, created_at: iso(now - 0.3 * DAY), actor_type: "admin", actor_name: "admin", action: "user.reject", target_name: "test999", result: "success", source_ip: "10.10.1.77", via_vpn: true },
   { id: 1, created_at: iso(now - 0.4 * DAY), actor_type: "system", action: "user.signup", target_name: "kim.dev", result: "success" },
@@ -31,5 +34,5 @@ export const adminApiMock = {
   listPending: () => reply(users).then(pendingList),
   approve: (id) => removeUser(id),
   reject: (id) => removeUser(id),
-  listAudit: () => reply(audit).then(auditList), // [추가]
+  listAudit: (actorType) => reply(actorType ? audit.filter((row) => row.actor_type === actorType) : audit).then(auditList), // [변경] 나눠 보기
 };

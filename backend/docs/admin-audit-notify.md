@@ -43,3 +43,15 @@
 4. 확인: VPN에서 승인 또는 거절 1건 → 작업 기록에 처리자·대상·출발지 "VPN"
    - 출발지가 `10.10.1.52`(server-lb)로 보이면 server-lb가 `X-Forwarded-For`를 안 넘기는 것
 5. 휴대폰 알림(ntfy)은 나중에 aim-vpn `docs/ntfy.md` 후 `NTFY_*` 추가. 그 전까지 알림 꺼짐
+
+## 사용자 활동 기록 (1218d)
+| 항목 | 내용 |
+|---|---|
+| 방식 | 미들웨어(`app/services/activity_log.py`). 요청은 막지 않고 응답 뒤 별도 스레드에서 기록 |
+| 기록 | Set test 업로드·추론, 재시도, 재생 추론, 알림 확인, 구간 지정, 전체 재생 시작, 그 밖의 쓰기(경로만) |
+| 제외 | 조회(GET), 프로그램용(minio-event, start/pause/reset, predict, prediction-auth), /api/admin(따로 기록) |
+| 사용자 | 토큰이 유효하면 UUID만, 없거나 틀리면 익명. 이름·이메일 저장 안 함 |
+| 결과 | 성공 / 거부(401·403·429) / 실패 |
+| 보관 | 1년(`AUDIT_RETENTION_DAYS`, 기본 365, 0이면 삭제 안 함). 하루 한 번 삭제 |
+| 표 | 기존 `audit_logs` 그대로(변경 없음) |
+| 조회 | `GET /api/admin/audit-logs?actor_type=user` |

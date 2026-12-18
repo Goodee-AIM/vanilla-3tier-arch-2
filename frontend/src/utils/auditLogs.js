@@ -6,10 +6,12 @@ export function auditList(data) {
     createdAt: row.created_at || "",
     actorType: row.actor_type || "",
     actorName: row.actor_name || "",
+    actorId: row.actor_id || "", // [추가] 사용자 활동은 UUID만 기록
     action: row.action || "",
     targetName: row.target_name || row.target_id || "",
     result: row.result || "",
     role: /(?:^|\s)role=([\w-]+)/.exec(row.detail || "")?.[1] || "",
+    apiPath: /^[A-Z]+ \S+/.exec(row.detail || "")?.[0] || "", // [추가] "기타" 쓰기 API의 메서드·경로
     sourceIp: row.source_ip || "",
     viaVpn: row.via_vpn === true,
   }));
@@ -19,4 +21,21 @@ export function auditList(data) {
 export function sourceLabel(row) {
   if (row.viaVpn) return "VPN";
   return row.sourceIp || "-";
+}
+
+// [추가] 처리자 표시: 자동 / 관리자 이름 / 사용자 UUID 앞 8자리 / 익명
+export function actorLabel(row) {
+  if (row.actorType === "system") return { key: "admin.audit.system" };
+  if (row.actorName) return { text: row.actorName };
+  if (row.actorId) return { text: row.actorId.slice(0, 8), title: row.actorId };
+  return { key: "admin.audit.anonymous" };
+}
+
+// [추가] 나눠 보기: 전체 / 관리자 / 사용자
+export const AUDIT_FILTERS = ["", "admin", "user"];
+
+export function auditQuery(actorType = "") {
+  const params = new URLSearchParams({ limit: "200" });
+  if (AUDIT_FILTERS.includes(actorType) && actorType) params.set("actor_type", actorType);
+  return `/api/admin/audit-logs?${params}`;
 }

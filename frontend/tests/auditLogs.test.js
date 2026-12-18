@@ -28,3 +28,27 @@ test("source shows IP when not VPN and dash when missing", () => {
   assert.equal(none.targetName, "u2");
   assert.equal(none.role, "");
 });
+
+// [추가] 사용자 활동 표시
+import { actorLabel, auditQuery } from "../src/utils/auditLogs.js";
+
+test("actor: admin name, user UUID prefix, anonymous, system", () => {
+  const [admin, user, anon, system] = auditList([
+    { id: 1, actor_type: "admin", actor_name: "boss" },
+    { id: 2, actor_type: "user", actor_id: "5f0c2a9e-1b7d-4c1e-9a55-2f1e0c6d8b11" },
+    { id: 3, actor_type: "user" },
+    { id: 4, actor_type: "system" },
+  ]);
+  assert.deepEqual(actorLabel(admin), { text: "boss" });
+  assert.deepEqual(actorLabel(user), { text: "5f0c2a9e", title: "5f0c2a9e-1b7d-4c1e-9a55-2f1e0c6d8b11" });
+  assert.deepEqual(actorLabel(anon), { key: "admin.audit.anonymous" });
+  assert.deepEqual(actorLabel(system), { key: "admin.audit.system" });
+});
+
+test("other write API keeps method and path; filter query", () => {
+  const [row] = auditList([{ id: 1, action: "api.other", detail: "POST /api/alerts http=200" }]);
+  assert.equal(row.apiPath, "POST /api/alerts");
+  assert.equal(auditQuery(""), "/api/admin/audit-logs?limit=200");
+  assert.equal(auditQuery("user"), "/api/admin/audit-logs?limit=200&actor_type=user");
+  assert.equal(auditQuery("evil"), "/api/admin/audit-logs?limit=200");
+});
