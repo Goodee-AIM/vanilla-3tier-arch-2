@@ -62,10 +62,17 @@ async def lifespan(app):
 
 
 from app.services.input_file_metrics import router as input_file_metrics_router
+from app.services.input_file_inventory import inventory_metrics
 
 app = FastAPI(title="CNC WearPoint API", lifespan=lifespan)
 
 app.include_router(input_file_metrics_router)
+app.add_api_route(
+    "/_internal/metrics/input-inventory",
+    inventory_metrics,
+    methods=["GET"],
+    include_in_schema=False,
+)
 
 app.add_middleware(
     CORSMiddleware,
