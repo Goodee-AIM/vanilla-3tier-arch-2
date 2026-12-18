@@ -7,7 +7,7 @@ router = APIRouter()
 registry = CollectorRegistry()
 missing_reads = Counter(
     "aim_input_file_missing_reads_total",
-    "Object storage read attempts that failed because the input file was missing.",
+    "Input file reads that failed because no object was found, grouped by image or sensor.",
     ("asset",),
     registry=registry,
 )
