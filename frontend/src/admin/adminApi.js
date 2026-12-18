@@ -2,7 +2,7 @@
 import { API_BASE } from "../dashboardConfig.js";
 import { authFetch, isMockMode } from "../auth/session.js";
 import { pendingList } from "../utils/adminUsers.js";
-import { auditList } from "../utils/auditLogs.js"; // [추가] 작업 기록
+import { auditList, auditQuery } from "../utils/auditLogs.js"; // [추가] 작업 기록
 import { adminApiMock } from "./adminApiMock.js";
 
 async function call(method, path, body) {
@@ -22,7 +22,7 @@ const backendApi = {
   listPending: () => call("GET", "/api/admin/users/pending").then(pendingList),
   approve: (id, role) => call("POST", userPath(id, "approve"), { role }),
   reject: (id) => call("POST", userPath(id, "reject")),
-  listAudit: () => call("GET", "/api/admin/audit-logs?limit=200").then(auditList), // [추가] 작업 기록
+  listAudit: (actorType) => call("GET", auditQuery(actorType)).then(auditList), // [변경] 관리자/사용자 나눠 보기
 };
 
 export const adminApi = isMockMode() ? adminApiMock : backendApi;

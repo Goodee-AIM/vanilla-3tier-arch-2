@@ -1,8 +1,8 @@
-// [추가] 작업 기록: 누가, 언제, 누구를 승인·거절했는지
+// [추가] 작업 기록: 관리자 승인·거절, 가입 신청, 사용자 활동
 import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { adminApi } from "../../admin/adminApi.js";
-import { sourceLabel } from "../../utils/auditLogs.js";
+import { AUDIT_FILTERS, actorLabel, sourceLabel } from "../../utils/auditLogs.js"; // [변경] 처리자 표시·나눠 보기
 
 export default function AdminAudit() {
   const { t, i18n } = useTranslation();
@@ -10,11 +10,12 @@ export default function AdminAudit() {
   const [rows, setRows] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [actorType, setActorType] = useState(""); // [추가] 전체/관리자/사용자
 
-  const fetchRows = useCallback(() => adminApi.listAudit().then(
+  const fetchRows = useCallback(() => adminApi.listAudit(actorType).then( // [변경] 나눠 보기
     (list) => { setRows(list); setError(""); setLoading(false); },
     (err) => { setError(err.message || String(err)); setLoading(false); },
-  ), []);
+  ), [actorType]);
 
   const load = () => {
     setLoading(true);
@@ -29,6 +30,7 @@ export default function AdminAudit() {
 
   const actionText = (row) => {
     const name = t(`admin.audit.action.${row.action.replace(".", "_")}`, { defaultValue: row.action });
+    if (row.apiPath) return `${name} (${row.apiPath})`; // [추가] 기타 쓰기 API는 경로 표시
     return row.role ? `${name} (${row.role})` : name;
   };
 
@@ -42,6 +44,16 @@ export default function AdminAudit() {
 
       <section className="card admin-card">
         <div className="filters admin-filters">
+          {/* [추가] 전체 / 관리자 / 사용자 */}
+          <select
+            value={actorType}
+            onChange={(event) => { setLoading(true); setActorType(event.target.value); }}
+            aria-label={t("admin.audit.filter.label")}
+          >
+            {AUDIT_FILTERS.map((value) => (
+              <option key={value || "all"} value={value}>{t(`admin.audit.filter.${value || "all"}`)}</option>
+            ))}
+          </select>
           <button type="button" className="button-link" onClick={load} disabled={loading}>
             {t("admin.reload")}
           </button>
@@ -67,7 +79,7 @@ export default function AdminAudit() {
               ) : rows.map((row) => (
                 <tr key={row.id}>
                   <td className="row-time">{formatDate(row.createdAt)}</td>
-                  <td>{row.actorType === "system" ? t("admin.audit.system") : row.actorName || "-"}</td>
+                  <td title={actorLabel(row).title}>{actorLabel(row).text ?? t(actorLabel(row).key)}</td>{/* [변경] 사용자는 UUID 앞 8자리, 토큰 없으면 익명 */}
                   <td>{actionText(row)}</td>
                   <td className="table-set">{row.targetName || "-"}</td>
                   <td>

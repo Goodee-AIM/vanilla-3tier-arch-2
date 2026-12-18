@@ -4,6 +4,7 @@ import i18n from "../../i18n/index.js";
 import { useTranslation } from "react-i18next";
 import { useEffect, useMemo, useRef, useState, useLayoutEffect } from "react";
 import { API_BASE } from "../../dashboardConfig.js";
+import { authFetch } from "../../auth/session.js"; // [추가] 활동 기록에 사용자 표시용 토큰
 import { PLAYBACK_RATE } from "../../utils/playbackRate.js";
 import { parseSensor } from "../../utils/csv.js";
 import { imageFiles, sensorFiles, playlistPosition } from "../../utils/manualPlaylist.js";
@@ -284,7 +285,7 @@ const playbackText = i18n.resolvedLanguage?.startsWith("en")
   useEffect(() => {
     if (!rows.length || !sensorKey) return;
     const controller = new AbortController();
-    loadManualCuttingMarkers(rows, sensorKey, API_BASE, controller.signal)
+    loadManualCuttingMarkers(rows, sensorKey, API_BASE, controller.signal, authFetch) // [변경] 토큰 덧붙임
       .then(() => {
         if (controller.signal.aborted) return;
         // Metadata lives in the shared WeakMap; refresh the current graph only.
@@ -349,7 +350,7 @@ setPosition(value => Math.min(totalDuration, value + delta * PLAYBACK_RATE));
     const timer = setTimeout(() => controller.abort(), PREDICTION_TIMEOUT_MS);
     let response;
     try {
-      response = await fetch(new URL(path, API_BASE), {
+      response = await authFetch(new URL(path, API_BASE), { // [변경] fetch → authFetch (로그인 토큰만 덧붙임)
         credentials: "same-origin", ...options, signal: controller.signal,
       });
     } catch {

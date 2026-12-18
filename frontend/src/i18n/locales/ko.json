@@ -243,14 +243,28 @@
       "action": {
         "user_approve": "승인",
         "user_reject": "거절",
-        "user_signup": "가입 신청"
+        "user_signup": "가입 신청",
+        "measurement_upload": "업로드·추론",
+        "measurement_retry": "재시도",
+        "measurement_replay": "재생 추론",
+        "alert_acknowledge": "알림 확인",
+        "sensor_cutting_segment": "구간 지정",
+        "monitoring_restart": "분석 시작",
+        "api_other": "기타"
       },
       "result": {
         "success": "성공",
         "failed": "실패",
         "denied": "거부"
       },
-      "system": "자동"
+      "system": "자동",
+      "anonymous": "익명",
+      "filter": {
+        "label": "구분",
+        "all": "전체",
+        "admin": "관리자",
+        "user": "사용자"
+      }
     },
     "monitoring": {
       "inference": "추론 모니터링",

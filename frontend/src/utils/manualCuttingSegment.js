@@ -1,7 +1,8 @@
 import { loadCuttingMarkers, setCuttingMarkers } from "./cuttingSegmentMarkers.js";
 
 // Blob CSVs belong to the current browser session. Never forward external URLs.
-export async function loadManualCuttingMarkers(rows, sensorUrl, apiBase, signal) {
+// [변경] postFetch: 구간 지정 POST에 쓸 fetch(화면에서는 로그인 토큰을 붙이는 authFetch). 기본은 fetch 그대로
+export async function loadManualCuttingMarkers(rows, sensorUrl, apiBase, signal, postFetch = fetch) {
   const url = new URL(sensorUrl, apiBase);
   if (url.protocol !== "blob:") {
     return loadCuttingMarkers(rows, sensorUrl, apiBase, signal);
@@ -19,7 +20,7 @@ export async function loadManualCuttingMarkers(rows, sensorUrl, apiBase, signal)
     if (file.size > 20 * 1024 * 1024) throw new Error("센서 CSV는 20MB 이하여야 합니다.");
     const form = new FormData();
     form.append("sensor_csv", file, "sensor.csv");
-    const response = await fetch(new URL("/api/sensors/cutting-segment", apiBase), {
+    const response = await postFetch(new URL("/api/sensors/cutting-segment", apiBase), { // [변경] fetch → postFetch
       method: "POST", body: form, signal: controller.signal,
       credentials: "same-origin",
     });

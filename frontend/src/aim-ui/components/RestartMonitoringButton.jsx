@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { API_BASE } from "../../dashboardConfig.js";
+import { authFetch } from "../../auth/session.js"; // [추가] 활동 기록에 사용자 표시용 토큰
 import ManualControlIcon from "./ManualControlIcon.jsx";
 
 export default function RestartMonitoringButton() {
@@ -13,7 +14,7 @@ export default function RestartMonitoringButton() {
     setBusy(true);
 
     try {
-      const response = await fetch(
+      const response = await authFetch( // [변경] fetch → authFetch (로그인 토큰만 덧붙임, 동작 같음)
         new URL("/api/monitoring/restart", API_BASE),
         {
           method: "POST",

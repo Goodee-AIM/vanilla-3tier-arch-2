@@ -1,6 +1,7 @@
 // 현재 Set 알림 표시와 서버 DB의 공통 알림 이력 조회·필터·확인
 import { useEffect, useMemo, useRef, useState } from "react";
 import { API_BASE, DANGER, SETS, WARNING } from "../dashboardConfig.js";
+import { authFetch } from "../auth/session.js"; // [추가] 활동 기록에 사용자 표시용 토큰
 
 import { fileKey, getStatus, numberOrNull } from "../utils/wear.js";
 import { loadSharedAlertPage, retainKnownAcknowledgments } from "../utils/alertHistory.js";
@@ -161,7 +162,7 @@ export default function useAlerts(getRecord, imagesBySet) {
 
     setConfirmingId(record.dbAlertId);
     try {
-      const confirmed = await fetch(
+      const confirmed = await authFetch( // [변경] fetch → authFetch (로그인 토큰만 덧붙임)
         `${API_BASE}/api/monitoring/alerts/${encodeURIComponent(record.id)}/acknowledge`,
         { method: "PATCH" },
       );

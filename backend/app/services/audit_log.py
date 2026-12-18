@@ -1,7 +1,7 @@
 # [추가] 작업 기록(audit_logs) 저장·조회. 기록 실패가 본 작업을 막지 않도록 예외를 삼키고 로그만 남김
 import logging
 import os
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone  # [변경] 보관 기간 삭제용 timedelta
 
 from app.core.database import get_connection
 
@@ -92,7 +92,7 @@ def _iso(value):
     return value.isoformat(timespec="seconds") + "Z"
 
 
-def list_logs(limit=100, action=None):
+def list_logs(limit=100, action=None, actor_type=None):  # [변경] actor_type(admin/user/system) 필터
     limit = max(1, min(int(limit), MAX_LIMIT))
     sql = (
         "SELECT id, created_at, actor_type, actor_id, actor_name, action, "
@@ -100,9 +100,15 @@ def list_logs(limit=100, action=None):
         "FROM audit_logs"
     )
     params = []
+    where = []
     if action:
-        sql += " WHERE action = %s"
+        where.append("action = %s")
         params.append(action)
+    if actor_type:  # [추가]
+        where.append("actor_type = %s")
+        params.append(actor_type)
+    if where:
+        sql += " WHERE " + " AND ".join(where)
     sql += " ORDER BY id DESC LIMIT %s"
     params.append(limit)
 
@@ -126,3 +132,27 @@ def list_logs(limit=100, action=None):
         }
         for row in rows
     ]
+
+
+# [추가] 보관 기간(일)이 지난 기록 삭제. 한 번에 5000줄씩 나눠 지워 표 잠금을 짧게
+def delete_older_than(days, batch=5000):
+    cutoff = datetime.now(timezone.utc).replace(tzinfo=None) - timedelta(days=days)
+    total = 0
+    while True:
+        connection = get_connection()
+        try:
+            cursor = connection.cursor()
+            try:
+                cursor.execute(
+                    "DELETE FROM audit_logs WHERE created_at < %s ORDER BY id LIMIT %s",
+                    (cutoff, batch),
+                )
+                count = cursor.rowcount
+            finally:
+                cursor.close()
+            connection.commit()
+        finally:
+            connection.close()
+        total += count
+        if count < batch:
+            return total

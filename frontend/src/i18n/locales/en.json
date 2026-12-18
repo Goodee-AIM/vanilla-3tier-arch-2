@@ -243,14 +243,28 @@
       "action": {
         "user_approve": "Approve",
         "user_reject": "Reject",
-        "user_signup": "Sign-up"
+        "user_signup": "Sign-up",
+        "measurement_upload": "Upload & predict",
+        "measurement_retry": "Retry",
+        "measurement_replay": "Replay predict",
+        "alert_acknowledge": "Acknowledge alert",
+        "sensor_cutting_segment": "Cutting segment",
+        "monitoring_restart": "Start analysis",
+        "api_other": "Other"
       },
       "result": {
         "success": "Success",
         "failed": "Failed",
         "denied": "Denied"
       },
-      "system": "System"
+      "system": "System",
+      "anonymous": "Anonymous",
+      "filter": {
+        "label": "Type",
+        "all": "All",
+        "admin": "Admins",
+        "user": "Users"
+      }
     },
     "monitoring": {
       "inference": "Inference monitoring",

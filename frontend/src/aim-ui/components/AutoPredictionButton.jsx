@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { API_BASE } from "../../dashboardConfig.js";
+import { authFetch } from "../../auth/session.js"; // [추가] 활동 기록에 사용자 표시용 토큰
 import { planPairs } from "../../utils/manualPlaylist.js";
 import "../styles/auto-prediction-dialog.css";
 
@@ -40,7 +41,8 @@ async function callPrediction(path, options) {
   const timer = setTimeout(() => controller.abort(), PREDICTION_TIMEOUT_MS);
   let response;
   try {
-    response = await fetch(urlFor(path), { credentials: "same-origin", ...options, signal: controller.signal });
+    response = await authFetch(urlFor(path), // [변경] fetch → authFetch (로그인 토큰만 덧붙임)
+      { credentials: "same-origin", ...options, signal: controller.signal });
   } catch {
     throw { status: controller.signal.aborted ? "timeout" : 0, detail: null };
   } finally {
