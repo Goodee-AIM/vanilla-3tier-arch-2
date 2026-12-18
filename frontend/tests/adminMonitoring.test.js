@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { adminMenuFromPath } from "../src/utils/adminRoute.js";
-import { grafanaDashboardUrl } from "../src/utils/grafana.js";
+import { grafanaDashboardUrl, trimTrailingSlash } from "../src/utils/grafana.js";
 
 test("/admin/monitoring opens the monitoring menu", () => {
   assert.equal(adminMenuFromPath("/admin/monitoring"), "monitoring");
@@ -17,4 +17,12 @@ test("grafana url uses same-site /grafana path and kiosk mode", () => {
 
 test("no uid means no iframe", () => {
   assert.equal(grafanaDashboardUrl({ uid: "" }), "");
+});
+
+// [추가] 끝 슬래시 제거 (정규식 버전과 같은 결과)
+test("trimTrailingSlash removes only trailing slashes", () => {
+  const cases = [["/grafana", "/grafana"], ["/grafana/", "/grafana"], ["/grafana///", "/grafana"], ["/", ""], ["", ""], ["a/b/", "a/b"]];
+  for (const [input, expected] of cases) {
+    assert.equal(trimTrailingSlash(input), expected);
+  }
 });
