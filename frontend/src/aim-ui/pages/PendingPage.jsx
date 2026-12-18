@@ -19,18 +19,38 @@ export default function PendingPage() {
 
   useEffect(() => {
     let stopped = false;
+
     const check = async () => {
       const result = await refreshSession();
       if (stopped) return;
+
       const step = nextStep(result, failures.current, isPendingRoles);
       failures.current = step.failures;
       setCheckedAt(new Date());
+
       if (step.action === "approved") window.location.reload();
-      if (step.action === "ended") { stopped = true; setEnded(true); }
+      if (step.action === "ended") {
+        stopped = true;
+        setEnded(true);
+      }
     };
-    const timer = setInterval(check, CHECK_INTERVAL_MS);
-    const onVisible = () => { if (document.visibilityState === "visible") check(); };
+
+    const runCheck = () => {
+      check().catch(() => {
+        console.warn("Pending approval session check failed.");
+      });
+    };
+
+    const timer = setInterval(runCheck, CHECK_INTERVAL_MS);
+
+    const onVisible = () => {
+      if (document.visibilityState === "visible") {
+        runCheck();
+      }
+    };
+
     document.addEventListener("visibilitychange", onVisible);
+
     return () => {
       stopped = true;
       clearInterval(timer);
