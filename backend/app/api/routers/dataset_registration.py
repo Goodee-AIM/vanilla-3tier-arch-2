@@ -345,7 +345,16 @@ async def minio_event(
     payload: dict,
     authorization: str | None = Header(default=None),
 ):
-    """MinIO webhook receiver. Configure the target to send Bearer token."""
+    """
+    MinIO ObjectCreated webhook.
+
+    Supported object keys:
+      - images/setN/original/<filename>
+      - sensors/setN/<filename>
+
+    labels/labels.csv is used only as the canonical pair mapping.
+    A measurement is registered only after both objects exist.
+    """
     expected = os.getenv("MINIO_WEBHOOK_TOKEN", "").strip()
 
     if not expected:
@@ -361,69 +370,210 @@ async def minio_event(
         )
 
     records = payload.get("Records", [])
-    processed_sets = []
-    failed_sets = []
-    ignored_records = 0
+
+    registered = []
+    pending = []
+    ignored = []
+    failed = []
+
+    # 동일한 webhook payload 안에서 중복 처리 방지
+    processed_keys = set()
 
     for record in records:
         event_name = str(record.get("eventName", ""))
         obj = record.get("s3", {}).get("object", {})
         key = unquote_plus(str(obj.get("key", "")))
 
+        if not event_name.startswith("s3:ObjectCreated:"):
+            ignored.append({
+                "key": key,
+                "reason": "unsupported_event",
+            })
+            continue
+
+        key = _safe_key(key)
+        parts = PurePosixPath(key).parts
+
+        # 이미지 업로드 이벤트
         if (
-            not event_name.startswith("s3:ObjectCreated:")
-            or not key.lower().endswith("/labels.csv")
+            len(parts) == 4
+            and parts[0] == "images"
+            and parts[1].startswith("set")
+            and parts[2] == "original"
         ):
-            ignored_records += 1
+            set_number = _parse_set(parts[1])
+            event_type = "image"
+            event_filename = parts[3]
+
+        # 센서 CSV 업로드 이벤트
+        elif (
+            len(parts) == 3
+            and parts[0] == "sensors"
+            and parts[1].startswith("set")
+            and parts[2].lower().endswith(".csv")
+        ):
+            set_number = _parse_set(parts[1])
+            event_type = "sensor"
+            event_filename = parts[2]
+
+        else:
+            ignored.append({
+                "key": key,
+                "reason": "unsupported_object_path",
+            })
             continue
 
-        if not key.startswith("labels/"):
-            logger.warning(
-                "Ignoring labels.csv outside labels/: %s",
-                key,
+        if set_number is None or not 4 <= set_number <= 11:
+            ignored.append({
+                "key": key,
+                "reason": "unsupported_set",
+            })
+            continue
+
+        if not event_filename:
+            ignored.append({
+                "key": key,
+                "reason": "empty_filename",
+            })
+            continue
+
+        if key in processed_keys:
+            continue
+        processed_keys.add(key)
+
+        try:
+            # labels.csv에서 해당 Set의 이미지-센서 매핑 조회
+            label_rows = _load_labels(
+                DEFAULT_LABELS_KEY,
+                set_number,
             )
-            ignored_records += 1
-            continue
 
-        for set_number in (11,):
-            try:
-                prepared = _prepare_rows(set_number, key)
-                result = _insert_prepared(set_number, prepared)
-                processed_sets.append(result)
+            # 이벤트 파일과 매핑되는 행만 선택
+            if event_type == "image":
+                matched_rows = [
+                    row for row in label_rows
+                    if row["image_name"] == event_filename
+                ]
+            else:
+                matched_rows = [
+                    row for row in label_rows
+                    if row["sensor_name"] == event_filename
+                ]
 
-            except HTTPException as exc:
-                if exc.status_code == 404:
-                    logger.info(
-                        "Skipping Set %s: no labels or tool_set",
-                        set_number,
-                    )
-                    continue
+            if not matched_rows:
+                ignored.append({
+                    "key": key,
+                    "reason": "not_found_in_labels",
+                })
+                continue
 
-                if exc.status_code == 422:
-                    logger.warning(
-                        "Skipping incomplete/invalid Set %s: %s",
-                        set_number,
-                        exc.detail,
-                    )
-                    failed_sets.append({
+            image_prefix = f"images/set{set_number}/original"
+            sensor_prefix = f"sensors/set{set_number}"
+
+            # Object Storage에 실제 파일이 존재하는지 확인
+            image_names = set(list_object_names(image_prefix))
+            sensor_names = set(list_object_names(sensor_prefix))
+
+            for row in matched_rows:
+                image_name = row["image_name"]
+                sensor_name = row["sensor_name"]
+
+                image_key = f"{image_prefix}/{image_name}"
+                sensor_key = f"{sensor_prefix}/{sensor_name}"
+
+                # 이미지와 센서 파일이 모두 올라올 때까지 대기
+                if (
+                    image_name not in image_names
+                    or sensor_name not in sensor_names
+                ):
+                    pending.append({
                         "set_number": set_number,
-                        "status_code": exc.status_code,
-                        "reason": str(exc.detail),
+                        "image_name": image_name,
+                        "sensor_name": sensor_name,
+                        "missing": [
+                            name
+                            for name, exists in (
+                                (image_name, image_name in image_names),
+                                (sensor_name, sensor_name in sensor_names),
+                            )
+                            if not exists
+                        ],
+                        "status": "waiting_for_pair",
                     })
                     continue
 
-                raise
-
-            except Exception:
-                logger.exception(
-                    "Unexpected registration error for Set %s",
-                    set_number,
+                measurement_key = (
+                    f"set{set_number}:{image_name}:{sensor_name}"
                 )
-                raise
+
+                # 같은 payload에서 동일 pair가 중복 처리되지 않도록 방지
+                if any(
+                    item["measurement_key"] == measurement_key
+                    for item in registered
+                ):
+                    continue
+
+                # 센서 CSV 검증 및 시간 정보 추출
+                try:
+                    sensor_data = _read_object(sensor_key)
+                    _, started_at, ended_at = validate_sensor_csv(
+                        sensor_data
+                    )
+                except Exception as exc:
+                    failed.append({
+                        "set_number": set_number,
+                        "measurement_key": measurement_key,
+                        "reason": f"sensor_validation_failed: {exc}",
+                    })
+                    continue
+
+                prepared = {
+                    "image_name": image_name,
+                    "sensor_name": sensor_name,
+                    "measurement_key": measurement_key,
+                    "image_path": image_key,
+                    "sensor_path": sensor_key,
+                    "sensor_started_at": started_at,
+                    "sensor_ended_at": ended_at,
+                    "image_id": row["image_id"],
+                    "sensor_id": row["sensor_id"],
+                    "wear": row["wear"],
+                    "type": row["type"],
+                }
+
+                # 기존 등록 로직을 재사용
+                result = _insert_prepared(
+                    set_number,
+                    [prepared],
+                )
+
+                registered.append({
+                    "set_number": set_number,
+                    "measurement_key": measurement_key,
+                    "result": result,
+                })
+
+        except HTTPException:
+            raise
+        except Exception as exc:
+            logger.exception(
+                "MinIO event processing failed: key=%s",
+                key,
+            )
+            failed.append({
+                "key": key,
+                "reason": str(exc),
+            })
 
     return {
-        "processed_sets": processed_sets,
-        "failed_sets": failed_sets,
-        "ignored_records": ignored_records,
+        "status": "accepted",
         "event_records": len(records),
+        "registered_count": len(registered),
+        "pending_count": len(pending),
+        "ignored_count": len(ignored),
+        "failed_count": len(failed),
+        "registered": registered,
+        "pending": pending,
+        "ignored": ignored,
+        "failed": failed,
     }
