@@ -1,5 +1,7 @@
 from app.api.routers.admin_users import router as admin_users_router
 from app.api.routers.auth import router as auth_router
+from app.api.routers.admin_audit import router as admin_audit_router  # [추가] 작업 기록 조회
+from app.services.signup_notifier import is_enabled as signup_notifier_enabled, run_signup_notifier  # [추가] 가입 알림
 import asyncio
 import os
 from contextlib import asynccontextmanager
@@ -40,14 +42,19 @@ async def lifespan(app):
     stop = asyncio.Event()
     worker = None
     inference_worker = None
+    signup_notifier = None  # [추가] 가입 알림(메일 설정이 있을 때만)
     if os.getenv("MONITORING_INFERENCE_ENABLED", "0") == "1":
         inference_worker = asyncio.create_task(run_inference_worker(stop))
     if os.getenv("MONITORING_ALERT_WORKER_ENABLED", "1") == "1":
         worker = asyncio.create_task(run_alert_worker(stop))
+    if signup_notifier_enabled():  # [추가] SMTP·관리자 메일·Keycloak 설정이 모두 있을 때만 실행
+        signup_notifier = asyncio.create_task(run_signup_notifier(stop))
     try:
         yield
     finally:
         stop.set()
+        if signup_notifier is not None:  # [추가]
+            await signup_notifier
         if worker is not None:
             await worker
         if inference_worker is not None:
@@ -91,3 +98,5 @@ app.include_router(predictions_router)
 app.include_router(auth_router)
 
 app.include_router(admin_users_router)
+
+app.include_router(admin_audit_router)  # [추가] 작업 기록 조회
