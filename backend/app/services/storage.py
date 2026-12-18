@@ -7,6 +7,7 @@ import boto3
 from botocore.exceptions import ClientError
 
 from app.core.config import get_local_storage_root
+from app.services.input_file_metrics import record_missing_read
 
 
 IMAGE_EXTENSIONS = (".png", ".jpg", ".jpeg")
@@ -248,14 +249,31 @@ def get_object_storage_object(object_key: str):
         if not _is_missing_object_error(exc):
             raise
 
-        # 이미지가 아니면 확장자 탐색하지 않음
+        code = str(exc.response.get("Error", {}).get("Code", ""))
+        status = exc.response.get("ResponseMetadata", {}).get("HTTPStatusCode")
+        object_missing = code in {"NoSuchKey", "NotFound", "404"} or (
+            not code and status == 404
+        )
+
         if not _is_image_key(key):
+            if object_missing and key.startswith("sensors/") and key.lower().endswith(".csv"):
+                record_missing_read("sensor")
             raise
 
-        # 확장자만 다른 실제 객체 검색
-        resolved_key = resolve_image_key(key)
+        try:
+            resolved_key = resolve_image_key(key)
+        except FileNotFoundError:
+            if object_missing:
+                record_missing_read("image")
+            raise
 
-        return client.get_object(
-            Bucket=bucket,
-            Key=resolved_key,
-        )
+        try:
+            return client.get_object(Bucket=bucket, Key=resolved_key)
+        except ClientError as fallback_error:
+            fallback_code = str(fallback_error.response.get("Error", {}).get("Code", ""))
+            fallback_status = fallback_error.response.get("ResponseMetadata", {}).get("HTTPStatusCode")
+            if fallback_code in {"NoSuchKey", "NotFound", "404"} or (
+                not fallback_code and fallback_status == 404
+            ):
+                record_missing_read("image")
+            raise

@@ -52,7 +52,11 @@ async def lifespan(app):
             await inference_worker
 
 
+from app.services.input_file_metrics import router as input_file_metrics_router
+
 app = FastAPI(title="CNC WearPoint API", lifespan=lifespan)
+
+app.include_router(input_file_metrics_router)
 
 app.add_middleware(
     CORSMiddleware,
