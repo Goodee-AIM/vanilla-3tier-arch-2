@@ -117,7 +117,7 @@ pipeline {
                     deleteDir()
                 }
 
-                sh 'bash scripts/ci/coverage.sh'
+                sh 'bash sonarscripts/coverage.sh'
 
                 script {
                     def statuses = readFile(
