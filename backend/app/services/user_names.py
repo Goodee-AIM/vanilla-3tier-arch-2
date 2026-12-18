@@ -73,12 +73,10 @@ def resolve(user_ids, admin_factory=None):
 
 
 def fill_actor_names(rows, admin_factory=None):
-    """actor_name이 비어 있는 사용자 행에 아이디를 채움(응답에만, DB는 그대로)."""
-    ids = [row["actor_id"] for row in rows if row.get("actor_id") and not row.get("actor_name")]
-    if not ids:
-        return rows
-    names = resolve(ids, admin_factory)
-    for row in rows:
-        if row.get("actor_id") and not row.get("actor_name"):
+    """actor_name이 비어 있는 사용자 행에 아이디를 채움(rows를 직접 바꿈, 응답에만 쓰고 DB는 그대로)."""
+    # [변경] 반환값 없음(Sonar: 항상 같은 값을 반환하는 함수)
+    targets = [row for row in rows if row.get("actor_id") and not row.get("actor_name")]
+    if targets:
+        names = resolve([row["actor_id"] for row in targets], admin_factory)
+        for row in targets:
             row["actor_name"] = names.get(row["actor_id"])
-    return rows
