@@ -1,4 +1,3 @@
-
 pipeline {
     agent { label 'buildah' }
 
@@ -105,6 +104,127 @@ pipeline {
                 }
             }
         }
+
+        // ==========================================
+        // 자동 테스트 및 Coverage 수집
+        // ==========================================
+        stage('Test and Coverage Analysis') {
+            options {
+                timeout(time: 30, unit: 'MINUTES')
+            }
+            steps {
+                dir('.sonar-ci-reports') {
+                    deleteDir()
+                }
+
+                sh 'bash sonarscripts/coverage.sh'
+
+                script {
+                    def statuses = readFile(
+                        '.sonar-ci-reports/coverage-test-status.txt'
+                    ).trim().tokenize()
+
+                    if (statuses.size() != 2) {
+                        error('Invalid automated test status file.')
+                    }
+
+                    env.FRONTEND_TEST_EXIT = statuses[0]
+                    env.BACKEND_TEST_EXIT = statuses[1]
+                }
+            }
+            post {
+                always {
+                    archiveArtifacts(
+                        artifacts: '.sonar-ci-reports/**',
+                        allowEmptyArchive: true
+                    )
+                }
+            }
+        }
+
+        // ==========================================
+        // SonarQube 정적 코드 분석
+        // ==========================================
+        stage('SonarQube Analysis') {
+            options {
+                timeout(time: 10, unit: 'MINUTES')
+            }
+            steps {
+                script {
+                    def scannerHome = tool 'sonar-scanner'
+
+                    withSonarQubeEnv(
+                        installationName: 'sonarqube',
+                        credentialsId: 'sonarqube-token'
+                    ) {
+                        sh """
+                            "${scannerHome}/bin/sonar-scanner" \\
+                                -Dsonar.javascript.lcov.reportPaths=.sonar-ci-reports/lcov.info \\
+                                -Dsonar.python.coverage.reportPaths=.sonar-ci-reports/coverage.xml
+                        """
+                    }
+                }
+            }
+        }
+
+        // ==========================================
+        // Quality Gate 및 테스트 결과 검증
+        // ==========================================
+        stage('Quality Gate') {
+            steps {
+                script {
+                    def qg
+
+                    timeout(time: 10, unit: 'MINUTES') {
+                        qg = waitForQualityGate(
+                            abortPipeline: false,
+                            webhookSecretId: 'sonarqube-webhook-secret'
+                        )
+                    }
+
+                    echo "Quality Gate: ${qg.status}"
+                    echo "Frontend Test: ${env.FRONTEND_TEST_EXIT}"
+                    echo "Backend Test: ${env.BACKEND_TEST_EXIT}"
+
+                    if (qg.status != 'OK') {
+                        error("Quality Gate failed: ${qg.status}")
+                    }
+
+                    if (env.FRONTEND_TEST_EXIT != '0') {
+                        error('Frontend tests failed.')
+                    }
+
+                    if (!(env.BACKEND_TEST_EXIT in ['0', '1'])) {
+                        error('Backend test execution error.')
+                    }
+                }
+            }
+        }
+
+        // ==========================================
+        // Backend 테스트 실패 경고 (한시적 유예)
+        // ==========================================
+        stage('Backend Test Advisory') {
+            when {
+                expression {
+                    env.BACKEND_TEST_EXIT == '1'
+                }
+            }
+            steps {
+                script {
+                    currentBuild.description =
+                        'Backend tests FAILED (advisory)'
+
+                    catchError(
+                        buildResult: 'SUCCESS',
+                        stageResult: 'UNSTABLE',
+                        catchInterruptions: false
+                    ) {
+                        error('Backend tests failed. Review test reports.')
+                    }
+                }
+            }
+        } 
 
         // ==========================================
         // 2. Database 이미지 빌드 및 Push
