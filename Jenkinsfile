@@ -1,4 +1,3 @@
-
 pipeline {
     agent { label 'buildah' }
 
@@ -102,6 +101,38 @@ pipeline {
                     echo "BUILD ALL: ${all}"
                     echo "BUILD TARGETS: ${env.CHANGED_IMAGES ?: '없음'}"
                     echo "=================================="
+                }
+            }
+        }
+
+        // ==========================================
+        // SonarQube 정적 코드 분석
+        // ==========================================
+        stage('SonarQube Analysis') {
+            steps {
+                script {
+                    def scannerHome = tool 'sonar-scanner'
+
+                    withSonarQubeEnv(
+                        installationName: 'sonarqube',
+                        credentialsId: 'sonarqube-token'
+                    ) {
+                        sh "\"${scannerHome}/bin/sonar-scanner\""
+                    }
+                }
+            }
+        }
+
+        // ==========================================
+        // Quality Gate 검증
+        // ==========================================
+        stage('Quality Gate') {
+            steps {
+                timeout(time: 10, unit: 'MINUTES') {
+                    waitForQualityGate(
+                        abortPipeline: true,
+                        webhookSecretId: 'sonarqube-webhook-secret'
+                    )
                 }
             }
         }
