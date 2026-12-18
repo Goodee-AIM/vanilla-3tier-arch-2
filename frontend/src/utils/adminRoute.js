@@ -1,5 +1,5 @@
 // /admin 경로 판정
-export const ADMIN_MENUS = ["users", "audit"]; // [변경] 작업 기록 메뉴 추가
+export const ADMIN_MENUS = ["users", "audit", "monitoring"]; // [변경] 작업 기록, 모니터링(Grafana) 메뉴 추가
 
 function normalize(pathname) {
   return (pathname || "/").replace(/\/+$/, "") || "/";
