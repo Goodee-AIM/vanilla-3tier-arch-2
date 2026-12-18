@@ -70,3 +70,13 @@ npm run dev   # http://localhost:5173/admin
 - 메뉴 추가: `src/utils/adminRoute.js` `ADMIN_MENUS`, `admin.menu.*` 키
 - 패널 주소는 코드 설정 파일로 분리 (비밀 값 없음)
 - Grafana 설정 변경은 k8s 담당자와 협의
+
+## 작업 기록 (1218a)
+- 메뉴 `/admin/audit`. 승인·거절·가입 신청을 최신순으로 표시. 출발지가 VPN이면 "VPN"
+- API `GET /api/admin/audit-logs` (백엔드 aim-backend-1218a 필요). 개발 서버에선 목업
+
+## 승인 대기 화면 (1218b)
+- 로그인했지만 승인 전(aim-pending 또는 승인 역할 없음)이면 대시보드 대신 승인 대기 화면
+- 1분마다(탭으로 돌아올 때도) 토큰을 새로 받아 역할 확인 → 승인되면 자동으로 대시보드
+- 연속 2번 실패(거절=계정 비활성화, 또는 세션 만료)면 "로그인할 수 없습니다" + 확인(로그아웃)
+- 비로그인 사용자는 기존 그대로

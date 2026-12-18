@@ -7,16 +7,34 @@ import App from "./App.jsx";
 import LandingPage from "./aim-ui/pages/LandingPage.jsx";
 import { isLoginRoute, loginNext, shouldRenderDashboard } from "./utils/entryRoute.js";
 import { isAdminRoute } from "./utils/adminRoute.js";
-import { canLogin, getSession, initAuth, login } from "./auth/session.js";
+import { canLogin, getSession, initAuth, isAuthUnavailable, isPendingSession, login } from "./auth/session.js"; // [변경] isPendingSession, isAuthUnavailable 추가
+import { entryAction } from "./auth/authConfig.js"; // [추가] 로그인 필수 판단
 
 const AdminPage = lazy(() => import("./aim-ui/pages/AdminPage.jsx"));
+const PendingPage = lazy(() => import("./aim-ui/pages/PendingPage.jsx")); // [추가] 승인 대기 화면
+const AuthUnavailablePage = lazy(() => import("./aim-ui/pages/AuthUnavailablePage.jsx")); // [추가] 로그인 서버 연결 실패 안내
 
 function render() {
   const showAdmin = isAdminRoute(window.location.pathname);
   const showDashboard = shouldRenderDashboard(window.location.pathname, window.location.hash);
+  // [추가] 대시보드·관리자 화면은 로그인 필수: 비로그인이면 헤더 [로그인] 대신 바로 Keycloak 로그인 화면으로
+  const action = entryAction({
+    protectedPage: showAdmin || showDashboard,
+    hasSession: Boolean(getSession()),
+    canLogin: canLogin(),
+    authUnavailable: isAuthUnavailable(),
+  });
+  if (action === "login") {
+    login();
+    return;
+  }
   createRoot(document.getElementById("root")).render(
     <StrictMode>
-      {showAdmin ? <Suspense fallback={null}><AdminPage /></Suspense> : showDashboard ? <App /> : <LandingPage />}
+      {/* [변경] 승인 대기 사용자는 대시보드 대신 승인 대기 화면 */}
+      {action === "unavailable" ? <Suspense fallback={null}><AuthUnavailablePage /></Suspense>
+        : showAdmin ? <Suspense fallback={null}><AdminPage /></Suspense>
+        : showDashboard && isPendingSession() ? <Suspense fallback={null}><PendingPage /></Suspense>
+        : showDashboard ? <App /> : <LandingPage />}
     </StrictMode>,
   );
 }

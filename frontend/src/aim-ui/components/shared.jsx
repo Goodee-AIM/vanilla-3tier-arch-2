@@ -4,7 +4,7 @@ import { wearTypeKey } from "../../utils/wearAdvice.js";
 import { useTranslation } from "react-i18next";
 import RestartMonitoringButton from "./RestartMonitoringButton.jsx";
 import { ADMIN_URL, SHOW_RESTART_BUTTON } from "../../dashboardConfig.js";
-import { canLogin, getSession, hasRole, login, logout } from "../../auth/session.js";
+import { getSession, hasRole, logout } from "../../auth/session.js"; // [변경] 로그인 버튼 제거로 canLogin, login 미사용
 import { roleLabelKey } from "../../auth/authConfig.js";
 import "../styles/user-status.css";
 
@@ -86,7 +86,7 @@ export function Header({
 
 
           </>
-        ) : (
+        ) : page === "pending" ? null : ( /* [변경] 승인 대기 화면에는 대시보드 이동 버튼 없음 */
           <button type="button" onClick={onDashboard}>
             ← {t("header.backToMonitoring")}
           </button>
@@ -124,11 +124,8 @@ function UserStatus() {
   const { t } = useTranslation();
   const session = getSession();
 
-  if (!session) {
-    return canLogin() ? (
-      <button type="button" onClick={login}>{t("header.login")}</button>
-    ) : null;
-  }
+  // [변경] 헤더 [로그인] 버튼 제거. 대시보드·관리자 화면은 들어올 때 Keycloak 로그인을 거침
+  if (!session) return null;
 
   return (
     <div className="user-status">

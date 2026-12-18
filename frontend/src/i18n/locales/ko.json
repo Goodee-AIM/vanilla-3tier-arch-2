@@ -224,9 +224,44 @@
     },
     "sideTitle": "관리자 페이지",
     "menu": {
-      "users": "가입 승인"
+      "users": "가입 승인",
+      "audit": "작업 기록"
     },
     "denied": "관리자 권한이 필요합니다.",
-    "rejectNote": "계정이 비활성화되어 로그인할 수 없습니다."
+    "rejectNote": "계정이 비활성화되어 로그인할 수 없습니다.",
+    "audit": {
+      "empty": "기록이 없습니다.",
+      "table": {
+        "time": "시각",
+        "actor": "처리자",
+        "action": "작업",
+        "target": "대상",
+        "result": "결과",
+        "source": "출발지"
+      },
+      "action": {
+        "user_approve": "승인",
+        "user_reject": "거절",
+        "user_signup": "가입 신청"
+      },
+      "result": {
+        "success": "성공",
+        "failed": "실패",
+        "denied": "거부"
+      },
+      "system": "자동"
+    }
+  },
+  "pending": {
+    "title": "승인 대기 중",
+    "body": "관리자가 승인하면 자동으로 대시보드로 이동합니다.",
+    "checkedAt": "마지막 확인 {{time}}",
+    "endedTitle": "로그인할 수 없습니다",
+    "endedBody": "가입이 거절됐거나 로그인 시간이 끝났습니다."
+  },
+  "authUnavailable": {
+    "title": "로그인 서버에 연결할 수 없습니다",
+    "body": "잠시 후 다시 시도해 주세요.",
+    "retry": "다시 시도"
   }
 }
