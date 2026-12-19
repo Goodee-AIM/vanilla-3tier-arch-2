@@ -1,6 +1,7 @@
 from app.api.routers.admin_users import router as admin_users_router
 from app.api.routers.auth import router as auth_router
 from app.api.routers.admin_audit import router as admin_audit_router  # [추가] 작업 기록 조회
+from app.api.routers.admin_measurements import router as admin_measurements_router  # [추가] 작업 기록 상세(업로드·추론)
 from app.services.signup_notifier import is_enabled as signup_notifier_enabled, run_signup_notifier  # [추가] 가입 알림
 from app.services.activity_log import ActivityLogMiddleware, run_retention_worker  # [추가] 사용자 활동 기록, 1년 지난 기록 삭제
 import asyncio
@@ -122,3 +123,4 @@ app.include_router(auth_router)
 app.include_router(admin_users_router)
 
 app.include_router(admin_audit_router)  # [추가] 작업 기록 조회
+app.include_router(admin_measurements_router)  # [추가] 작업 기록 상세(업로드·추론)

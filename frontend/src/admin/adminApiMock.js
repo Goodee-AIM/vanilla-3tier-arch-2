@@ -16,7 +16,7 @@ let users = [
 const iso = (ms) => new Date(ms).toISOString();
 const audit = [
   // [추가] 사용자 활동 목업
-  { id: 5, created_at: iso(now - 0.01 * DAY), actor_type: "user", actor_id: "5f0c2a9e-1b7d-4c1e-9a55-2f1e0c6d8b11", action: "measurement.upload", target_id: "1042", result: "success", detail: "http=201", source_ip: "10.10.1.52" },
+  { id: 5, created_at: iso(now - 0.01 * DAY), actor_type: "user", actor_id: "5f0c2a9e-1b7d-4c1e-9a55-2f1e0c6d8b11", action: "measurement.upload", target_type: "measurement", target_id: "1042", result: "success", detail: '{"http": 201, "image": ["tool_0001.png", 482113], "sensor": ["sensor_0001.csv", 1203344]}', source_ip: "10.10.1.52" }, // [변경] 추론 번호·파일 정보
   { id: 4, created_at: iso(now - 0.02 * DAY), actor_type: "user", action: "alert.acknowledge", target_id: "318", result: "denied", detail: "http=429", source_ip: "10.10.1.52" },
   { id: 3, created_at: iso(now - 0.05 * DAY), actor_type: "admin", actor_name: "admin", action: "user.approve", target_name: "choi.ops", result: "success", detail: "role=aim-user", source_ip: "10.10.1.77", via_vpn: true },
   { id: 2, created_at: iso(now - 0.3 * DAY), actor_type: "admin", actor_name: "admin", action: "user.reject", target_name: "test999", result: "success", source_ip: "10.10.1.77", via_vpn: true },
@@ -30,9 +30,17 @@ const removeUser = (id) => {
   return reply(null);
 };
 
+// [추가] 작업 기록 상세 목업
+const measurement = {
+  measurement_id: 1042, source_type: "upload", image_name: "tool_0001.png", sensor_name: "sensor_0001.csv",
+  status: "completed", error_message: null, created_at: iso(now - 0.01 * DAY), updated_at: iso(now - 0.01 * DAY),
+  predictions: [{ predicted_at: iso(now - 0.01 * DAY), predicted_wear_um: 61.25, predicted_type: "flank_wear", status: "warning", model_name: "cnc-wear", model_version: "3" }],
+};
+
 export const adminApiMock = {
   listPending: () => reply(users).then(pendingList),
   approve: (id) => removeUser(id),
   reject: (id) => removeUser(id),
+  getMeasurement: (id) => (String(id) === "1042" ? reply(measurement) : Promise.reject(new Error("HTTP 404"))), // [추가] 작업 기록 상세
   listAudit: (actorType) => reply(actorType ? audit.filter((row) => row.actor_type === actorType) : audit).then(auditList), // [변경] 나눠 보기
 };

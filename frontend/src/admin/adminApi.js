@@ -23,6 +23,7 @@ const backendApi = {
   approve: (id, role) => call("POST", userPath(id, "approve"), { role }),
   reject: (id) => call("POST", userPath(id, "reject")),
   listAudit: (actorType) => call("GET", auditQuery(actorType)).then(auditList), // [변경] 관리자/사용자 나눠 보기
+  getMeasurement: (id) => call("GET", `/api/admin/measurements/${encodeURIComponent(id)}`), // [추가] 작업 기록 상세
 };
 
 export const adminApi = isMockMode() ? adminApiMock : backendApi;

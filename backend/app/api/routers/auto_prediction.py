@@ -178,6 +178,18 @@ def _error_body(code: str, message: str, measurement_id: int | None = None) -> d
     return {"detail": data}
 
 
+# [추가] 작업 기록용: 파일 이름·크기와 추론 번호를 활동 기록 미들웨어에 넘김(DB 표는 그대로, 실패해도 업로드 영향 없음)
+def _note_upload(request: Request, image: UploadFile, sensor_csv: UploadFile, measurement_id=None) -> None:
+    try:
+        request.state.audit_upload = {
+            "measurement_id": measurement_id,
+            "image": [image.filename, image.size],
+            "sensor": [sensor_csv.filename, sensor_csv.size],
+        }
+    except Exception:
+        pass
+
+
 def _busy() -> HTTPException:
     return HTTPException(
         429,
@@ -200,8 +212,10 @@ async def auto_predict(
         raise _busy()
 
     try:
+        _note_upload(request, image, sensor_csv)  # [추가] 저장 전 실패(형식 오류 등)도 파일 정보는 기록
         measurement = await create_measurement(image=image, sensor_csv=sensor_csv)
         measurement_id = measurement["measurement_id"]
+        _note_upload(request, image, sensor_csv, measurement_id)  # [추가] 추론 번호
         try:
             prediction = await run_in_threadpool(execute_prediction, measurement_id)
         except HTTPException as exc:

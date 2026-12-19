@@ -2,6 +2,7 @@
 # - 토큰이 있고 유효하면 사용자 UUID, 없거나 틀리면 익명(actor_id 없음). 이름·이메일은 저장하지 않음
 # - 조회(GET)와 프로그램용 API, 관리자 API(/api/admin, 따로 기록)는 남기지 않음
 import asyncio
+import json
 import logging
 import re
 
@@ -21,7 +22,6 @@ ACTIONS = [
     ("POST", r"^/api/measurements/(?P<id>\d+)/replay-predict$", "measurement.replay"),
     ("PATCH", r"^/api/monitoring/alerts/(?P<id>\d+)/acknowledge$", "alert.acknowledge"),
     ("PATCH", r"^/api/alerts/(?P<id>\d+)/acknowledge$", "alert.acknowledge"),
-    ("POST", r"^/api/sensors/cutting-segment$", "sensor.cutting_segment"),
     ("POST", r"^/api/monitoring/restart$", "monitoring.restart"),
 ]
 ACTIONS = [(method, re.compile(pattern), action) for method, pattern, action in ACTIONS]
@@ -33,6 +33,7 @@ SKIP = re.compile(
     r"|^/api/monitoring/(start|pause|reset)$"
     r"|^/api/measurements/\d+/predict$"
     r"|^/api/prediction-auth/"
+    r"|^/api/sensors/cutting-segment$"  # [변경] 구간 지정은 화면이 그래프용으로 자동 호출(계산만, 저장 없음) → 기록 안 함
 )
 
 
@@ -73,7 +74,19 @@ def actor_id_from(authorization):
         return None
 
 
-def write(method, path, status, authorization, source_ip):
+# [추가] 업로드 기록의 detail: {"http": 201, "image": [이름, 크기], "sensor": [이름, 크기]} (255자 안에 들어가게 이름은 80자까지)
+def upload_detail(status, upload):
+    def item(value):
+        name, size = (list(value or []) + [None, None])[:2]
+        return [str(name)[:80] if name else None, size if isinstance(size, int) else None]
+
+    return json.dumps(
+        {"http": status, "image": item(upload.get("image")), "sensor": item(upload.get("sensor"))},
+        ensure_ascii=False,
+    )
+
+
+def write(method, path, status, authorization, source_ip, upload=None):  # [변경] upload: 업로드 파일 정보·추론 번호
     found = classify(method, path)
     if found is None:
         return
@@ -83,6 +96,9 @@ def write(method, path, status, authorization, source_ip):
     if action == "api.other":
         template = re.sub(r"/\d+", "/{id}", path)
         detail = f"{method} {template} http={status}"
+    if action == "measurement.upload" and upload:  # [추가] 업로드는 추론 번호를 대상으로, 파일 이름·크기는 detail에
+        target_id = upload.get("measurement_id") or target_id
+        detail = upload_detail(status, upload)
     audit_log.record(
         action=action,
         result=result_of(status),
@@ -107,6 +123,7 @@ class ActivityLogMiddleware:
             return
 
         status = {"code": 500}
+        state = scope.setdefault("state", {})  # [추가] 라우터가 request.state에 남긴 업로드 정보를 받기 위함
 
         async def send_wrapper(message):
             if message["type"] == "http.response.start":
@@ -122,6 +139,7 @@ class ActivityLogMiddleware:
             task = asyncio.create_task(asyncio.to_thread(
                 _safe_write, scope["method"], scope["path"], status["code"],
                 headers.get("authorization"), source_ip,
+                state.get("audit_upload") if isinstance(state, dict) else None,  # [추가] 업로드 파일 정보
             ))
             _pending.add(task)
             task.add_done_callback(_pending.discard)
