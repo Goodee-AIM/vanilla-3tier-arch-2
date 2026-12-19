@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { entryAction, keycloakSettings, loginRedirectUri, roleLabelKey, sessionFromToken } from "../src/auth/authConfig.js";
+import { canDeleteAccount, entryAction, keycloakSettings, loginRedirectUri, roleLabelKey, sessionFromToken } from "../src/auth/authConfig.js";
 
 const base = { url: "", realm: "aim", frontendClientId: "aim-frontend" };
 
@@ -48,4 +48,15 @@ test("dashboard and admin need login when Keycloak is set", () => {
   assert.equal(entryAction({ ...base, protectedPage: false }), "render");
   assert.equal(entryAction({ ...base, canLogin: false }), "render");
   assert.equal(entryAction({ ...base, authUnavailable: true }), "unavailable");
+});
+
+// [추가] 회원 탈퇴 메뉴는 승인된 일반 사용자에게만
+test("delete account menu only for approved users", () => {
+  assert.equal(canDeleteAccount(["aim-user"]), true);
+  assert.equal(canDeleteAccount(["aim-admin"]), false);
+  assert.equal(canDeleteAccount(["aim-admin", "aim-user"]), false);
+  assert.equal(canDeleteAccount(["aim-user", "aim-pending"]), false);
+  assert.equal(canDeleteAccount(["aim-pending"]), false);
+  assert.equal(canDeleteAccount([]), false);
+  assert.equal(canDeleteAccount(), false);
 });

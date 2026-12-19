@@ -4,8 +4,8 @@ import { wearTypeKey } from "../../utils/wearAdvice.js";
 import { useTranslation } from "react-i18next";
 import RestartMonitoringButton from "./RestartMonitoringButton.jsx";
 import { ADMIN_URL, SHOW_RESTART_BUTTON } from "../../dashboardConfig.js";
-import { getSession, hasRole, logout } from "../../auth/session.js"; // [변경] 로그인 버튼 제거로 canLogin, login 미사용
-import { roleLabelKey } from "../../auth/authConfig.js";
+import { deleteAccount, getSession, hasRole, logout } from "../../auth/session.js"; // [변경] 로그인 버튼 제거로 canLogin, login 미사용 / [추가] deleteAccount
+import { canDeleteAccount, roleLabelKey } from "../../auth/authConfig.js"; // [변경] canDeleteAccount 추가
 import "../styles/user-status.css";
 
 
@@ -120,22 +120,73 @@ export function Header({
     </header>
   );
 }
+// [변경] 아이디를 누르면 계정 메뉴가 열림 (내 계정 정보, 로그아웃, 회원 탈퇴)
+// 마이페이지 대신 이 메뉴를 씀. 회원 탈퇴는 일반 사용자에게만 보이고, Keycloak 화면에서 한 번 더 확인함
 function UserStatus() {
   const { t } = useTranslation();
   const session = getSession();
+  const [open, setOpen] = useState(false);
+  const boxRef = useRef(null);
+
+  // 메뉴 바깥을 누르거나 Esc를 누르면 닫힘
+  useEffect(() => {
+    if (!open) return undefined;
+    const onPointer = (event) => {
+      if (!boxRef.current?.contains(event.target)) setOpen(false);
+    };
+    const onKey = (event) => {
+      if (event.key === "Escape") setOpen(false);
+    };
+    document.addEventListener("pointerdown", onPointer);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("pointerdown", onPointer);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [open]);
 
   // [변경] 헤더 [로그인] 버튼 제거. 대시보드·관리자 화면은 들어올 때 Keycloak 로그인을 거침
   if (!session) return null;
 
+  const roleLabel = t(roleLabelKey(session.roles));
+
   return (
-    <div className="user-status">
-      <span className="user-status-name">{session.username}</span>
-      <span className="user-status-role">
-        {t(roleLabelKey(session.roles))}
-      </span>
-      <button type="button" className="user-status-logout" onClick={logout}>
-        {t("header.logout")}
+    <div className="user-status" ref={boxRef}>
+      <button
+        type="button"
+        className="user-status-toggle"
+        aria-haspopup="menu"
+        aria-expanded={open}
+        aria-label={t("header.accountMenu")}
+        onClick={() => setOpen((value) => !value)}
+      >
+        <span className="user-status-name">{session.username}</span>
+        <span className="user-status-role">{roleLabel}</span>
+        <span className="user-status-caret" aria-hidden="true">▾</span>
       </button>
+
+      {open && (
+        <div className="user-menu" role="menu">
+          <div className="user-menu-info">
+            <span className="user-menu-label">{t("header.myAccount")}</span>
+            <strong>{session.username}</strong>
+            <span>{roleLabel}</span>
+          </div>
+          <button type="button" role="menuitem" onClick={logout}>
+            {t("header.logout")}
+          </button>
+          {canDeleteAccount(session.roles) && (
+            <button
+              type="button"
+              role="menuitem"
+              className="user-menu-danger"
+              onClick={deleteAccount}
+            >
+              {t("header.deleteAccount")}
+            </button>
+          )}
+        </div>
+      )}
     </div>
   );
 }

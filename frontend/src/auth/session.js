@@ -67,6 +67,14 @@ export function logout() {
   window.location.reload();
 }
 
+// [추가] 회원 탈퇴. Keycloak 기본 탈퇴 화면(kc_action=delete_account)으로 이동해 한 번 더 확인받음
+// 탈퇴하든 취소하든 처음 화면(/)으로 돌아옴
+export function deleteAccount() {
+  if (keycloak) return keycloak.login({ action: "delete_account", redirectUri: `${window.location.origin}/` });
+  sessionStorage.setItem(MOCK_LOGOUT_KEY, "1"); // 개발 목업: 로그아웃으로 대신
+  window.location.href = "/";
+}
+
 // API 호출용 토큰. 만료 30초 전이면 먼저 갱신. 비로그인이면 null
 export async function getAccessToken() {
   if (!keycloak?.authenticated) return null;

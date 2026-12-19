@@ -5,6 +5,9 @@
   "header": {
     "login": "Sign in",
     "logout": "Sign out",
+    "accountMenu": "Account menu",
+    "myAccount": "My account",
+    "deleteAccount": "Delete account",
     "roleAdmin": "Admin",
     "roleUser": "User",
     "rolePending": "Pending",
