@@ -832,6 +832,40 @@ def reset_iot_demo():
         connection.close()
 
 
+@router.get("/reset/{command_id}", dependencies=[Depends(require_admin)])
+def get_iot_reset_status(command_id: int):
+    """관리자가 IoT 데모 초기화 명령의 처리 상태를 조회한다."""
+    connection = get_connection()
+    cursor = None
+
+    try:
+        cursor = connection.cursor(dictionary=True)
+        cursor.execute(
+            """
+            SELECT id, status, error_message, worker_id,
+                   created_at, started_at, completed_at
+            FROM iot_demo_reset_commands
+            WHERE id = %s
+            """,
+            (command_id,),
+        )
+        command = cursor.fetchone()
+
+        if command is None:
+            raise HTTPException(404, "초기화 명령을 찾을 수 없습니다.")
+
+        return {
+            "command_id": command["id"],
+            "status": command["status"],
+            "error_message": command["error_message"],
+            "worker_id": command["worker_id"],
+        }
+
+    finally:
+        if cursor is not None:
+            cursor.close()
+        connection.close()
+
 @router.get("/reset-command")
 def poll_iot_reset_command(
     authorization: str | None = Header(default=None),
