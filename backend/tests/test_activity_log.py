@@ -127,7 +127,7 @@ def test_other_writes_keep_path_only(client, db):
 def test_classify_rules():
     assert activity_log.classify("POST", "/api/measurements/12/replay-predict") == ("measurement.replay", "12")
     assert activity_log.classify("POST", "/api/monitoring/restart") == ("monitoring.restart", None)
-    assert activity_log.classify("POST", "/api/sensors/cutting-segment") == ("sensor.cutting_segment", None)
+    assert activity_log.classify("POST", "/api/sensors/cutting-segment") is None  # [변경] 구간 지정은 기록 안 함
     assert activity_log.classify("POST", "/api/measurements/12/predict") is None
     assert activity_log.classify("POST", "/api/measurements/datasets/minio-event") is None
     assert activity_log.classify("POST", "/api/prediction-auth/login") is None
@@ -164,3 +164,45 @@ def test_list_filter_by_actor_type(db):
     audit_log.record(action="alert.acknowledge", result="success", actor={"id": USER}, actor_type="user")
     assert [row["action"] for row in audit_log.list_logs(actor_type="user")] == ["alert.acknowledge"]
     assert len(audit_log.list_logs()) == 2
+
+
+# [추가] 업로드 기록에 추론 번호·파일 이름·크기 (실제 auto-predict 라우터, 저장·추론은 가짜)
+@pytest.fixture
+def upload_client(db, monkeypatch):
+    from app.api.routers import auto_prediction
+
+    async def fake_create(image, sensor_csv):
+        await image.read()
+        await sensor_csv.read()
+        return {"measurement_id": 42}
+
+    monkeypatch.setattr(activity_log, "actor_id_from", lambda auth: None)
+    monkeypatch.setattr(auto_prediction, "_authorize_auto_prediction", lambda request: None)
+    monkeypatch.setattr(auto_prediction, "_retry_signing_key", lambda: b"k" * 32)
+    monkeypatch.setattr(auto_prediction, "_replay_signing_key", lambda: b"k" * 32)
+    monkeypatch.setattr(auto_prediction, "create_measurement", fake_create)
+    monkeypatch.setattr(auto_prediction, "execute_prediction", lambda mid: {"status": "normal"})
+    app = FastAPI()
+    app.add_middleware(activity_log.ActivityLogMiddleware)
+    app.include_router(auto_prediction.router)
+    with TestClient(app) as test_client:
+        yield test_client
+
+
+def test_upload_records_measurement_id_and_files(upload_client, db):
+    import json
+
+    response = upload_client.post(
+        "/api/measurements/auto-predict",
+        files={"image": ("tool 1.png", b"x" * 10), "sensor_csv": ("s.csv", b"y" * 3)},
+    )
+    assert response.status_code == 201
+    [row] = rows(db)
+    assert row["target_type"] == "measurement" and row["target_id"] == "42"
+    assert json.loads(row["detail"]) == {"http": 201, "image": ["tool 1.png", 10], "sensor": ["s.csv", 3]}
+
+
+def test_upload_detail_fits_column():
+    detail = activity_log.upload_detail(201, {"image": ["가" * 300, 1], "sensor": [None, "x"]})
+    assert len(detail) <= 255
+    assert '"sensor": [null, null]' in detail

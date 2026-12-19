@@ -264,6 +264,28 @@
         "all": "전체",
         "admin": "관리자",
         "user": "사용자"
+      },
+      "detail": {
+        "title": "업로드·추론 상세",
+        "open": "상세 보기",
+        "measurement": "추론 번호",
+        "image": "이미지",
+        "sensor": "센서 CSV",
+        "requestedAt": "요청 시각",
+        "state": "처리 상태",
+        "result": "판정 결과",
+        "wear": "마모량",
+        "type": "마모 유형",
+        "model": "모델",
+        "noResult": "판정 결과가 없습니다.",
+        "history": "추론 이력",
+        "close": "닫기",
+        "notFound": "추론 정보를 찾을 수 없습니다.",
+        "stateName": {
+          "waiting": "대기",
+          "completed": "완료",
+          "failed": "실패"
+        }
       }
     },
     "monitoring": {

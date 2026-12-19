@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { adminApi } from "../../admin/adminApi.js";
 import { AUDIT_FILTERS, actorLabel, sourceLabel } from "../../utils/auditLogs.js"; // [변경] 처리자 표시·나눠 보기
+import AuditDetailDialog from "./AuditDetailDialog.jsx"; // [추가] 업로드·추론 상세 팝업
 
 export default function AdminAudit() {
   const { t, i18n } = useTranslation();
@@ -11,6 +12,7 @@ export default function AdminAudit() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [actorType, setActorType] = useState(""); // [추가] 전체/관리자/사용자
+  const [detailRow, setDetailRow] = useState(null); // [추가] 상세 팝업에 띄울 기록
 
   const fetchRows = useCallback(() => adminApi.listAudit(actorType).then( // [변경] 나눠 보기
     (list) => { setRows(list); setError(""); setLoading(false); },
@@ -81,7 +83,13 @@ export default function AdminAudit() {
                   <td className="row-time">{formatDate(row.createdAt)}</td>
                   <td title={actorLabel(row).title}>{actorLabel(row).text ?? t(actorLabel(row).key)}</td>{/* [변경] 사용자는 UUID 앞 8자리, 토큰 없으면 익명 */}
                   <td>{actionText(row)}</td>
-                  <td className="table-set" title={row.targetTitle || undefined}>{row.targetName || "-"}</td>{/* [변경] 사용자 대상은 UUID 앞 8자리일 때 전체 표시 */}
+                  <td className="table-set" title={row.targetTitle || undefined}>
+                    {row.measurementId ? (
+                      <button type="button" className="audit-detail-link" onClick={() => setDetailRow(row)} title={t("admin.audit.detail.open")}>
+                        #{row.measurementId}
+                      </button>
+                    ) : row.targetName || "-"}
+                  </td>{/* [변경] 사용자 대상은 UUID 앞 8자리일 때 전체 표시, 업로드·추론은 번호를 누르면 상세 팝업 */}
                   <td>
                     {row.result === "success"
                       ? t("admin.audit.result.success")
@@ -94,6 +102,8 @@ export default function AdminAudit() {
           </table>
         </div>
       </section>
+
+      {detailRow && <AuditDetailDialog row={detailRow} formatDate={formatDate} onClose={() => setDetailRow(null)} />}{/* [추가] */}
     </div>
   );
 }

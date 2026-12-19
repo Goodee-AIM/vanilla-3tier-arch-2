@@ -113,3 +113,15 @@ td > .admin-tag.warn { margin: 0 0 0 6px; }
 
 /* [추가] 모니터링(Grafana iframe) */
 .admin-grafana { display: block; width: 100%; height: calc(100vh - 340px); min-height: 480px; border: 0; }
+
+/* [추가] 작업 기록 상세 팝업 */
+.audit-detail-link { border: 0; background: none; padding: 0; font: inherit; color: #3a6df0; text-decoration: underline; cursor: pointer; }
+.audit-detail { width: 520px; }
+.audit-detail-list { display: grid; grid-template-columns: 96px 1fr; gap: 10px 14px; margin: 0; font-size: 15px; }
+.audit-detail-list dt { color: #8190a7; }
+.audit-detail-list dd { margin: 0; color: #4d5d75; word-break: break-all; }
+.audit-detail-sub { display: block; font-size: 13px; color: #8190a7; margin-top: 2px; }
+.audit-detail-history { margin-top: 18px; }
+.audit-detail-history h3 { font-size: 14px; color: #8190a7; margin: 0 0 8px; }
+.audit-detail-history ul { list-style: none; margin: 0; padding: 0; max-height: 180px; overflow-y: auto; }
+.audit-detail-history li { display: flex; justify-content: space-between; font-size: 14px; color: #4d5d75; padding: 6px 0; border-top: 1px solid #edf1f7; }

@@ -16,7 +16,44 @@ export function auditList(data) {
     apiPath: /^[A-Z]+ \S+/.exec(row.detail || "")?.[0] || "", // [추가] "기타" 쓰기 API의 메서드·경로
     sourceIp: row.source_ip || "",
     viaVpn: row.via_vpn === true,
+    measurementId: measurementIdOf(row), // [추가] 업로드·재시도·재생 추론이면 추론 번호(상세 팝업)
+    files: uploadFiles(row.detail), // [추가] 업로드 파일 이름·크기
   }));
+}
+
+// [추가] 상세 팝업을 여는 작업과 추론 번호
+const MEASUREMENT_ACTIONS = new Set(["measurement.upload", "measurement.retry", "measurement.replay"]);
+
+function measurementIdOf(row) {
+  if (!MEASUREMENT_ACTIONS.has(row.action) || row.target_type !== "measurement") return "";
+  return /^\d+$/.test(String(row.target_id ?? "")) ? String(row.target_id) : "";
+}
+
+// [추가] 업로드 기록 detail(JSON) → { image: {name, size}, sensor: {name, size} }. 예전 기록("http=201")이면 null
+export function uploadFiles(detail) {
+  if (typeof detail !== "string" || !detail.startsWith("{")) return null;
+  try {
+    const data = JSON.parse(detail);
+    const item = (value) => (Array.isArray(value) ? { name: value[0] || "", size: Number.isInteger(value[1]) ? value[1] : null } : null);
+    return { image: item(data.image), sensor: item(data.sensor) };
+  } catch {
+    return null;
+  }
+}
+
+// [추가] 파일 크기 표시
+export function formatBytes(size) {
+  if (!Number.isInteger(size) || size < 0) return "";
+  if (size < 1024) return `${size} B`;
+  if (size < 1024 * 1024) return `${(size / 1024).toFixed(1)} KB`;
+  return `${(size / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+// [추가] 처리 상태: 대기 / 완료 / 실패
+export function measurementState(status) {
+  if (status === "completed") return "completed";
+  if (status === "failed") return "failed";
+  return "waiting";
 }
 
 // 출발지: VPN이면 "IP (VPN)", 아니면 IP, 없으면 "-"

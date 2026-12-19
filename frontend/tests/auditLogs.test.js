@@ -71,3 +71,32 @@ test("source shows VPN alone when VPN row has no IP", () => {
   const [row] = auditList([{ id: 1, via_vpn: true }]);
   assert.equal(sourceLabel(row), "VPN");
 });
+
+// [추가] 업로드·추론 상세 팝업
+import { formatBytes, measurementState, uploadFiles } from "../src/utils/auditLogs.js";
+
+test("measurement rows get id and files; old and other rows do not", () => {
+  const [upload, old, approve] = auditList([
+    { id: 1, action: "measurement.upload", target_type: "measurement", target_id: "42",
+      detail: '{"http": 201, "image": ["a.png", 2048], "sensor": ["s.csv", null]}' },
+    { id: 2, action: "measurement.upload", detail: "http=201" },
+    { id: 3, action: "user.approve", target_type: "user", target_id: "42" },
+  ]);
+  assert.equal(upload.measurementId, "42");
+  assert.deepEqual(upload.files, { image: { name: "a.png", size: 2048 }, sensor: { name: "s.csv", size: null } });
+  assert.equal(old.measurementId, "");
+  assert.equal(old.files, null);
+  assert.equal(approve.measurementId, "");
+  assert.equal(uploadFiles("{broken"), null);
+});
+
+test("bytes and state labels", () => {
+  assert.equal(formatBytes(512), "512 B");
+  assert.equal(formatBytes(2048), "2.0 KB");
+  assert.equal(formatBytes(1203344), "1.1 MB");
+  assert.equal(formatBytes(null), "");
+  assert.equal(measurementState("completed"), "completed");
+  assert.equal(measurementState("failed"), "failed");
+  assert.equal(measurementState("predicting"), "waiting");
+  assert.equal(measurementState("ready"), "waiting");
+});

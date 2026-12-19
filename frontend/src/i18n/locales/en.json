@@ -264,6 +264,28 @@
         "all": "All",
         "admin": "Admins",
         "user": "Users"
+      },
+      "detail": {
+        "title": "Upload & predict detail",
+        "open": "View detail",
+        "measurement": "Measurement",
+        "image": "Image",
+        "sensor": "Sensor CSV",
+        "requestedAt": "Requested at",
+        "state": "Status",
+        "result": "Result",
+        "wear": "Wear",
+        "type": "Wear type",
+        "model": "Model",
+        "noResult": "No result yet.",
+        "history": "Prediction history",
+        "close": "Close",
+        "notFound": "Measurement not found.",
+        "stateName": {
+          "waiting": "Waiting",
+          "completed": "Completed",
+          "failed": "Failed"
+        }
       }
     },
     "monitoring": {
