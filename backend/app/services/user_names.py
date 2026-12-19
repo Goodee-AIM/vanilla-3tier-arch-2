@@ -72,6 +72,24 @@ def resolve(user_ids, admin_factory=None):
     return result
 
 
+# [추가] 처리자와 대상(가입 승인·거절 등 Keycloak 사용자)을 한 번에. Keycloak 조회도 한 번
+def fill_names(rows, admin_factory=None):
+    """비어 있는 actor_name, target_name(target_type=user)을 아이디로 채움(rows를 직접 바꿈)."""
+    actors = [row for row in rows if row.get("actor_id") and not row.get("actor_name")]
+    targets = [
+        row for row in rows
+        if row.get("target_type") == "user" and row.get("target_id") and not row.get("target_name")
+    ]
+    if not actors and not targets:
+        return
+    ids = [row["actor_id"] for row in actors] + [row["target_id"] for row in targets]
+    names = resolve(ids, admin_factory)
+    for row in actors:
+        row["actor_name"] = names.get(row["actor_id"])
+    for row in targets:
+        row["target_name"] = names.get(row["target_id"])
+
+
 def fill_actor_names(rows, admin_factory=None):
     """actor_name이 비어 있는 사용자 행에 아이디를 채움(rows를 직접 바꿈, 응답에만 쓰고 DB는 그대로)."""
     # [변경] 반환값 없음(Sonar: 항상 같은 값을 반환하는 함수)

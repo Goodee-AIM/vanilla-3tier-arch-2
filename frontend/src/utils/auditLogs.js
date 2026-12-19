@@ -8,7 +8,9 @@ export function auditList(data) {
     actorName: row.actor_name || "",
     actorId: row.actor_id || "", // [추가] 사용자 활동은 UUID만 기록
     action: row.action || "",
-    targetName: row.target_name || row.target_id || "",
+    // [변경] 대상이 Keycloak 사용자인데 아이디를 못 찾으면(탈퇴·조회 실패) UUID 앞 8자리, 전체는 마우스 올리면
+    targetName: row.target_name || (row.target_type === "user" ? (row.target_id || "").slice(0, 8) : row.target_id) || "",
+    targetTitle: !row.target_name && row.target_type === "user" ? row.target_id || "" : "",
     result: row.result || "",
     role: /(?:^|\s)role=([\w-]+)/.exec(row.detail || "")?.[1] || "",
     apiPath: /^[A-Z]+ \S+/.exec(row.detail || "")?.[0] || "", // [추가] "기타" 쓰기 API의 메서드·경로

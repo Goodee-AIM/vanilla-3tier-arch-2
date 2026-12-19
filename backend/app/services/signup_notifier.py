@@ -43,8 +43,7 @@ def check_once():
             actor_type="system",
             target_type="user",
             target_id=user["id"],
-            target_name=user.get("username"),
-            detail=user.get("email"),
+            # [변경] DB에는 UUID만(아이디·이메일 저장 안 함). 화면에서 Keycloak 조회로 표시
             event_key=f"signup:{user['id']}",
         )
     ]

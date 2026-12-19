@@ -22,5 +22,5 @@ def list_audit_logs(
     response.headers["Cache-Control"] = "no-store"
     logs = audit_log.list_logs(limit=limit, action=action, actor_type=actor_type)
     # [추가] 사용자 활동은 DB에 UUID만 있으므로 응답할 때 Keycloak 아이디로 바꿔 보여 줌(실패하면 그대로)
-    user_names.fill_actor_names(logs)  # [변경] 목록을 직접 채움(반환값 없음)
+    user_names.fill_names(logs)  # [변경] 처리자에 더해 대상(Keycloak 사용자)도 아이디로
     return {"logs": logs}

@@ -81,7 +81,7 @@ export default function AdminAudit() {
                   <td className="row-time">{formatDate(row.createdAt)}</td>
                   <td title={actorLabel(row).title}>{actorLabel(row).text ?? t(actorLabel(row).key)}</td>{/* [변경] 사용자는 UUID 앞 8자리, 토큰 없으면 익명 */}
                   <td>{actionText(row)}</td>
-                  <td className="table-set">{row.targetName || "-"}</td>
+                  <td className="table-set" title={row.targetTitle || undefined}>{row.targetName || "-"}</td>{/* [변경] 사용자 대상은 UUID 앞 8자리일 때 전체 표시 */}
                   <td>
                     {row.result === "success"
                       ? t("admin.audit.result.success")
