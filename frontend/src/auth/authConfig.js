@@ -50,3 +50,9 @@ export function entryAction({ protectedPage, hasSession, canLogin, authUnavailab
   if (!protectedPage || hasSession || !canLogin) return "render";
   return authUnavailable ? "unavailable" : "login";
 }
+
+// [추가] 회원 탈퇴 메뉴 표시 여부. 승인된 일반 사용자(aim-user)만. 관리자(aim-admin)와 승인 대기는 숨김
+// Keycloak도 aim-user에 붙은 delete-account 권한이 있어야 탈퇴를 허용함 (화면은 안내용, 실제 검사는 Keycloak)
+export function canDeleteAccount(roles = []) {
+  return roles.includes("aim-user") && !roles.includes("aim-admin") && !isPendingRoles(roles);
+}
