@@ -10,10 +10,11 @@ import re
 from uuid import uuid4
 from pathlib import PurePosixPath
 
-from fastapi import APIRouter, Header, HTTPException
+from fastapi import APIRouter, Header, HTTPException, Depends
 from pydantic import BaseModel, Field
 
 from app.core.database import get_connection
+from app.core.auth import require_admin
 from app.services.monitoring import sensor_object_duration
 from app.services.monitoring_playback_gate import (
     gate_enabled,
@@ -727,3 +728,296 @@ def create_iot_batch(
 
         connection.close()
 
+
+
+
+
+def _verify_iot_agent(authorization: str | None):
+    expected = os.getenv("IOT_BATCH_API_TOKEN", "").strip()
+    supplied = ""
+
+    if authorization and authorization.startswith("Bearer "):
+        supplied = authorization[7:].strip()
+
+    if not expected:
+        raise HTTPException(503, "IOT_BATCH_API_TOKEN이 설정되지 않았습니다.")
+
+    if not supplied or not hmac.compare_digest(supplied, expected):
+        raise HTTPException(401, "유효하지 않은 IoT Agent 토큰입니다.")
+
+
+class IoTResetAck(BaseModel):
+    command_id: int
+    worker_id: str = Field(min_length=1, max_length=128)
+    success: bool
+    error_message: str | None = Field(default=None, max_length=500)
+
+
+@router.post("/reset", dependencies=[Depends(require_admin)])
+def reset_iot_demo():
+    """관리자 초기화 요청을 생성한다. 실제 초기화는 IoT VM ACK 이후 수행한다."""
+    connection = get_connection()
+    cursor = None
+
+    try:
+        cursor = connection.cursor(dictionary=True)
+
+        cursor.execute(
+            "SELECT * FROM monitoring_state WHERE id = 1 FOR UPDATE"
+        )
+        state = cursor.fetchone()
+
+        if state is None:
+            raise HTTPException(503, "Monitoring 상태가 초기화되지 않았습니다.")
+
+        if state["status"] != "idle":
+            raise HTTPException(
+                409, "Monitoring을 먼저 정지하고 idle 상태로 만들어 주세요."
+            )
+
+        session_id = state["session_id"]
+        if session_id:
+            cursor.execute(
+                """
+                SELECT COUNT(*) AS count
+                FROM monitoring_inference_runs
+                WHERE session_id = %s AND status = 'running'
+                """,
+                (session_id,),
+            )
+            if cursor.fetchone()["count"]:
+                raise HTTPException(
+                    409, "현재 세션에서 추론이 실행 중입니다."
+                )
+
+        cursor.execute(
+            """
+            SELECT id, status FROM iot_demo_reset_commands
+            WHERE status IN ('pending', 'processing')
+            ORDER BY id DESC LIMIT 1 FOR UPDATE
+            """
+        )
+        existing = cursor.fetchone()
+        if existing:
+            raise HTTPException(
+                409,
+                f"이미 초기화 명령이 진행 중입니다. command_id={existing['id']}",
+            )
+
+        cursor.execute(
+            """
+            INSERT INTO iot_demo_reset_commands (status, requested_by)
+            VALUES ('pending', %s)
+            """,
+            ("aim-admin",),
+        )
+        command_id = cursor.lastrowid
+        connection.commit()
+
+        return {
+            "status": "pending",
+            "command_id": command_id,
+            "message": "IoT VM의 초기화 처리를 기다리고 있습니다.",
+        }
+
+    except HTTPException:
+        connection.rollback()
+        raise
+    except Exception:
+        connection.rollback()
+        raise
+    finally:
+        if cursor is not None:
+            cursor.close()
+        connection.close()
+
+
+@router.get("/reset-command")
+def poll_iot_reset_command(
+    authorization: str | None = Header(default=None),
+    worker_id: str = "server-iot",
+):
+    """IoT VM Agent가 초기화 명령을 가져간다."""
+    _verify_iot_agent(authorization)
+
+    connection = get_connection()
+    cursor = None
+
+    try:
+        cursor = connection.cursor(dictionary=True)
+        cursor.execute(
+            """
+            SELECT id
+            FROM iot_demo_reset_commands
+            WHERE status = 'pending'
+               OR (status = 'processing' AND lease_until < UTC_TIMESTAMP(6))
+            ORDER BY id
+            LIMIT 1
+            FOR UPDATE
+            """
+        )
+        command = cursor.fetchone()
+
+        if command is None:
+            connection.commit()
+            return {"command": None}
+
+        cursor.execute(
+            """
+            UPDATE iot_demo_reset_commands
+            SET status = 'processing',
+                worker_id = %s,
+                started_at = COALESCE(started_at, UTC_TIMESTAMP(6)),
+                lease_until = DATE_ADD(UTC_TIMESTAMP(6), INTERVAL 5 MINUTE)
+            WHERE id = %s
+            """,
+            (worker_id, command["id"]),
+        )
+        connection.commit()
+
+        return {
+            "command": {
+                "id": command["id"],
+                "action": "reset_iot_demo",
+            }
+        }
+
+    except Exception:
+        connection.rollback()
+        raise
+    finally:
+        if cursor is not None:
+            cursor.close()
+        connection.close()
+
+
+@router.post("/reset-command/ack")
+def acknowledge_iot_reset(
+    request: IoTResetAck,
+    authorization: str | None = Header(default=None),
+):
+    """IoT VM 초기화 완료를 확인하고 Backend의 데모 상태를 정리한다."""
+    _verify_iot_agent(authorization)
+
+    connection = get_connection()
+    cursor = None
+
+    try:
+        cursor = connection.cursor(dictionary=True)
+
+        cursor.execute(
+            """
+            SELECT * FROM iot_demo_reset_commands
+            WHERE id = %s FOR UPDATE
+            """,
+            (request.command_id,),
+        )
+        command = cursor.fetchone()
+
+        if command is None:
+            raise HTTPException(404, "초기화 명령을 찾을 수 없습니다.")
+
+        if (
+            command["status"] != "processing"
+            or command["worker_id"] != request.worker_id
+        ):
+            raise HTTPException(409, "초기화 명령 소유권이 일치하지 않습니다.")
+
+        if not request.success:
+            cursor.execute(
+                """
+                UPDATE iot_demo_reset_commands
+                SET status = 'failed',
+                    error_message = %s,
+                    lease_until = NULL,
+                    completed_at = UTC_TIMESTAMP(6)
+                WHERE id = %s
+                """,
+                (request.error_message or "IoT VM reset failed", request.command_id),
+            )
+            connection.commit()
+            return {"status": "failed", "command_id": request.command_id}
+
+        cursor.execute(
+            "SELECT * FROM monitoring_state WHERE id = 1 FOR UPDATE"
+        )
+        state = cursor.fetchone()
+
+        if state is None or state["status"] != "idle":
+            raise HTTPException(
+                409, "Monitoring 상태가 idle이 아니어서 Backend 초기화를 중단했습니다."
+            )
+
+        session_id = state["session_id"]
+        if session_id:
+            cursor.execute(
+                """
+                SELECT COUNT(*) AS count
+                FROM monitoring_inference_runs
+                WHERE session_id = %s AND status = 'running'
+                """,
+                (session_id,),
+            )
+            if cursor.fetchone()["count"]:
+                raise HTTPException(
+                    409, "추론이 실행 중이어서 Backend 초기화를 중단했습니다."
+                )
+
+            cursor.execute(
+                """
+                UPDATE monitoring_inference_runs
+                SET status = 'cancelled',
+                    error_code = 'DEMO_RESET',
+                    finished_at = UTC_TIMESTAMP(6)
+                WHERE session_id = %s AND status = 'queued'
+                """,
+                (session_id,),
+            )
+
+        cursor.execute("DELETE FROM iot_batch_items")
+        cursor.execute("DELETE FROM iot_batches")
+        cursor.execute("DELETE FROM monitoring_items")
+
+        cursor.execute(
+            """
+            UPDATE monitoring_state
+            SET session_id = NULL,
+                status = 'idle',
+                elapsed_ms = 0,
+                resumed_at = NULL,
+                revision = revision + 1,
+                playback_generation = 0
+            WHERE id = 1
+            """
+        )
+
+        cursor.execute(
+            """
+            UPDATE iot_demo_reset_commands
+            SET status = 'completed',
+                lease_until = NULL,
+                error_message = NULL,
+                completed_at = UTC_TIMESTAMP(6)
+            WHERE id = %s
+            """,
+            (request.command_id,),
+        )
+
+        connection.commit()
+
+        return {
+            "status": "completed",
+            "command_id": request.command_id,
+            "monitoring_status": "idle",
+        }
+
+    except HTTPException:
+        connection.rollback()
+        raise
+    except Exception:
+        connection.rollback()
+        raise
+    finally:
+        if cursor is not None:
+            cursor.close()
+        connection.close()
