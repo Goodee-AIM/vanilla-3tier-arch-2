@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { wearTypeKey } from "../../utils/wearAdvice.js";
 import { useTranslation } from "react-i18next";
 import RestartMonitoringButton from "./RestartMonitoringButton.jsx";
+import ResetIoTDemoButton from "./ResetIoTDemoButton.jsx";
 import { ADMIN_URL, SHOW_RESTART_BUTTON } from "../../dashboardConfig.js";
 import { deleteAccount, getSession, hasRole, logout } from "../../auth/session.js"; // [변경] 로그인 버튼 제거로 canLogin, login 미사용 / [추가] deleteAccount
 import { canDeleteAccount, roleLabelKey } from "../../auth/authConfig.js"; // [변경] canDeleteAccount 추가
@@ -204,7 +205,10 @@ export function Footer({
       </span>
 
       {page === "dashboard" && showRestart && SHOW_RESTART_BUTTON && (
-        <RestartMonitoringButton />
+        <>
+          <RestartMonitoringButton />
+          <ResetIoTDemoButton />
+        </>
       )}
 
       {children}
