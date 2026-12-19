@@ -86,7 +86,7 @@ def _record(action, result, admin, request, target_id, target_name, detail):
         actor_type="admin",
         target_type="user",
         target_id=target_id,
-        target_name=target_name,
+        target_name=None,  # [변경] DB에는 대상 UUID만. 아이디는 작업 기록을 열 때 Keycloak에서 조회
         detail=detail,
         source_ip=audit_log.client_ip(request),
     )

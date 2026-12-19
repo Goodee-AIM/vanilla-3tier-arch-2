@@ -114,9 +114,10 @@ def test_approve_and_reject_are_recorded_with_actor_and_source(env):
     approve, reject = logs(path)
     assert approve["action"] == "user.approve" and approve["result"] == "success"
     assert approve["actor_id"] == "admin-1" and approve["actor_name"] == "boss"
-    assert approve["target_name"] == "kim" and approve["detail"] == "role=aim-user"
+    assert approve["target_name"] is None and approve["target_id"] == USER_ID  # [변경] DB에는 UUID만
+    assert approve["detail"] == "role=aim-user"
     assert approve["source_ip"] == "10.10.1.77"
-    assert reject["action"] == "user.reject" and reject["target_name"] == "lee"
+    assert reject["action"] == "user.reject" and reject["target_name"] is None  # [변경]
 
     listed = client.get("/api/admin/audit-logs").json()["logs"]
     assert [row["action"] for row in listed] == ["user.reject", "user.approve"]

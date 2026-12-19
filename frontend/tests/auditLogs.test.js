@@ -52,3 +52,17 @@ test("other write API keeps method and path; filter query", () => {
   assert.equal(auditQuery("user"), "/api/admin/audit-logs?limit=200&actor_type=user");
   assert.equal(auditQuery("evil"), "/api/admin/audit-logs?limit=200");
 });
+
+// [추가] 대상 표시
+test("user target: name, else UUID prefix with full title; other targets unchanged", () => {
+  const [named, unnamed, measurement] = auditList([
+    { id: 1, target_type: "user", target_id: "5f0c2a9e-1b7d-4c1e-9a55-2f1e0c6d8b11", target_name: "testuser" },
+    { id: 2, target_type: "user", target_id: "5f0c2a9e-1b7d-4c1e-9a55-2f1e0c6d8b11" },
+    { id: 3, target_type: "measurement", target_id: "1042" },
+  ]);
+  assert.equal(named.targetName, "testuser");
+  assert.equal(named.targetTitle, "");
+  assert.equal(unnamed.targetName, "5f0c2a9e");
+  assert.equal(unnamed.targetTitle, "5f0c2a9e-1b7d-4c1e-9a55-2f1e0c6d8b11");
+  assert.equal(measurement.targetName, "1042");
+});

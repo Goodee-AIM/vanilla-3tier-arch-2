@@ -63,3 +63,17 @@ def test_cache_expires(monkeypatch):
     monkeypatch.setattr(user_names, "TTL_SECONDS", 0)
     user_names.resolve([A], FakeAdmin)
     assert len(FakeAdmin.calls) == 2
+
+
+# [추가] 대상(가입 승인·거절된 사용자)도 아이디로
+def test_targets_filled_with_one_keycloak_session():
+    rows = [
+        {"actor_id": A, "actor_name": None, "target_type": "user", "target_id": A, "target_name": None},
+        {"actor_id": "x", "actor_name": "boss", "target_type": "user", "target_id": B, "target_name": None},
+        {"actor_id": None, "actor_name": None, "target_type": "measurement", "target_id": "12", "target_name": None},
+        {"actor_id": None, "actor_name": None, "target_type": "user", "target_id": A, "target_name": "old-name"},
+    ]
+    user_names.fill_names(rows, FakeAdmin)
+    assert [row["target_name"] for row in rows] == ["aim-admin01", None, None, "old-name"]
+    assert rows[0]["actor_name"] == "aim-admin01"
+    assert FakeAdmin.created == 1 and FakeAdmin.calls == [f"/users/{A}", f"/users/{B}"]
