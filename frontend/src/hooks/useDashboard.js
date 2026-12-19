@@ -13,7 +13,7 @@ import { alertPreviewSnapshot } from "../utils/alertPreview.js";
 
 // 자동 공통 모드와 수동 확인 모드의 상태를 조합합니다. 서버 시간 동기화는 useSharedMonitoring에 위임합니다.
 export default function useDashboard() {
-  const [unifiedMode, setUnifiedMode] = useState(true);
+  const [unifiedMode, setUnifiedMode] = useState(false);
   const [unifiedLoading, setUnifiedLoading] = useState(false);
   const [unifiedReady, setUnifiedReady] = useState(false);
   const [unifiedMessage, setUnifiedMessage] = useState(
@@ -72,13 +72,13 @@ export default function useDashboard() {
     }));
   }
 
-  const [useDatabase, setUseDatabase] = useState(false);
+  const [useDatabase, setUseDatabase] = useState(true);
   const [databaseRecords, setDatabaseRecords] = useState({});
   const [databaseMessage, setDatabaseMessage] =
     useState("DB 조회 사용을 선택해주세요.");
   const [databaseReload, setDatabaseReload] = useState(0);
 
-  const [useServerImages, setUseServerImages] = useState(false);
+  const [useServerImages, setUseServerImages] = useState(true);
   const [serverImagesBySet, setServerImagesBySet] = useState({});
   const [serverImageMessage, setServerImageMessage] =
     useState("서버 이미지 사용을 선택해주세요.");
@@ -247,7 +247,7 @@ export default function useDashboard() {
     rows: [],
   });
   const [sensorMessage, setSensorMessage] = useState("센서 CSV 선택 대기");
-  const [useServerSensors, setUseServerSensors] = useState(false);
+  const [useServerSensors, setUseServerSensors] = useState(true);
   const [sensorPlaying, setSensorPlaying] = useState(false);
   const [elapsed, setElapsed] = useState(0);
   const elapsedRef = useRef(0);
@@ -387,14 +387,13 @@ export default function useDashboard() {
       : (predictions[key] ?? null);
     const testing = Boolean(testModes[set]);
 
-    // Set10·11은 예측 마모량으로만 판정하며, 예측값이 없으면 판정 대기로 표시
+    // 모든 Set은 최신 AI 예측 마모량을 기준으로 판정합니다.
+    // 정답 라벨은 label에 별도로 보존하여 예측 오차 비교에 사용합니다.
     const wear = !image
       ? null
       : testing
         ? numberOrNull(testValues[set])
-        : set === 10 || set === 11
-          ? (prediction?.predicted ?? null)
-          : (label?.wear ?? null);
+        : (prediction?.predicted ?? null);
 
     return {
       set,
@@ -405,11 +404,7 @@ export default function useDashboard() {
       prediction,
       wear,
       testing,
-      source: testing
-        ? "테스트 마모량"
-        : set === 10 || set === 11
-          ? "예측 마모량"
-          : "라벨 마모량",
+      source: testing ? "테스트 마모량" : "예측 마모량",
       status: getStatus(wear),
     };
   }
@@ -483,11 +478,7 @@ export default function useDashboard() {
 
     if (useDatabase) {
       const record = databaseRecords[key];
-
-      return selectedSet === 10 || selectedSet === 11
-        ? numberOrNull(record?.predicted_wear_um) !== null
-        : numberOrNull(record?.original_wear_um ?? record?.actual_wear_um) !==
-            null;
+      return numberOrNull(record?.predicted_wear_um) !== null;
     }
 
     return selectedSet === 10 || selectedSet === 11
@@ -912,10 +903,8 @@ export default function useDashboard() {
     },
     navigation: {
       selectedSet,
-      locked: !unifiedMode,
-      changeSet: (set) => {
-        if (unifiedMode) changeSet(set);
-      },
+      locked: false,
+      changeSet,
     },
     playback: {
       unifiedLoading,
