@@ -19,9 +19,9 @@ export function auditList(data) {
   }));
 }
 
-// 출발지: VPN이면 "VPN", 아니면 IP, 없으면 "-"
+// 출발지: VPN이면 "IP (VPN)", 아니면 IP, 없으면 "-"
 export function sourceLabel(row) {
-  if (row.viaVpn) return "VPN";
+  if (row.viaVpn) return row.sourceIp ? `${row.sourceIp} (VPN)` : "VPN"; // [변경] VPN도 실제 IP를 같이 표시
   return row.sourceIp || "-";
 }
 

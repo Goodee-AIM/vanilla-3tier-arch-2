@@ -17,7 +17,7 @@ test("audit list reads { logs } and pulls role out of detail", () => {
   }] });
   assert.equal(row.role, "aim-admin");
   assert.equal(row.targetName, "kim");
-  assert.equal(sourceLabel(row), "VPN");
+  assert.equal(sourceLabel(row), "10.10.1.77 (VPN)");
   assert.deepEqual(auditList(null), []);
 });
 
@@ -65,4 +65,9 @@ test("user target: name, else UUID prefix with full title; other targets unchang
   assert.equal(unnamed.targetName, "5f0c2a9e");
   assert.equal(unnamed.targetTitle, "5f0c2a9e-1b7d-4c1e-9a55-2f1e0c6d8b11");
   assert.equal(measurement.targetName, "1042");
+});
+
+test("source shows VPN alone when VPN row has no IP", () => {
+  const [row] = auditList([{ id: 1, via_vpn: true }]);
+  assert.equal(sourceLabel(row), "VPN");
 });
