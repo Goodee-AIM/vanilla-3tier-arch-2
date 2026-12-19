@@ -6,12 +6,19 @@ through the existing MinIO dataset-registration flow.
 
 import hmac
 import os
+import re
+from uuid import uuid4
 from pathlib import PurePosixPath
 
 from fastapi import APIRouter, Header, HTTPException
 from pydantic import BaseModel, Field
 
 from app.core.database import get_connection
+from app.services.monitoring import sensor_object_duration
+from app.services.monitoring_playback_gate import (
+    gate_enabled,
+    initialize_gates,
+)
 
 
 router = APIRouter(
@@ -250,6 +257,90 @@ def check_iot_batch_readiness(
         connection.close()
 
 
+def _build_iot_monitoring_schedule(resolved_items):
+    """Batch에 포함된 정확한 40개 Measurement만 재생 일정으로 변환한다."""
+    schedule = []
+    positions = {number: 0 for number in SET_NUMBERS}
+    start_times = {number: 0 for number in SET_NUMBERS}
+
+    for item in sorted(
+        resolved_items,
+        key=lambda row: (row["set_number"], row["position"]),
+    ):
+        set_number = int(item["set_number"])
+        image_name = item["image_name"]
+        sensor_name = item["sensor_name"]
+        image_path = item["image_path"]
+        sensor_path = item["sensor_path"]
+
+        image_pattern = (
+            rf"images/set{set_number}/original/"
+            rf"[A-Za-z0-9_.-]+\.(?:png|jpe?g)"
+        )
+        sensor_pattern = (
+            rf"sensors/set{set_number}/"
+            rf"[A-Za-z0-9_.-]+\.csv"
+        )
+
+        if not isinstance(image_path, str) or not re.fullmatch(
+            image_pattern, image_path, re.I
+        ):
+            raise HTTPException(
+                409,
+                f"유효하지 않은 이미지 Object Storage 경로입니다: "
+                f"Set{set_number}/{image_name}",
+            )
+
+        if not isinstance(sensor_path, str) or not re.fullmatch(
+            sensor_pattern, sensor_path, re.I
+        ):
+            raise HTTPException(
+                409,
+                f"유효하지 않은 센서 Object Storage 경로입니다: "
+                f"Set{set_number}/{sensor_name}",
+            )
+
+        try:
+            duration_ms = int(sensor_object_duration(sensor_path))
+        except Exception as exc:
+            raise HTTPException(
+                409,
+                f"센서 CSV 재생 시간을 계산할 수 없습니다: "
+                f"Set{set_number}/{sensor_name} ({type(exc).__name__})",
+            ) from exc
+
+        if duration_ms <= 0:
+            raise HTTPException(
+                409,
+                f"센서 재생 시간이 0 이하입니다: Set{set_number}/{sensor_name}",
+            )
+
+        position = positions[set_number]
+
+        schedule.append({
+            "set_number": set_number,
+            "position": position,
+            "measurement_id": item["measurement_id"],
+            "image_name": image_name,
+            "sensor_name": sensor_name,
+            "start_ms": start_times[set_number],
+            "duration_ms": duration_ms,
+            "playback_mode": "sensor",
+            "message": None,
+        })
+
+        positions[set_number] += 1
+        start_times[set_number] += duration_ms
+
+    if len(schedule) != BATCH_SIZE:
+        raise HTTPException(409, "Monitoring 일정은 정확히 40개여야 합니다.")
+
+    if any(positions[number] != PER_SET_BATCH for number in SET_NUMBERS):
+        raise HTTPException(409, "Set별 Monitoring 일정 개수가 올바르지 않습니다.")
+
+    return schedule
+
+
 @router.post("")
 def create_iot_batch(
     request: IoTBatchRequest,
@@ -286,7 +377,6 @@ def create_iot_batch(
     try:
         cursor = connection.cursor(dictionary=True)
 
-        # Serialize Batch creation so concurrent retries remain idempotent.
         cursor.execute(
             "SELECT GET_LOCK(%s, 5) AS acquired",
             (BATCH_CREATE_LOCK,),
@@ -301,18 +391,14 @@ def create_iot_batch(
 
         lock_acquired = True
 
-        # Idempotency: an identical request returns the existing Batch.
+        # 멱등성 확인. 이전 버전에서 생성한 ready Batch는
+        # 아직 Monitoring 세션이 없으므로 아래에서 세션을 연결한다.
         cursor.execute(
             """
             SELECT
-                id,
-                batch_number,
-                request_key,
-                status,
-                expected_count,
-                registered_count,
-                completed_count,
-                failed_count
+                id, batch_number, request_key, status,
+                expected_count, registered_count,
+                completed_count, failed_count
             FROM iot_batches
             WHERE request_key = %s
             FOR UPDATE
@@ -320,6 +406,8 @@ def create_iot_batch(
             (request_key,),
         )
         existing = cursor.fetchone()
+
+        existing_batch_id = None
 
         if existing:
             if existing["batch_number"] != request.batch_number:
@@ -337,35 +425,36 @@ def create_iot_batch(
                     "같은 request_key에 다른 Batch 항목이 전달되었습니다.",
                 )
 
-            connection.commit()
+            if existing["status"] != "ready":
+                connection.commit()
+                return {
+                    "created": False,
+                    "batch_id": existing["id"],
+                    "batch_number": existing["batch_number"],
+                    "request_key": existing["request_key"],
+                    "status": existing["status"],
+                    "expected_count": existing["expected_count"],
+                    "registered_count": existing["registered_count"],
+                    "completed_count": existing["completed_count"],
+                    "failed_count": existing["failed_count"],
+                }
 
-            return {
-                "created": False,
-                "batch_id": existing["id"],
-                "batch_number": existing["batch_number"],
-                "request_key": existing["request_key"],
-                "status": existing["status"],
-                "expected_count": existing["expected_count"],
-                "registered_count": existing["registered_count"],
-                "completed_count": existing["completed_count"],
-                "failed_count": existing["failed_count"],
-            }
+            existing_batch_id = existing["id"]
 
-        cursor.execute(
-            """
-            SELECT id
-            FROM iot_batches
-            WHERE batch_number = %s
-            FOR UPDATE
-            """,
-            (request.batch_number,),
-        )
-        if cursor.fetchone():
-            raise HTTPException(
-                409,
-                "이미 사용 중인 batch_number입니다.",
+        else:
+            cursor.execute(
+                """
+                SELECT id
+                FROM iot_batches
+                WHERE batch_number = %s
+                FOR UPDATE
+                """,
+                (request.batch_number,),
             )
+            if cursor.fetchone():
+                raise HTTPException(409, "이미 사용 중인 batch_number입니다.")
 
+        # Measurement를 요청에 지정된 Set/파일명으로 정확히 조회한다.
         resolved_items = []
         missing = []
         invalid_status = []
@@ -383,7 +472,10 @@ def create_iot_batch(
                     m.id AS measurement_id,
                     m.set_id,
                     m.status,
-                    m.source_type
+                    m.image_name,
+                    m.sensor_name,
+                    m.image_path,
+                    m.sensor_path
                 FROM measurements m
                 JOIN tool_sets ts
                   ON ts.set_id = m.set_id
@@ -402,20 +494,15 @@ def create_iot_batch(
             )
 
             measurement = cursor.fetchone()
+            label = f"Set{item.set_number}:{item.image_name}"
 
             if measurement is None:
-                missing.append(
-                    f"Set{item.set_number}:{item.image_name}"
-                )
+                missing.append(label)
                 continue
 
-            if (
-                measurement["source_type"] != "dataset"
-                or measurement["status"] != "ready"
-            ):
+            if measurement["status"] != "ready":
                 invalid_status.append(
-                    f"Set{item.set_number}:{item.image_name}"
-                    f"({measurement['status']})"
+                    f"{label}({measurement['status']})"
                 )
                 continue
 
@@ -424,82 +511,196 @@ def create_iot_batch(
                 "set_id": measurement["set_id"],
                 "set_number": item.set_number,
                 "position": item.position,
+                "image_name": measurement["image_name"],
+                "sensor_name": measurement["sensor_name"],
+                "image_path": measurement["image_path"],
+                "sensor_path": measurement["sensor_path"],
             })
 
         if missing:
-            preview = ", ".join(missing[:10])
             raise HTTPException(
                 409,
-                f"아직 Measurement 등록이 완료되지 않았습니다: {preview}",
+                "아직 Measurement 등록이 완료되지 않았습니다: "
+                + ", ".join(missing[:10]),
             )
 
         if invalid_status:
-            preview = ", ".join(invalid_status[:10])
             raise HTTPException(
                 409,
-                f"Batch에 포함할 수 없는 Measurement 상태입니다: {preview}",
+                "Batch에 포함할 수 없는 Measurement 상태입니다: "
+                + ", ".join(invalid_status[:10]),
             )
 
         if len(resolved_items) != BATCH_SIZE:
+            raise HTTPException(409, "40개 Measurement를 모두 확인하지 못했습니다.")
+
+        # Monitoring 상태 행을 잠근다. 기존 세션을 덮어쓰지 않는다.
+        cursor.execute(
+            """
+            INSERT INTO monitoring_state (id)
+            VALUES (1)
+            ON DUPLICATE KEY UPDATE id = 1
+            """
+        )
+        cursor.execute(
+            """
+            SELECT *
+            FROM monitoring_state
+            WHERE id = 1
+            FOR UPDATE
+            """
+        )
+        monitoring_state = cursor.fetchone()
+
+        if not monitoring_state:
+            raise HTTPException(500, "Monitoring 상태를 읽을 수 없습니다.")
+
+        if monitoring_state["status"] != "idle":
             raise HTTPException(
                 409,
-                "40개 Measurement를 모두 확인하지 못했습니다.",
+                "기존 Monitoring 세션이 실행 중이거나 일시정지 상태입니다. "
+                "기존 세션을 종료한 뒤 Batch를 생성하세요.",
             )
+
+        # 기존 Queue가 사용하는 동일한 Object Storage 경로와 CSV 검증을 사용한다.
+        schedule = _build_iot_monitoring_schedule(resolved_items)
+
+        if existing_batch_id is None:
+            cursor.execute(
+                """
+                INSERT INTO iot_batches (
+                    batch_number,
+                    request_key,
+                    status,
+                    expected_count,
+                    registered_count,
+                    started_at
+                )
+                VALUES (%s, %s, 'processing', %s, %s, NOW(6))
+                """,
+                (
+                    request.batch_number,
+                    request_key,
+                    BATCH_SIZE,
+                    BATCH_SIZE,
+                ),
+            )
+            batch_id = cursor.lastrowid
+
+            cursor.executemany(
+                """
+                INSERT INTO iot_batch_items (
+                    batch_id,
+                    measurement_id,
+                    set_id,
+                    position,
+                    status
+                )
+                VALUES (%s, %s, %s, %s, 'pending')
+                """,
+                [
+                    (
+                        batch_id,
+                        item["measurement_id"],
+                        item["set_id"],
+                        item["position"],
+                    )
+                    for item in resolved_items
+                ],
+            )
+        else:
+            batch_id = existing_batch_id
+            cursor.execute(
+                """
+                UPDATE iot_batches
+                SET status = 'processing',
+                    started_at = COALESCE(started_at, NOW(6)),
+                    completed_at = NULL,
+                    error_message = NULL
+                WHERE id = %s AND status = 'ready'
+                """,
+                (batch_id,),
+            )
+
+            if cursor.rowcount != 1:
+                raise HTTPException(
+                    409,
+                    "기존 Batch 상태가 변경되었습니다. 다시 확인해 주세요.",
+                )
+
+        # 기존 Monitoring 일정을 Batch의 정확한 40개로 교체한다.
+        cursor.execute("DELETE FROM monitoring_items")
+        cursor.executemany(
+            """
+            INSERT INTO monitoring_items (
+                set_number,
+                position,
+                measurement_id,
+                image_name,
+                sensor_name,
+                start_ms,
+                duration_ms,
+                playback_mode,
+                message
+            )
+            VALUES (
+                %(set_number)s,
+                %(position)s,
+                %(measurement_id)s,
+                %(image_name)s,
+                %(sensor_name)s,
+                %(start_ms)s,
+                %(duration_ms)s,
+                %(playback_mode)s,
+                %(message)s
+            )
+            """,
+            schedule,
+        )
+
+        cursor.execute("SELECT UTC_TIMESTAMP(6) AS now")
+        now = cursor.fetchone()["now"]
+
+        session_id = str(uuid4())
+        generation = 0
+
+        new_state = {
+            "session_id": session_id,
+            "playback_generation": generation,
+        }
+
+        if gate_enabled():
+            initialize_gates(cursor, new_state, schedule, now)
 
         cursor.execute(
             """
-            INSERT INTO iot_batches (
-                batch_number,
-                request_key,
-                status,
-                expected_count,
-                registered_count
-            )
-            VALUES (%s, %s, 'ready', %s, %s)
+            UPDATE monitoring_state
+            SET session_id = %s,
+                status = 'running',
+                elapsed_ms = 0,
+                resumed_at = %s,
+                revision = revision + 1,
+                playback_generation = 0
+            WHERE id = 1
             """,
-            (
-                request.batch_number,
-                request_key,
-                BATCH_SIZE,
-                BATCH_SIZE,
-            ),
-        )
-        batch_id = cursor.lastrowid
-
-        cursor.executemany(
-            """
-            INSERT INTO iot_batch_items (
-                batch_id,
-                measurement_id,
-                set_id,
-                position,
-                status
-            )
-            VALUES (%s, %s, %s, %s, 'pending')
-            """,
-            [
-                (
-                    batch_id,
-                    item["measurement_id"],
-                    item["set_id"],
-                    item["position"],
-                )
-                for item in resolved_items
-            ],
+            (session_id, now),
         )
 
         connection.commit()
 
         return {
-            "created": True,
+            "created": existing_batch_id is None,
             "batch_id": batch_id,
             "batch_number": request.batch_number,
             "request_key": request_key,
-            "status": "ready",
+            "status": "processing",
             "expected_count": BATCH_SIZE,
             "registered_count": BATCH_SIZE,
             "completed_count": 0,
             "failed_count": 0,
+            "monitoring_session_id": session_id,
+            "monitoring_status": "running",
+            "monitoring_items": len(schedule),
         }
 
     except HTTPException:
@@ -525,3 +726,4 @@ def create_iot_batch(
             cursor.close()
 
         connection.close()
+

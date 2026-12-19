@@ -13,7 +13,7 @@ import { alertPreviewSnapshot } from "../utils/alertPreview.js";
 
 // 자동 공통 모드와 수동 확인 모드의 상태를 조합합니다. 서버 시간 동기화는 useSharedMonitoring에 위임합니다.
 export default function useDashboard() {
-  const [unifiedMode, setUnifiedMode] = useState(false);
+  const [unifiedMode, setUnifiedMode] = useState(true);
   const [unifiedLoading, setUnifiedLoading] = useState(false);
   const [unifiedReady, setUnifiedReady] = useState(false);
   const [unifiedMessage, setUnifiedMessage] = useState(

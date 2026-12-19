@@ -156,6 +156,114 @@ def _is_current(row):
     return _transaction(operation)
 
 
+
+def _update_iot_batch_progress(cursor, row, final_status):
+    """첫 번째 재생 회차의 결과만 IoT Batch 진행 상태에 반영한다."""
+    if int(row.get("playback_generation", -1)) != 0:
+        return
+    if int(row.get("cycle_number", -1)) != 1:
+        return
+
+    cursor.execute(
+        """
+        SELECT id, batch_id
+        FROM iot_batch_items
+        WHERE measurement_id = %s
+        FOR UPDATE
+        """,
+        (row["measurement_id"],),
+    )
+    batch_item = cursor.fetchone()
+
+    if batch_item is None:
+        return
+
+    item_status = "completed" if final_status == "completed" else "failed"
+    error_message = (
+        None
+        if item_status == "completed"
+        else f"Monitoring inference ended with status: {final_status}"
+    )
+
+    cursor.execute(
+        """
+        UPDATE iot_batch_items
+        SET status = %s,
+            completed_at = NOW(6),
+            error_message = %s
+        WHERE id = %s
+          AND status IN ('pending', 'processing')
+        """,
+        (
+            item_status,
+            error_message,
+            batch_item["id"],
+        ),
+    )
+
+    cursor.execute(
+        """
+        SELECT
+            COUNT(*) AS total_count,
+            SUM(status = 'completed') AS completed_count,
+            SUM(status = 'failed') AS failed_count,
+            SUM(status IN ('pending', 'processing')) AS active_count
+        FROM iot_batch_items
+        WHERE batch_id = %s
+        """,
+        (batch_item["batch_id"],),
+    )
+    counts = cursor.fetchone()
+
+    total = int(counts["total_count"] or 0)
+    completed = int(counts["completed_count"] or 0)
+    failed = int(counts["failed_count"] or 0)
+    active = int(counts["active_count"] or 0)
+
+    if total != 40:
+        raise RuntimeError(
+            f"IoT Batch item count mismatch: batch={batch_item['batch_id']} total={total}"
+        )
+
+    if active:
+        batch_status = "processing"
+        completed_at = None
+        error = None
+    else:
+        batch_status = "failed" if failed else "completed"
+        completed_at = "NOW(6)"
+        error = (
+            f"{failed} of 40 inference items failed"
+            if failed
+            else None
+        )
+
+    cursor.execute(
+        """
+        UPDATE iot_batches
+        SET status = %s,
+            completed_count = %s,
+            failed_count = %s,
+            lease_until = NULL,
+            completed_at = CASE
+                WHEN %s THEN NOW(6)
+                ELSE NULL
+            END,
+            error_message = %s
+        WHERE id = %s
+          AND status = 'processing'
+        """,
+        (
+            batch_status,
+            completed,
+            failed,
+            not bool(active),
+            error,
+            batch_item["batch_id"],
+        ),
+    )
+
+
 def _finish(row, status, result=None, error_code=None):
     def operation(cursor):
         # Fence result persistence behind the monitoring_state shared lock.
@@ -180,6 +288,7 @@ def _finish(row, status, result=None, error_code=None):
             ''', (final_status, (error_code if same_occurrence else 'STALE_OCCURRENCE'), row['run_id']))
         if cursor.rowcount != 1:
             raise RuntimeError('Running inference row changed before completion')
+        _update_iot_batch_progress(cursor, row, final_status)
     _transaction(operation)
 
 
