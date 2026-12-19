@@ -7,6 +7,11 @@ COPY package.json package-lock.json ./
 RUN npm ci
 
 COPY . .
+
+# IoT 데모 초기화 버튼 활성화
+ARG VITE_SHOW_RESTART_BUTTON=1
+ENV VITE_SHOW_RESTART_BUTTON=${VITE_SHOW_RESTART_BUTTON}
+
 RUN npm run build
 
 
