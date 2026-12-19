@@ -144,6 +144,112 @@ def _existing_batch(cursor, batch_id: int) -> dict:
     }
 
 
+@router.post("/readiness")
+def check_iot_batch_readiness(
+    request: IoTBatchRequest,
+    authorization: str | None = Header(default=None),
+):
+    """Check whether all requested Measurements are registered and ready."""
+
+    expected_token = os.getenv("IOT_BATCH_API_TOKEN", "").strip()
+
+    if not expected_token:
+        raise HTTPException(
+            503,
+            "IOT_BATCH_API_TOKEN이 설정되지 않았습니다.",
+        )
+
+    supplied_token = ""
+    if authorization and authorization.startswith("Bearer "):
+        supplied_token = authorization[7:].strip()
+
+    if not supplied_token or not hmac.compare_digest(
+        supplied_token,
+        expected_token,
+    ):
+        raise HTTPException(401, "유효하지 않은 IoT Batch API 토큰입니다.")
+
+    _validate_items(request.items)
+
+    connection = get_connection()
+    cursor = None
+
+    registered_count = 0
+    ready_count = 0
+    missing = []
+    not_ready = []
+
+    try:
+        cursor = connection.cursor(dictionary=True)
+
+        for item in request.items:
+            measurement_key = (
+                f"set{item.set_number}:"
+                f"{item.image_name}:"
+                f"{item.sensor_name}"
+            )
+
+            cursor.execute(
+                """
+                SELECT
+                    m.id,
+                    m.status,
+                    m.source_type
+                FROM measurements m
+                JOIN tool_sets ts
+                  ON ts.set_id = m.set_id
+                WHERE ts.set_number = %s
+                  AND m.measurement_key = %s
+                  AND m.image_name = %s
+                  AND m.sensor_name = %s
+                """,
+                (
+                    item.set_number,
+                    measurement_key,
+                    item.image_name,
+                    item.sensor_name,
+                ),
+            )
+
+            measurement = cursor.fetchone()
+            label = f"Set{item.set_number}:{item.image_name}"
+
+            if measurement is None:
+                missing.append(label)
+                continue
+
+            registered_count += 1
+
+            if (
+                measurement["source_type"] == "dataset"
+                and measurement["status"] == "ready"
+            ):
+                ready_count += 1
+            else:
+                not_ready.append(
+                    f"{label}({measurement['status']})"
+                )
+
+        return {
+            "expected_count": BATCH_SIZE,
+            "registered_count": registered_count,
+            "ready_count": ready_count,
+            "missing_count": len(missing),
+            "not_ready_count": len(not_ready),
+            "missing": missing[:10],
+            "not_ready": not_ready[:10],
+            "ready": (
+                registered_count == BATCH_SIZE
+                and ready_count == BATCH_SIZE
+            ),
+        }
+
+    finally:
+        if cursor is not None:
+            cursor.close()
+        connection.close()
+
+
 @router.post("")
 def create_iot_batch(
     request: IoTBatchRequest,
