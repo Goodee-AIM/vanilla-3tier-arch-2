@@ -230,7 +230,7 @@ def check_iot_batch_readiness(
 
             if (
                 measurement["source_type"] == "dataset"
-                and measurement["status"] == "ready"
+                and measurement["status"] in ("ready", "completed")
             ):
                 ready_count += 1
             else:
@@ -473,6 +473,7 @@ def create_iot_batch(
                     m.id AS measurement_id,
                     m.set_id,
                     m.status,
+                    m.source_type,
                     m.image_name,
                     m.sensor_name,
                     m.image_path,
@@ -501,7 +502,14 @@ def create_iot_batch(
                 missing.append(label)
                 continue
 
-            if measurement["status"] != "ready":
+            is_ready = measurement["status"] == "ready"
+
+            is_completed_dataset = (
+                measurement["source_type"] == "dataset"
+                and measurement["status"] == "completed"
+            )
+
+            if not (is_ready or is_completed_dataset):
                 invalid_status.append(
                     f"{label}({measurement['status']})"
                 )
@@ -516,6 +524,8 @@ def create_iot_batch(
                 "sensor_name": measurement["sensor_name"],
                 "image_path": measurement["image_path"],
                 "sensor_path": measurement["sensor_path"],
+                "source_type": measurement["source_type"],
+                "status": measurement["status"],
             })
 
         if missing:
@@ -565,6 +575,23 @@ def create_iot_batch(
 
         # 기존 Queue가 사용하는 동일한 Object Storage 경로와 CSV 검증을 사용한다.
         schedule = _build_iot_monitoring_schedule(resolved_items)
+
+        # 이번 Batch의 Dataset Measurement만 재추론 가능 상태로 변경한다.
+        # Monitoring idle 확인 및 일정 검증 이후 실행한다.
+        cursor.executemany(
+            """
+            UPDATE measurements
+            SET status = 'ready',
+                error_message = NULL
+            WHERE id = %s
+              AND source_type = 'dataset'
+              AND status = 'completed'
+            """,
+            [
+                (item["measurement_id"],)
+                for item in resolved_items
+            ],
+        )
 
         if existing_batch_id is None:
             cursor.execute(
@@ -729,9 +756,6 @@ def create_iot_batch(
         connection.close()
 
 
-
-
-
 def _verify_iot_agent(authorization: str | None):
     expected = os.getenv("IOT_BATCH_API_TOKEN", "").strip()
     supplied = ""
@@ -865,6 +889,7 @@ def get_iot_reset_status(command_id: int):
         if cursor is not None:
             cursor.close()
         connection.close()
+
 
 @router.get("/reset-command")
 def poll_iot_reset_command(
