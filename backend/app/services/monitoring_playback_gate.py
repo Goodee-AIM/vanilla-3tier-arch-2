@@ -196,4 +196,37 @@ def advance_gates(cursor):
                             cycle_number=gate['cycle_number'])
 
             changed += 1
+
+    # Finish the global Monitoring session only after every Set gate completes.
+    cursor.execute('''
+      SELECT COUNT(*) AS total_count,
+             SUM(phase = 'completed') AS completed_count
+      FROM monitoring_playback_gates
+      WHERE session_id = %s AND playback_generation = %s
+    ''', (state['session_id'], state.get('playback_generation', 0)))
+    summary = cursor.fetchone()
+
+    total = int(summary['total_count'] or 0)
+    completed = int(summary['completed_count'] or 0)
+
+    if total > 0 and total == completed:
+        cursor.execute('''
+          UPDATE monitoring_state
+          SET elapsed_ms = elapsed_ms + CASE
+                WHEN resumed_at IS NOT NULL
+                THEN TIMESTAMPDIFF(
+                    MICROSECOND, resumed_at, %s
+                ) DIV 1000
+                ELSE 0
+              END,
+              status = 'completed',
+              resumed_at = NULL,
+              revision = revision + 1
+          WHERE id = 1
+            AND session_id = %s
+            AND playback_generation = %s
+            AND status = 'running'
+        ''', (now, state['session_id'],
+              state.get('playback_generation', 0)))
+
     return changed

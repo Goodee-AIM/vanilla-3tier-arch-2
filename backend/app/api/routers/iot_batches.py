@@ -566,7 +566,7 @@ def create_iot_batch(
         if not monitoring_state:
             raise HTTPException(500, "Monitoring 상태를 읽을 수 없습니다.")
 
-        if monitoring_state["status"] != "idle":
+        if monitoring_state["status"] not in ("idle", "completed"):
             raise HTTPException(
                 409,
                 "기존 Monitoring 세션이 실행 중이거나 일시정지 상태입니다. "
