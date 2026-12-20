@@ -86,7 +86,11 @@ def project_gated_state(base, items, gates, now):
         from urllib.parse import quote
         sensor_url = (f"/api/sensors/set{scheduled['set_number']}/"
                       f"{quote(scheduled['sensor_name'], safe='')}") if scheduled['playback_mode'] == 'sensor' else None
-        status = 'paused' if base['status'] == 'paused' else 'running'
+        status = (
+            'completed' if phase == 'completed'
+            else 'paused' if base['status'] == 'paused'
+            else 'running'
+        )
         mapped.append({**scheduled,
                        'total': item.get('total', 0), 'elapsed_ms': elapsed,
                        'status': status,
@@ -147,6 +151,11 @@ def advance_gates(cursor):
         if not item:
             continue
         phase = gate['phase']
+
+        # A completed Set stays stopped until the next Batch initializes new gates.
+        if phase == 'completed':
+            continue
+
         run = None
         if item['playback_mode'] == 'sensor' and item['sensor_name']:
             cursor.execute('''
@@ -175,14 +184,16 @@ def advance_gates(cursor):
         elif phase == 'showing' and elapsed_ms(gate, now) >= RESULT_HOLD_MS:
             next_index = next((idx for idx, row in enumerate(queue)
                                if int(row['position']) == int(gate['position'])), -1) + 1
+
             if next_index >= len(queue):
-                next_index = 0
-                next_cycle = int(gate['cycle_number']) + 1
+                # All records in this Set have been played once.
+                _transition(cursor, gate, 'completed', now)
             else:
-                next_cycle = int(gate['cycle_number'])
-            next_item = queue[next_index]
-            _transition(cursor, gate, 'playing', now,
-                        position=next_item['position'], measurement_id=next_item['measurement_id'],
-                        cycle_number=next_cycle)
+                next_item = queue[next_index]
+                _transition(cursor, gate, 'playing', now,
+                            position=next_item['position'],
+                            measurement_id=next_item['measurement_id'],
+                            cycle_number=gate['cycle_number'])
+
             changed += 1
     return changed

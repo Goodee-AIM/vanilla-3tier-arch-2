@@ -105,7 +105,11 @@ export default function DashboardPage({
               {!preview && selectedSet !== "manual" && (
   <p className="monitoring-playback-caption" role="status">
     {gatedPlayback
-      ? (inferenceState === "input_rejected"
+      ? playbackPhase === "completed"
+        ? (i18n.resolvedLanguage?.startsWith("en")
+            ? "Set playback completed · Waiting for the next Batch"
+            : "Set 재생 완료 · 다음 Batch 대기")
+        : (inferenceState === "input_rejected"
           ? (i18n.resolvedLanguage?.startsWith("en") ? "AI inference failed · input data rejected by the model" : "AI 추론 실패 · 모델이 입력 데이터를 처리할 수 없음")
         : inferenceState === "failed"
           ? (i18n.resolvedLanguage?.startsWith("en") ? "AI inference failed" : "AI 추론 실패")
