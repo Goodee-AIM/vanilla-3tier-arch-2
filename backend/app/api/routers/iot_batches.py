@@ -779,13 +779,14 @@ class IoTResetAck(BaseModel):
 
 @router.post("/reset", dependencies=[Depends(require_admin)])
 def reset_iot_demo():
-    """관리자 초기화 요청을 생성한다. 실제 초기화는 IoT VM ACK 이후 수행한다."""
+    """Monitoring을 정지하고 IoT 데모 초기화 명령을 생성한다."""
     connection = get_connection()
     cursor = None
 
     try:
         cursor = connection.cursor(dictionary=True)
 
+        # Monitoring 제어와 초기화 요청을 직렬화한다.
         cursor.execute(
             "SELECT * FROM monitoring_state WHERE id = 1 FOR UPDATE"
         )
@@ -793,26 +794,6 @@ def reset_iot_demo():
 
         if state is None:
             raise HTTPException(503, "Monitoring 상태가 초기화되지 않았습니다.")
-
-        if state["status"] != "idle":
-            raise HTTPException(
-                409, "Monitoring을 먼저 정지하고 idle 상태로 만들어 주세요."
-            )
-
-        session_id = state["session_id"]
-        if session_id:
-            cursor.execute(
-                """
-                SELECT COUNT(*) AS count
-                FROM monitoring_inference_runs
-                WHERE session_id = %s AND status = 'running'
-                """,
-                (session_id,),
-            )
-            if cursor.fetchone()["count"]:
-                raise HTTPException(
-                    409, "현재 세션에서 추론이 실행 중입니다."
-                )
 
         cursor.execute(
             """
@@ -828,6 +809,25 @@ def reset_iot_demo():
                 f"이미 초기화 명령이 진행 중입니다. command_id={existing['id']}",
             )
 
+        # 초기화 요청과 동시에 Monitoring을 정지하고 이전 실행을 무효화한다.
+        cursor.execute(
+            """
+            UPDATE monitoring_state
+            SET elapsed_ms = elapsed_ms + CASE
+                    WHEN status = 'running' AND resumed_at IS NOT NULL
+                    THEN TIMESTAMPDIFF(
+                        MICROSECOND, resumed_at, UTC_TIMESTAMP(6)
+                    ) DIV 1000
+                    ELSE 0
+                END,
+                status = 'paused',
+                resumed_at = NULL,
+                revision = revision + 1,
+                playback_generation = playback_generation + 1
+            WHERE id = 1
+            """
+        )
+
         cursor.execute(
             """
             INSERT INTO iot_demo_reset_commands (status, requested_by)
@@ -841,7 +841,7 @@ def reset_iot_demo():
         return {
             "status": "pending",
             "command_id": command_id,
-            "message": "IoT VM의 초기화 처리를 기다리고 있습니다.",
+            "message": "Monitoring 정지 완료. IoT VM 초기화를 기다리고 있습니다.",
         }
 
     except HTTPException:
@@ -955,34 +955,40 @@ def acknowledge_iot_reset(
     request: IoTResetAck,
     authorization: str | None = Header(default=None),
 ):
-    """IoT VM 초기화 완료를 확인하고 Backend의 데모 상태를 정리한다."""
+    """IoT VM 초기화 완료 후 진행 중인 추론을 정리하고 Backend 상태를 초기화한다."""
     _verify_iot_agent(authorization)
 
-    connection = get_connection()
-    cursor = None
+    # 실패 ACK는 Serving Lock을 기다릴 필요가 없다.
+    if not request.success:
+        connection = get_connection()
+        cursor = None
+        try:
+            cursor = connection.cursor(dictionary=True)
+            cursor.execute(
+                """
+                SELECT * FROM iot_demo_reset_commands
+                WHERE id = %s FOR UPDATE
+                """,
+                (request.command_id,),
+            )
+            command = cursor.fetchone()
 
-    try:
-        cursor = connection.cursor(dictionary=True)
+            if command is None:
+                raise HTTPException(404, "초기화 명령을 찾을 수 없습니다.")
 
-        cursor.execute(
-            """
-            SELECT * FROM iot_demo_reset_commands
-            WHERE id = %s FOR UPDATE
-            """,
-            (request.command_id,),
-        )
-        command = cursor.fetchone()
+            if command["status"] == "completed":
+                connection.commit()
+                return {
+                    "status": "completed",
+                    "command_id": request.command_id,
+                }
 
-        if command is None:
-            raise HTTPException(404, "초기화 명령을 찾을 수 없습니다.")
+            if (
+                command["status"] != "processing"
+                or command["worker_id"] != request.worker_id
+            ):
+                raise HTTPException(409, "초기화 명령 소유권이 일치하지 않습니다.")
 
-        if (
-            command["status"] != "processing"
-            or command["worker_id"] != request.worker_id
-        ):
-            raise HTTPException(409, "초기화 명령 소유권이 일치하지 않습니다.")
-
-        if not request.success:
             cursor.execute(
                 """
                 UPDATE iot_demo_reset_commands
@@ -992,91 +998,204 @@ def acknowledge_iot_reset(
                     completed_at = UTC_TIMESTAMP(6)
                 WHERE id = %s
                 """,
-                (request.error_message or "IoT VM reset failed", request.command_id),
+                (
+                    request.error_message or "IoT VM reset failed",
+                    request.command_id,
+                ),
             )
             connection.commit()
-            return {"status": "failed", "command_id": request.command_id}
+            return {
+                "status": "failed",
+                "command_id": request.command_id,
+            }
+        except HTTPException:
+            connection.rollback()
+            raise
+        except Exception:
+            connection.rollback()
+            raise
+        finally:
+            if cursor is not None:
+                cursor.close()
+            connection.close()
 
-        cursor.execute(
-            "SELECT * FROM monitoring_state WHERE id = 1 FOR UPDATE"
-        )
-        state = cursor.fetchone()
-
-        if state is None or state["status"] != "idle":
-            raise HTTPException(
-                409, "Monitoring 상태가 idle이 아니어서 Backend 초기화를 중단했습니다."
-            )
-
-        session_id = state["session_id"]
-        if session_id:
-            cursor.execute(
-                """
-                SELECT COUNT(*) AS count
-                FROM monitoring_inference_runs
-                WHERE session_id = %s AND status = 'running'
-                """,
-                (session_id,),
-            )
-            if cursor.fetchone()["count"]:
-                raise HTTPException(
-                    409, "추론이 실행 중이어서 Backend 초기화를 중단했습니다."
-                )
-
-            cursor.execute(
-                """
-                UPDATE monitoring_inference_runs
-                SET status = 'cancelled',
-                    error_code = 'DEMO_RESET',
-                    finished_at = UTC_TIMESTAMP(6)
-                WHERE session_id = %s AND status = 'queued'
-                """,
-                (session_id,),
-            )
-
-        cursor.execute("DELETE FROM iot_batch_items")
-        cursor.execute("DELETE FROM iot_batches")
-        cursor.execute("DELETE FROM monitoring_items")
-
-        cursor.execute(
+    # 명령 소유권을 먼저 확인한다. 이 단계에서는 행 잠금을 유지하지 않는다.
+    check_connection = get_connection()
+    check_cursor = None
+    try:
+        check_cursor = check_connection.cursor(dictionary=True)
+        check_cursor.execute(
             """
-            UPDATE monitoring_state
-            SET session_id = NULL,
-                status = 'idle',
-                elapsed_ms = 0,
-                resumed_at = NULL,
-                revision = revision + 1,
-                playback_generation = 0
-            WHERE id = 1
-            """
-        )
-
-        cursor.execute(
-            """
-            UPDATE iot_demo_reset_commands
-            SET status = 'completed',
-                lease_until = NULL,
-                error_message = NULL,
-                completed_at = UTC_TIMESTAMP(6)
+            SELECT status, worker_id
+            FROM iot_demo_reset_commands
             WHERE id = %s
             """,
             (request.command_id,),
         )
+        command = check_cursor.fetchone()
 
-        connection.commit()
+        if command is None:
+            raise HTTPException(404, "초기화 명령을 찾을 수 없습니다.")
 
-        return {
-            "status": "completed",
-            "command_id": request.command_id,
-            "monitoring_status": "idle",
-        }
+        if command["status"] == "completed":
+            if command["worker_id"] != request.worker_id:
+                raise HTTPException(409, "초기화 명령 소유권이 일치하지 않습니다.")
+            return {
+                "status": "completed",
+                "command_id": request.command_id,
+                "monitoring_status": "idle",
+            }
 
-    except HTTPException:
-        connection.rollback()
-        raise
-    except Exception:
-        connection.rollback()
-        raise
+        if (
+            command["status"] != "processing"
+            or command["worker_id"] != request.worker_id
+        ):
+            raise HTTPException(409, "초기화 명령 소유권이 일치하지 않습니다.")
     finally:
-        if cursor is not None:
-            cursor.close()
-        connection.close()
+        if check_cursor is not None:
+            check_cursor.close()
+        check_connection.close()
+
+    # 기존 Serving 호출이 끝날 때까지 대기한다.
+    lock_connection = get_connection()
+    lock_cursor = None
+    lock_acquired = False
+
+    try:
+        lock_cursor = lock_connection.cursor(dictionary=True)
+        lock_cursor.execute(
+            "SELECT GET_LOCK(%s, 240) AS acquired",
+            ("cnc_wp_monitoring_queue",),
+        )
+        lock_acquired = lock_cursor.fetchone()["acquired"] == 1
+
+        if not lock_acquired:
+            raise HTTPException(
+                409,
+                "추론 작업 종료를 기다리는 시간이 초과됐습니다. 초기화 명령은 유지됩니다.",
+            )
+
+        # Advisory Lock을 획득한 상태에서 실제 DB 초기화를 수행한다.
+        connection = get_connection()
+        cursor = None
+
+        try:
+            cursor = connection.cursor(dictionary=True)
+
+            cursor.execute(
+                """
+                SELECT * FROM iot_demo_reset_commands
+                WHERE id = %s FOR UPDATE
+                """,
+                (request.command_id,),
+            )
+            command = cursor.fetchone()
+
+            if command is None:
+                raise HTTPException(404, "초기화 명령을 찾을 수 없습니다.")
+
+            if command["status"] == "completed":
+                if command["worker_id"] != request.worker_id:
+                    raise HTTPException(409, "초기화 명령 소유권이 일치하지 않습니다.")
+                connection.commit()
+                return {
+                    "status": "completed",
+                    "command_id": request.command_id,
+                    "monitoring_status": "idle",
+                }
+
+            if (
+                command["status"] != "processing"
+                or command["worker_id"] != request.worker_id
+            ):
+                raise HTTPException(409, "초기화 명령 소유권이 일치하지 않습니다.")
+
+            cursor.execute(
+                "SELECT * FROM monitoring_state WHERE id = 1 FOR UPDATE"
+            )
+            state = cursor.fetchone()
+
+            if state is None:
+                raise HTTPException(503, "Monitoring 상태가 없습니다.")
+
+            session_id = state["session_id"]
+
+            if session_id:
+                # Advisory Lock을 획득했으므로 정상 Worker의 Serving 호출은
+                # 종료된 상태다. 남아 있는 queued/running 작업을 취소한다.
+                cursor.execute(
+                    """
+                    UPDATE monitoring_inference_runs
+                    SET status = 'cancelled',
+                        error_code = 'DEMO_RESET',
+                        finished_at = UTC_TIMESTAMP(6)
+                    WHERE session_id = %s
+                      AND status IN ('queued', 'running')
+                    """,
+                    (session_id,),
+                )
+
+            cursor.execute("DELETE FROM iot_batch_items")
+            cursor.execute("DELETE FROM iot_batches")
+            cursor.execute("DELETE FROM monitoring_items")
+
+            cursor.execute(
+                """
+                UPDATE monitoring_state
+                SET session_id = NULL,
+                    status = 'idle',
+                    elapsed_ms = 0,
+                    resumed_at = NULL,
+                    revision = revision + 1,
+                    playback_generation = playback_generation + 1
+                WHERE id = 1
+                """
+            )
+
+            cursor.execute(
+                """
+                UPDATE iot_demo_reset_commands
+                SET status = 'completed',
+                    lease_until = NULL,
+                    error_message = NULL,
+                    completed_at = UTC_TIMESTAMP(6)
+                WHERE id = %s
+                """,
+                (request.command_id,),
+            )
+
+            connection.commit()
+
+            return {
+                "status": "completed",
+                "command_id": request.command_id,
+                "monitoring_status": "idle",
+            }
+
+        except HTTPException:
+            connection.rollback()
+            raise
+        except Exception:
+            connection.rollback()
+            raise
+        finally:
+            if cursor is not None:
+                cursor.close()
+            connection.close()
+
+    finally:
+        if lock_cursor is not None:
+            lock_cursor.close()
+        if lock_acquired:
+            try:
+                release_cursor = lock_connection.cursor()
+                release_cursor.execute(
+                    "SELECT RELEASE_LOCK(%s)",
+                    ("cnc_wp_monitoring_queue",),
+                )
+                release_cursor.fetchone()
+                release_cursor.close()
+            finally:
+                lock_connection.close()
+        else:
+            lock_connection.close()

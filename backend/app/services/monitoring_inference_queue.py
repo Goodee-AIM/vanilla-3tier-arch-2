@@ -63,6 +63,25 @@ def _transaction(fn):
         connection.close()
 
 
+def _iot_reset_pending(cursor):
+    cursor.execute(
+        """
+        SELECT id
+        FROM iot_demo_reset_commands
+        WHERE status IN ('pending', 'processing')
+        ORDER BY id DESC
+        LIMIT 1
+        """
+    )
+    return cursor.fetchone() is not None
+
+
+def _advance_gates_if_not_reset(cursor):
+    if _iot_reset_pending(cursor):
+        return 0
+    return advance_gates(cursor)
+
+
 def _snapshot(cursor):
     cursor.execute('SELECT * FROM monitoring_state WHERE id = 1 FOR SHARE')
     state = cursor.fetchone()
@@ -82,6 +101,8 @@ def enqueue_current():
     """Enqueue current measurement for every Set, without duplicating an occurrence."""
     def operation(cursor):
         state, selected = _snapshot(cursor)
+        if _iot_reset_pending(cursor):
+            return 0
         if not state or state['status'] != 'running':
             return 0
         count = 0
@@ -126,6 +147,9 @@ def _recover_interrupted_runs():
 
 def _claim_next():
     def operation(cursor):
+        if _iot_reset_pending(cursor):
+            return None
+
         # SKIP LOCKED fences parallel claimers on multi-worker deployments.
         cursor.execute('''
             SELECT * FROM monitoring_inference_runs
@@ -269,9 +293,14 @@ def _finish(row, status, result=None, error_code=None):
         # Fence result persistence behind the monitoring_state shared lock.
         # Restart/reset takes an exclusive lock on the same row.
         state, selected = _snapshot(cursor)
+        reset_pending = _iot_reset_pending(cursor)
         same_occurrence = (state is not None and matching_run(
             occurrence_identity(state, selected.get(row['set_number'], {})), row))
-        final_status = status if same_occurrence else 'cancelled'
+        final_status = (
+            'cancelled'
+            if reset_pending or not same_occurrence
+            else status
+        )
         if final_status == 'completed':
             wear, wear_type, model, version, level = validate_model_result(result)
             cursor.execute('''
@@ -288,7 +317,8 @@ def _finish(row, status, result=None, error_code=None):
             ''', (final_status, (error_code if same_occurrence else 'STALE_OCCURRENCE'), row['run_id']))
         if cursor.rowcount != 1:
             raise RuntimeError('Running inference row changed before completion')
-        _update_iot_batch_progress(cursor, row, final_status)
+        if not reset_pending:
+            _update_iot_batch_progress(cursor, row, final_status)
     _transaction(operation)
 
 
@@ -484,7 +514,7 @@ async def _gate_loop(stop):
     # playback until the unrelated call returns. Steps fail independently.
     while not stop.is_set():
         try:
-            await asyncio.to_thread(_transaction, advance_gates)
+            await asyncio.to_thread(_transaction, _advance_gates_if_not_reset)
         except Exception:
             logger.exception('Replay gate advance failure')
         try:

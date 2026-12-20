@@ -50,7 +50,7 @@ export default function ResetIoTDemoButton() {
         throw new Error("초기화 command_id가 반환되지 않았습니다.");
       }
 
-      const deadline = Date.now() + 180000;
+      const deadline = Date.now() + 360000;
 
       while (Date.now() < deadline) {
         await sleep(2000);

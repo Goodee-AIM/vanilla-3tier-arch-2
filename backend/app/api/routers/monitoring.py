@@ -140,6 +140,24 @@ def start():
 
     with monitoring_cursor() as cursor:
         state = read_state(cursor, exclusive=True)
+
+        # IoT 데모 초기화가 진행 중이면 Monitoring 재시작을 차단한다.
+        cursor.execute(
+            """
+            SELECT id
+            FROM iot_demo_reset_commands
+            WHERE status IN ('pending', 'processing')
+            ORDER BY id DESC
+            LIMIT 1
+            """
+        )
+        reset_command = cursor.fetchone()
+        if reset_command:
+            raise HTTPException(
+                409,
+                "IoT 데모 초기화가 진행 중입니다. 초기화 완료 후 다시 시작하세요.",
+            )
+
         if state["status"] == "running":
             return _response(cursor, state, read_items(cursor), read_clock(cursor))
         if state["revision"] != previous["revision"]:
