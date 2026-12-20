@@ -119,7 +119,7 @@ def test_reads_program_and_admin_calls_are_not_recorded(client, db):
 
 
 def test_other_writes_keep_path_only(client, db):
-    client.post("/api/alerts")
+    client.post("/api/alerts", headers={"Authorization": "Bearer good"})  # [변경] 기타는 로그인 사용자만 기록
     [row] = rows(db)
     assert row["action"] == "api.other" and row["detail"] == "POST /api/alerts http=200"
 
@@ -206,3 +206,13 @@ def test_upload_detail_fits_column():
     detail = activity_log.upload_detail(201, {"image": ["가" * 300, 1], "sensor": [None, "x"]})
     assert len(detail) <= 255
     assert '"sensor": [null, null]' in detail
+
+
+# [추가] 프로그램 요청(토큰 없는 기타 쓰기, IoT 배치)은 기록 안 함
+def test_anonymous_other_writes_and_iot_batches_are_not_recorded(client, db):
+    client.post("/api/alerts")
+    time.sleep(0.2)
+    assert rows(db, wait=False) == []
+    assert activity_log.classify("POST", "/api/measurements/iot-batches") is None
+    assert activity_log.classify("POST", "/api/measurements/iot-batches/readiness") is None
+    assert activity_log.classify("POST", "/api/measurements/auto-predict") == ("measurement.upload", None)
