@@ -1,11 +1,11 @@
 from typing import Literal
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, Request, Response  # [변경] 작업 기록용 import 추가
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, Response  # [변경] 작업 기록용, 결과 메일용 import 추가
 from pydantic import BaseModel
 
 from app.core.auth import require_admin
-from app.services import audit_log  # [추가] 작업 기록
+from app.services import audit_log, mailer  # [추가] 작업 기록, 결과 메일
 from app.services.keycloak_admin import KeycloakAdmin
 
 
@@ -36,6 +36,7 @@ def approve_user(
     user_id: UUID,
     payload: ApproveUserRequest,
     request: Request,  # [추가] 출발지 IP 기록용
+    background: BackgroundTasks,  # [추가] 결과 메일은 응답 뒤에 보냄(승인 속도·결과에 영향 없음)
     admin: dict = Depends(require_admin),
 ):
     keycloak = KeycloakAdmin()
@@ -52,6 +53,7 @@ def approve_user(
         raise
 
     _record("user.approve", "success", admin, request, str(user_id), result.get("username"), f"role={payload.role}")
+    background.add_task(mailer.send_signup_result, str(user_id), "approve", payload.role)  # [추가] 가입자에게 승인 메일
     return result
 
 # 승인 대기 회원 가입 거절
@@ -59,6 +61,7 @@ def approve_user(
 def reject_user(
     user_id: UUID,
     request: Request,  # [추가] 출발지 IP 기록용
+    background: BackgroundTasks,  # [추가] 결과 메일은 응답 뒤에 보냄
     admin: dict = Depends(require_admin),
 ):
     keycloak = KeycloakAdmin()
@@ -74,6 +77,7 @@ def reject_user(
         raise
 
     _record("user.reject", "success", admin, request, str(user_id), result.get("username"), None)
+    background.add_task(mailer.send_signup_result, str(user_id), "reject")  # [추가] 가입자에게 거절 메일
     return result
 
 

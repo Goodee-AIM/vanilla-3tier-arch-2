@@ -21,7 +21,7 @@ def public_url():
     return os.getenv("APP_PUBLIC_URL", "https://aimw.duckdns.org").rstrip("/")
 
 
-def send_mail(to, subject, body):
+def send_mail(to, subject, body, html=None):  # [변경] html: HTML 본문(있으면 텍스트와 함께 보냄)
     """보내면 True. 설정이 없거나 실패하면 False(예외 없음)."""
     recipients = [to] if isinstance(to, str) else list(to)
     recipients = [item for item in recipients if item]
@@ -34,6 +34,8 @@ def send_mail(to, subject, body):
     message["To"] = ", ".join(recipients)
     message["Subject"] = subject
     message.set_content(body)
+    if html:  # [추가] HTML을 못 보는 메일 앱은 텍스트 본문을 보여 줌
+        message.add_alternative(html, subtype="html")
 
     try:
         with smtplib.SMTP(
@@ -51,14 +53,41 @@ def send_mail(to, subject, body):
         return False
 
 
+# [변경] 문구는 mail_templates.py로. 이름·이메일·신청 시각은 메일 본문에만 들어가고 DB에는 저장하지 않음
 def send_signup_notice(users):
-    names = "\n".join(
-        f"- {user.get('username')} ({user.get('email') or '-'})" for user in users
-    )
-    return send_mail(
-        admin_recipients(),
-        f"[AIM] 가입 승인 대기 {len(users)}명",
-        f"새 가입 신청이 있습니다.\n\n{names}\n\n"
-        f"승인: {public_url()}/admin (VPN 연결 후)\n",
-    )
+    from app.services import mail_templates
 
+    subject, text, html = mail_templates.signup_notice(users, public_url())
+    return send_mail(admin_recipients(), subject, text, html)
+
+
+# [추가] 가입자에게 승인·거절 결과 메일. SIGNUP_RESULT_MAIL=0이면 끔
+def result_mail_enabled():
+    return os.getenv("SIGNUP_RESULT_MAIL", "1") != "0" and is_configured()
+
+
+def send_signup_result(user_id, action, role=None, admin_factory=None):
+    """승인·거절된 사용자의 이메일을 Keycloak에서 조회해 결과 메일 발송. 이메일은 저장하지 않음."""
+    if not result_mail_enabled():
+        return False
+    from app.services import mail_templates
+
+    try:
+        if admin_factory is None:
+            from app.services.keycloak_admin import KeycloakAdmin
+            admin_factory = KeycloakAdmin
+        user = admin_factory().api(f"/users/{user_id}") or {}
+    except Exception as exc:
+        logger.warning("result mail lookup failed: %s", type(exc).__name__)
+        return False
+
+    email, username = user.get("email"), user.get("username") or "-"
+    if not email:
+        return False
+    if action == "approve":
+        subject, text, html = mail_templates.approved(username, role, public_url())
+    else:
+        subject, text, html = mail_templates.rejected(username, public_url())
+    sent = send_mail(email, subject, text, html)
+    logger.info("result mail %s: action=%s user=%s", "sent" if sent else "failed", action, user_id)
+    return sent

@@ -90,7 +90,7 @@ def env(tmp_path, monkeypatch):
     monkeypatch.setattr(admin_users, "KeycloakAdmin", FakeKeycloak)
     FakeKeycloak.pending, FakeKeycloak.fail = [], False
     sent = []
-    monkeypatch.setattr(mailer, "send_mail", lambda to, subject, body: sent.append((to, subject)) or True)
+    monkeypatch.setattr(mailer, "send_mail", lambda to, subject, body, html=None: sent.append((to, subject)) or True)  # [변경] html 인자
     app.dependency_overrides[require_admin] = lambda: ADMIN
     yield path, sent
     app.dependency_overrides.clear()
@@ -237,3 +237,60 @@ def test_notifier_enabled_with_ntfy_only(monkeypatch):
     monkeypatch.setenv("KEYCLOAK_INTERNAL_URL", "https://keycloak:8443/keycloak")
     monkeypatch.setenv("KEYCLOAK_CLIENT_SECRET", "dummy")
     assert signup_notifier.is_enabled() is True
+
+
+# [추가] 메일 문구 3종, 승인·거절 결과 메일
+from app.services import mail_templates
+
+
+class FakeUserLookup:
+    user = {"id": USER_ID, "username": "kim", "email": "kim@example.com"}
+
+    def api(self, path, method="GET", body=None):
+        assert path == f"/users/{USER_ID}"
+        return dict(self.user)
+
+
+def test_templates_escape_and_show_kst():
+    subject, text, html = mail_templates.signup_notice(
+        [{"username": "<b>kim</b>", "email": "k@example.com", "lastName": "김", "firstName": "민준",
+          "createdTimestamp": 1766134800000}], "https://example.test")
+    assert subject == "[AIM] 가입 승인 대기 1명"
+    assert "2025-12-19 18:00" in text and "김 민준" in text and "https://example.test/admin" in text
+    assert "<b>kim</b>" not in html and "&lt;b&gt;kim&lt;/b&gt;" in html
+    assert mail_templates.approved("kim", "aim-admin", "https://example.test")[1].count("관리자") == 1
+    assert "승인되지 않았습니다" in mail_templates.rejected("kim", "https://example.test")[1]
+
+
+def test_result_mail_goes_to_user_after_approve_and_reject(env, monkeypatch):
+    path, sent = env
+    monkeypatch.setenv("SMTP_USER", "sender@example.com")
+    monkeypatch.setenv("SMTP_PASSWORD", "dummy")
+    monkeypatch.setattr("app.services.keycloak_admin.KeycloakAdmin", FakeUserLookup)
+    client = TestClient(app)
+    assert client.post(f"/api/admin/users/{USER_ID}/approve", json={"role": "aim-user"}).status_code == 200
+    assert client.post(f"/api/admin/users/{USER_ID}/reject").status_code == 200
+    assert sent == [("kim@example.com", "[AIM] 가입이 승인되었습니다"), ("kim@example.com", "[AIM] 가입 신청 결과 안내")]
+    assert all("example.com" not in str(row) for row in logs(path))  # 이메일은 기록에 없음
+
+
+def test_result_mail_skipped_without_email_or_switch(env, monkeypatch):
+    path, sent = env
+    monkeypatch.setenv("SMTP_USER", "sender@example.com")
+    monkeypatch.setenv("SMTP_PASSWORD", "dummy")
+    monkeypatch.setattr(FakeUserLookup, "user", {"id": USER_ID, "username": "kim"})
+    assert mailer.send_signup_result(USER_ID, "approve", "aim-user", admin_factory=FakeUserLookup) is False
+    monkeypatch.setenv("SIGNUP_RESULT_MAIL", "0")
+    assert mailer.result_mail_enabled() is False
+    assert sent == []
+
+
+def test_result_mail_failure_does_not_break_approval(env, monkeypatch):
+    monkeypatch.setenv("SMTP_USER", "sender@example.com")
+    monkeypatch.setenv("SMTP_PASSWORD", "dummy")
+
+    def broken():
+        raise RuntimeError("keycloak down")
+    monkeypatch.setattr("app.services.keycloak_admin.KeycloakAdmin", broken)
+    response = TestClient(app).post(f"/api/admin/users/{USER_ID}/approve", json={"role": "aim-user"})
+    assert response.status_code == 200

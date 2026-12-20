@@ -7,7 +7,7 @@
 | 기록 | 승인·거절(성공/실패), 가입 신청(자동). 처리자, 시각(UTC), 대상, 역할, 출발지 IP |
 | 조회 API | `GET /api/admin/audit-logs?limit=100` (aim-admin만) |
 | 휴대폰 알림 | 새 가입자 → 관리자 휴대폰(ntfy), "승인 대기 N명"만 |
-| 메일 | 코드만 있음. 기본 꺼짐(SMTP 설정 없으면 안 보냄) |
+| 메일 | 관리자: 새 가입자(아이디·이름·이메일·신청 시각). 가입자: 승인·거절 결과. 문구는 `app/services/mail_templates.py`. 이메일은 메일 본문에만, DB 저장 안 함 |
 | 나중 | 같은 표에 대시보드 사용자 활동(`actor_type=user`) 기록 가능 |
 
 기록·알림이 실패해도 승인·거절은 그대로 진행된다(로그만 남김).
@@ -29,7 +29,8 @@
 | `NTFY_TOKEN` | `tk_...` | Secret |
 | `SIGNUP_CHECK_SECONDS` | `300` | 0이면 가입 알림 끔 |
 | `AUDIT_VPN_SOURCE_IPS` | `10.10.1.77` | 이 IP면 화면에 "VPN" |
-| `SMTP_USER` / `SMTP_PASSWORD` / `ADMIN_NOTIFY_EMAILS` | | 메일(기본 꺼짐). 비우면 안 보냄 |
+| `SMTP_USER` / `SMTP_PASSWORD` / `ADMIN_NOTIFY_EMAILS` | | 메일. Secret `aim-backend-mail`. 비우면 안 보냄 |
+| `SIGNUP_RESULT_MAIL` | `1` | 0이면 가입자 승인·거절 메일만 끔 |
 
 `NTFY_URL`·`NTFY_TOPIC`이 비면 알림만 건너뛰고 나머지는 기존과 같다.
 
