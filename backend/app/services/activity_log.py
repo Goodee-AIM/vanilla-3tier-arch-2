@@ -34,6 +34,7 @@ SKIP = re.compile(
     r"|^/api/measurements/\d+/predict$"
     r"|^/api/prediction-auth/"
     r"|^/api/sensors/cutting-segment$"  # [변경] 구간 지정은 화면이 그래프용으로 자동 호출(계산만, 저장 없음) → 기록 안 함
+    r"|^/api/measurements/iot-batches(/|$)"  # [추가] IoT 장치·시뮬레이터가 주기적으로 보내는 배치(사람 작업 아님)
 )
 
 
@@ -92,6 +93,8 @@ def write(method, path, status, authorization, source_ip, upload=None):  # [변�
         return
     action, target_id = found
     actor_id = actor_id_from(authorization)
+    if action == "api.other" and not actor_id:  # [추가] 로그인 토큰 없는 "기타" 쓰기는 프로그램 요청으로 보고 기록 안 함
+        return
     detail = f"http={status}"
     if action == "api.other":
         template = re.sub(r"/\d+", "/{id}", path)

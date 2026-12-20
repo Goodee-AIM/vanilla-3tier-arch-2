@@ -50,7 +50,7 @@
 |---|---|
 | 방식 | 미들웨어(`app/services/activity_log.py`). 요청은 막지 않고 응답 뒤 별도 스레드에서 기록 |
 | 기록 | Set test 업로드·추론(추론 번호·파일 이름·크기), 재시도, 재생 추론, 알림 확인, 전체 재생 시작, 그 밖의 쓰기(경로만) |
-| 제외 | 조회(GET), 프로그램용(minio-event, start/pause/reset, predict, prediction-auth), /api/admin(따로 기록), 구간 지정(그래프용 자동 계산) |
+| 제외 | 조회(GET), 프로그램용(minio-event, start/pause/reset, predict, prediction-auth, iot-batches), 로그인 토큰 없는 기타 쓰기, /api/admin(따로 기록), 구간 지정(그래프용 자동 계산) |
 | 사용자 | 토큰이 유효하면 UUID만, 없거나 틀리면 익명. 이름·이메일 저장 안 함 |
 | 결과 | 성공 / 거부(401·403·429) / 실패 |
 | 보관 | 1년(`AUDIT_RETENTION_DAYS`, 기본 365, 0이면 삭제 안 함). 하루 한 번 삭제 |
