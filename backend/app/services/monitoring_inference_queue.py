@@ -182,27 +182,48 @@ def _is_current(row):
 
 
 def _update_iot_batch_progress(cursor, row, final_status):
-    """첫 번째 재생 회차의 결과만 IoT Batch 진행 상태에 반영한다."""
+    """현재 Monitoring session에 연결된 Batch만 갱신한다."""
     if int(row.get("playback_generation", -1)) != 0:
         return
     if int(row.get("cycle_number", -1)) != 1:
         return
 
+    session_id = row.get("session_id")
+    if not session_id:
+        return
+
     cursor.execute(
         """
-        SELECT id, batch_id
-        FROM iot_batch_items
-        WHERE measurement_id = %s
+        SELECT
+            i.id,
+            i.batch_id
+        FROM iot_batches b
+        JOIN iot_batch_items i
+          ON i.batch_id = b.id
+        JOIN tool_sets ts
+          ON ts.set_id = i.set_id
+        WHERE b.monitoring_session_id = %s
+          AND i.measurement_id = %s
+          AND ts.set_number = %s
+          AND i.position = %s
         FOR UPDATE
         """,
-        (row["measurement_id"],),
+        (
+            session_id,
+            row["measurement_id"],
+            row["set_number"],
+            row["position"],
+        ),
     )
+
     batch_item = cursor.fetchone()
 
     if batch_item is None:
         return
 
-    item_status = "completed" if final_status == "completed" else "failed"
+    item_status = (
+        "completed" if final_status == "completed" else "failed"
+    )
     error_message = (
         None
         if item_status == "completed"
@@ -237,6 +258,7 @@ def _update_iot_batch_progress(cursor, row, final_status):
         """,
         (batch_item["batch_id"],),
     )
+
     counts = cursor.fetchone()
 
     total = int(counts["total_count"] or 0)
@@ -246,16 +268,15 @@ def _update_iot_batch_progress(cursor, row, final_status):
 
     if total != 40:
         raise RuntimeError(
-            f"IoT Batch item count mismatch: batch={batch_item['batch_id']} total={total}"
+            f"IoT Batch item count mismatch: "
+            f"batch={batch_item['batch_id']} total={total}"
         )
 
     if active:
         batch_status = "processing"
-        completed_at = None
         error = None
     else:
         batch_status = "failed" if failed else "completed"
-        completed_at = "NOW(6)"
         error = (
             f"{failed} of 40 inference items failed"
             if failed

@@ -714,6 +714,21 @@ def create_iot_batch(
             (session_id, now),
         )
 
+        # 현재 Monitoring session과 IoT Batch를 연결한다.
+        cursor.execute(
+            """
+            UPDATE iot_batches
+            SET monitoring_session_id = %s
+            WHERE id = %s
+            """,
+            (session_id, batch_id),
+        )
+
+        if cursor.rowcount != 1:
+            raise RuntimeError(
+                f"Failed to associate Monitoring session with Batch {batch_id}"
+            )
+
         connection.commit()
 
         return {
