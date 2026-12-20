@@ -100,7 +100,8 @@ def list_logs(limit=100, action=None, actor_type=None):  # [변경] actor_type(a
         "FROM audit_logs"
     )
     params = []
-    where = []
+    # [추가] 로그인 토큰 없는 "기타" 쓰기(IoT 배치 등 프로그램 요청)는 목록에서 숨김. DB에는 그대로 둠
+    where = ["NOT (action = 'api.other' AND actor_id IS NULL)"]
     if action:
         where.append("action = %s")
         params.append(action)

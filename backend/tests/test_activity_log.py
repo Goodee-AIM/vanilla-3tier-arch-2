@@ -216,3 +216,14 @@ def test_anonymous_other_writes_and_iot_batches_are_not_recorded(client, db):
     assert activity_log.classify("POST", "/api/measurements/iot-batches") is None
     assert activity_log.classify("POST", "/api/measurements/iot-batches/readiness") is None
     assert activity_log.classify("POST", "/api/measurements/auto-predict") == ("measurement.upload", None)
+
+
+# [추가] 예전에 쌓인 익명 "기타" 기록은 DB에 두고 목록에서만 숨김
+def test_anonymous_other_rows_hidden_from_list_but_kept(db):
+    audit_log.record(action="api.other", result="success", actor_type="user",
+                     detail="POST /api/measurements/iot-batches http=200")
+    audit_log.record(action="api.other", result="success", actor={"id": USER}, actor_type="user",
+                     detail="POST /api/alerts http=200")
+    audit_log.record(action="measurement.upload", result="success", actor_type="user")
+    assert [row["action"] for row in audit_log.list_logs()] == ["measurement.upload", "api.other"]
+    assert len(rows(db, wait=False)) == 3
