@@ -62,7 +62,8 @@ pipeline {
                         backend: 'backend/',
                         frontend: 'frontend/',
                         mlflow: 'mlflow/',
-                        keycloak: 'keycloak/'
+                        keycloak: 'keycloak/',
+                        iot_recovery: 'iot-recovery-controller/'
                     ]
 
                     def selected = []
@@ -94,6 +95,9 @@ pipeline {
 
                     env.BUILD_KEYCLOAK =
                         selected.contains('keycloak').toString()
+
+                    env.BUILD_IOT_RECOVERY =
+                        selected.contains('iot_recovery').toString()
 
                     echo "=================================="
                     echo "IMAGE TAG: ${env.IMAGE_TAG}"
@@ -470,7 +474,47 @@ pipeline {
         }
 
         // ==========================================
-        // 8. Model Register 이미지 빌드 및 Push
+        // 8. IoT Recovery Controller 이미지 빌드 및 Push
+        // ==========================================
+        stage('Build and push IoT Recovery Controller') {
+            when {
+                expression { env.BUILD_IOT_RECOVERY == 'true' }
+            }
+
+            steps {
+                sh '''
+                    set -eu
+
+                    IMAGE="${REGISTRY}/aim/iot-recovery-controller:${IMAGE_TAG}"
+
+                    buildah bud \
+                        --format docker \
+                        -f iot-recovery-controller/Containerfile \
+                        -t "$IMAGE" \
+                        iot-recovery-controller
+
+                    set +x
+
+                    AUTH_DIR=$(mktemp -d)
+                    trap 'rm -rf "$AUTH_DIR"' EXIT
+
+                    printf '%s' "$ZOT_PUSH_PSW" | buildah login \
+                        --tls-verify=false \
+                        --authfile "$AUTH_DIR/auth.json" \
+                        --username "$ZOT_PUSH_USR" \
+                        --password-stdin "$REGISTRY"
+
+                    buildah push \
+                        --tls-verify=false \
+                        --authfile "$AUTH_DIR/auth.json" \
+                        "$IMAGE" \
+                        "docker://$IMAGE"
+                '''
+            }
+        }
+
+        // ==========================================
+        // 9. Model Register 이미지 빌드 및 Push
         // ==========================================
         stage('Build and push model-register') {
             when {
@@ -580,6 +624,9 @@ pipeline {
                                             echo "Initial Keycloak deployment not configured"
                                             continue
                                         fi
+                                        ;;
+                                    iot_recovery)
+                                        file=k8s/iot-recovery-controller.yaml
                                         ;;
                                     *)
                                         echo "Unknown component: $component"
