@@ -7,6 +7,7 @@ through the existing MinIO dataset-registration flow.
 import hmac
 import os
 import re
+from datetime import timezone
 from uuid import uuid4
 from pathlib import PurePosixPath
 
@@ -15,7 +16,6 @@ from pydantic import BaseModel, Field
 
 from app.core.database import get_connection
 from app.core.auth import require_admin
-from app.services.monitoring import sensor_object_duration
 from app.services.monitoring_playback_gate import (
     gate_enabled,
     initialize_gates,
@@ -301,13 +301,38 @@ def _build_iot_monitoring_schedule(resolved_items):
                 f"Set{set_number}/{sensor_name}",
             )
 
-        try:
-            duration_ms = int(sensor_object_duration(sensor_path))
-        except Exception as exc:
+        # Measurement 등록 시 저장한 시간 정보를 사용한다.
+        # 기존 monitoring.py와 동일하게 밀리초 정밀도로 절삭하고
+        # UTC 기준 Unix timestamp 차이를 계산한다.
+        sensor_started_at = item["sensor_started_at"]
+        sensor_ended_at = item["sensor_ended_at"]
+
+        if sensor_started_at is None or sensor_ended_at is None:
             raise HTTPException(
                 409,
-                f"센서 CSV 재생 시간을 계산할 수 없습니다: "
-                f"Set{set_number}/{sensor_name} ({type(exc).__name__})",
+                f"센서 측정 시간 정보가 없습니다: "
+                f"Set{set_number}/{sensor_name}",
+            )
+
+        try:
+            start = sensor_started_at.replace(
+                microsecond=(sensor_started_at.microsecond // 1000) * 1000,
+                tzinfo=timezone.utc,
+            )
+            end = sensor_ended_at.replace(
+                microsecond=(sensor_ended_at.microsecond // 1000) * 1000,
+                tzinfo=timezone.utc,
+            )
+
+            duration_ms = (
+                round(end.timestamp() * 1000)
+                - round(start.timestamp() * 1000)
+            )
+        except (AttributeError, TypeError, ValueError, OverflowError) as exc:
+            raise HTTPException(
+                409,
+                f"센서 측정 시간 정보를 처리할 수 없습니다: "
+                f"Set{set_number}/{sensor_name}",
             ) from exc
 
         if duration_ms <= 0:
@@ -477,7 +502,9 @@ def create_iot_batch(
                     m.image_name,
                     m.sensor_name,
                     m.image_path,
-                    m.sensor_path
+                    m.sensor_path,
+                    m.sensor_started_at,
+                    m.sensor_ended_at
                 FROM measurements m
                 JOIN tool_sets ts
                   ON ts.set_id = m.set_id
@@ -524,6 +551,8 @@ def create_iot_batch(
                 "sensor_name": measurement["sensor_name"],
                 "image_path": measurement["image_path"],
                 "sensor_path": measurement["sensor_path"],
+                "sensor_started_at": measurement["sensor_started_at"],
+                "sensor_ended_at": measurement["sensor_ended_at"],
                 "source_type": measurement["source_type"],
                 "status": measurement["status"],
             })
