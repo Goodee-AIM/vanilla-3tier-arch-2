@@ -55,9 +55,7 @@ export default function AuditDetailDialog({ row, formatDate, onClose }) {
             <dt>{t("admin.audit.detail.requestedAt")}</dt><dd>{formatDate(data.created_at)}</dd>
             <dt>{t("admin.audit.detail.state")}</dt>
             <dd>
-              {state === "failed"
-                ? <span className="admin-tag warn">{t("admin.audit.detail.stateName.failed")}</span>
-                : t(`admin.audit.detail.stateName.${state}`)}
+              {t(`admin.audit.detail.stateName.${state}`)}{/* [변경] 실패도 일반 글자 */}
               {state === "failed" && data.error_message && <span className="audit-detail-sub">{data.error_message}</span>}
             </dd>
             <dt>{t("admin.audit.detail.result")}</dt>
