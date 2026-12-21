@@ -244,7 +244,7 @@
         "rejected": "거절됨"
       },
       "statusName": {
-        "active": "사용 중",
+        "active": "활성",
         "disabled": "사용 중지",
         "pending": "승인 대기",
         "rejected": "거절됨"
