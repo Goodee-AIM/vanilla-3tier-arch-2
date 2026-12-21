@@ -212,7 +212,7 @@ def _update_iot_batch_progress(cursor, row, final_status):
             session_id,
             row["measurement_id"],
             row["set_number"],
-            row["position"],
+            int(row["position"])+1,
         ),
     )
 
