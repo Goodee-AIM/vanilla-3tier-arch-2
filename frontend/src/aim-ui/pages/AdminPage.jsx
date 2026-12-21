@@ -4,6 +4,7 @@ import { hasRole } from "../../auth/session.js";
 import { ADMIN_ROLE } from "../../utils/adminUsers.js";
 import { ADMIN_MENUS, adminMenuFromPath } from "../../utils/adminRoute.js";
 import AdminUsers from "../components/AdminUsers.jsx";
+import AdminMembers from "../components/AdminMembers.jsx"; // [추가] 회원 목록
 import AdminAudit from "../components/AdminAudit.jsx"; // [추가] 작업 기록
 import AdminMonitoring from "../components/AdminMonitoring.jsx"; // [추가] 모니터링(Grafana)
 import { Footer, Header } from "../components/shared";
@@ -59,6 +60,7 @@ export default function AdminPage() {
             ))}
           </aside>
           {menu === "users" && <AdminUsers />}
+          {menu === "members" && <AdminMembers />} {/* [추가] */}
           {menu === "audit" && <AdminAudit />} {/* [추가] */}
           {menu === "monitoring" && <AdminMonitoring />} {/* [추가] */}
         </div>

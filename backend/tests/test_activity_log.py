@@ -215,6 +215,8 @@ def test_anonymous_other_writes_and_iot_batches_are_not_recorded(client, db):
     assert rows(db, wait=False) == []
     assert activity_log.classify("POST", "/api/measurements/iot-batches") is None
     assert activity_log.classify("POST", "/api/measurements/iot-batches/readiness") is None
+    assert activity_log.classify("POST", "/api/measurements/iot-batches/reset-command/ack") is None
+    assert activity_log.classify("POST", "/api/measurements/iot-batches/reset") == ("iot.reset", None)  # [추가] 사람이 누르는 초기화
     assert activity_log.classify("POST", "/api/measurements/auto-predict") == ("measurement.upload", None)
 
 

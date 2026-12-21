@@ -58,7 +58,20 @@ def send_signup_notice(users):
     from app.services import mail_templates
 
     subject, text, html = mail_templates.signup_notice(users, public_url())
-    return send_mail(admin_recipients(), subject, text, html)
+    return send_mail(signup_recipients(), subject, text, html)  # [변경] 관리자 전원 + Secret 주소
+
+
+# [추가] 가입 알림 받는 사람: Keycloak 관리자 그룹 전원의 이메일 + ADMIN_NOTIFY_EMAILS(중복 제거)
+def signup_recipients(admin_factory=None):
+    from app.services import member_list
+
+    emails = member_list.admin_emails(admin_factory) + admin_recipients()
+    seen, result = set(), []
+    for email in emails:
+        if email.lower() not in seen:
+            seen.add(email.lower())
+            result.append(email)
+    return result
 
 
 # [추가] 가입자에게 승인·거절 결과 메일. SIGNUP_RESULT_MAIL=0이면 끔

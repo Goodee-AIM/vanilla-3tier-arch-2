@@ -100,3 +100,17 @@ test("bytes and state labels", () => {
   assert.equal(measurementState("predicting"), "waiting");
   assert.equal(measurementState("ready"), "waiting");
 });
+
+// [추가] IoT 데이터 초기화: 새 기록(iot.reset)과 예전 "기타" 기록 모두 같은 이름
+test("iot reset rows get their own action, old other rows too", () => {
+  const [fresh, old, other] = auditList([
+    { id: 1, action: "iot.reset", detail: "http=200" },
+    { id: 2, action: "api.other", detail: "POST /api/measurements/iot-batches/reset http=200" },
+    { id: 3, action: "api.other", detail: "POST /api/alerts http=200" },
+  ]);
+  assert.equal(fresh.action, "iot.reset");
+  assert.equal(old.action, "iot.reset");
+  assert.equal(old.apiPath, "");
+  assert.equal(other.action, "api.other");
+  assert.equal(other.apiPath, "POST /api/alerts");
+});

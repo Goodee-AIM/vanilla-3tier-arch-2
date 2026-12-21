@@ -1,5 +1,6 @@
 // 관리자 화면 목업 (개발 서버 전용)
 import { pendingList } from "../utils/adminUsers.js";
+import { memberList } from "../utils/adminMembers.js"; // [추가] 회원 목록 목업
 import { auditList } from "../utils/auditLogs.js"; // [추가] 작업 기록 목업
 
 const DAY = 86400000;
@@ -39,6 +40,13 @@ const measurement = {
 
 export const adminApiMock = {
   listPending: () => reply(users).then(pendingList),
+  // [추가] 회원 목록 목업: 대기 목록 + 승인·거절 예시
+  listMembers: () => reply([
+    ...users.map((user) => ({ ...user, role: "aim-pending", status: "pending" })),
+    { id: "m-1", username: "admin", email: "admin@example.com", role: "aim-admin", status: "active", createdTimestamp: now - 30 * DAY },
+    { id: "m-2", username: "choi.ops", email: "choi.ops@example.com", role: "aim-user", status: "active", createdTimestamp: now - 9 * DAY },
+    { id: "m-3", username: "test999", email: "test999@example.com", role: "aim-pending", status: "rejected", createdTimestamp: now - 6 * DAY },
+  ]).then(memberList),
   approve: (id) => removeUser(id),
   reject: (id) => removeUser(id),
   getMeasurement: (id) => (String(id) === "1042" ? reply(measurement) : Promise.reject(new Error("HTTP 404"))), // [추가] 작업 기록 상세
