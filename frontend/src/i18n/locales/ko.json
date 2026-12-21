@@ -228,8 +228,27 @@
     "sideTitle": "관리자 페이지",
     "menu": {
       "users": "가입 승인",
+      "members": "회원 목록",
       "audit": "작업 기록",
       "monitoring": "모니터링"
+    },
+    "members": {
+      "empty": "회원이 없습니다.",
+      "status": "상태",
+      "filter": {
+        "label": "구분",
+        "all": "전체",
+        "admin": "관리자",
+        "user": "일반 사용자",
+        "pending": "승인 대기",
+        "rejected": "거절됨"
+      },
+      "statusName": {
+        "active": "사용 중",
+        "disabled": "사용 중지",
+        "pending": "승인 대기",
+        "rejected": "거절됨"
+      }
     },
     "denied": "관리자 권한이 필요합니다.",
     "rejectNote": "계정이 비활성화되어 로그인할 수 없습니다.",
@@ -253,6 +272,7 @@
         "alert_acknowledge": "알림 확인",
         "sensor_cutting_segment": "구간 지정",
         "monitoring_restart": "분석 시작",
+        "iot_reset": "IoT 데이터 초기화",
         "api_other": "기타"
       },
       "result": {

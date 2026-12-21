@@ -7,18 +7,24 @@ export function auditList(data) {
     actorType: row.actor_type || "",
     actorName: row.actor_name || "",
     actorId: row.actor_id || "", // [추가] 사용자 활동은 UUID만 기록
-    action: row.action || "",
+    action: actionOf(row), // [변경] 예전 "기타" IoT 초기화 기록도 IoT 데이터 초기화로 표시
     // [변경] 대상이 Keycloak 사용자인데 아이디를 못 찾으면(탈퇴·조회 실패) UUID 앞 8자리, 전체는 마우스 올리면
     targetName: row.target_name || (row.target_type === "user" ? (row.target_id || "").slice(0, 8) : row.target_id) || "",
     targetTitle: !row.target_name && row.target_type === "user" ? row.target_id || "" : "",
     result: row.result || "",
     role: /(?:^|\s)role=([\w-]+)/.exec(row.detail || "")?.[1] || "",
-    apiPath: /^[A-Z]+ \S+/.exec(row.detail || "")?.[0] || "", // [추가] "기타" 쓰기 API의 메서드·경로
+    apiPath: actionOf(row) === "api.other" ? /^[A-Z]+ \S+/.exec(row.detail || "")?.[0] || "" : "", // [변경] "기타"일 때만 메서드·경로
     sourceIp: row.source_ip || "",
     viaVpn: row.via_vpn === true,
     measurementId: measurementIdOf(row), // [추가] 업로드·재시도·재생 추론이면 추론 번호(상세 팝업)
     files: uploadFiles(row.detail), // [추가] 업로드 파일 이름·크기
   }));
+}
+
+// [추가] IoT 측정 데이터 초기화: 새 기록은 iot.reset, 예전 기록은 "기타 POST /api/measurements/iot-batches/reset"
+function actionOf(row) {
+  if (row.action === "api.other" && /^POST \/api\/measurements\/iot-batches\/reset\s/.test(row.detail || "")) return "iot.reset";
+  return row.action || "";
 }
 
 // [추가] 상세 팝업을 여는 작업과 추론 번호

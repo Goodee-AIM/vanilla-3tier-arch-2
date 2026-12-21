@@ -12,9 +12,7 @@ logger = logging.getLogger("uvicorn.error")
 
 def is_enabled():
     # 휴대폰 알림(ntfy) 또는 메일 중 하나라도 설정돼 있으면 동작
-    notify = ntfy.is_configured() or (
-        mailer.is_configured() and bool(mailer.admin_recipients())
-    )
+    notify = ntfy.is_configured() or mailer.is_configured()  # [변경] 받는 사람은 보낼 때 Keycloak 관리자 그룹에서 찾음
     return (
         notify
         and bool(os.getenv("KEYCLOAK_INTERNAL_URL"))
@@ -49,7 +47,7 @@ def check_once():
     ]
     if new_users:
         ntfy.send_signup_notice(len(new_users), len(users))  # 휴대폰 알림(숫자만)
-        if mailer.is_configured() and mailer.admin_recipients():
+        if mailer.is_configured():  # [변경] 관리자 전원에게(받는 사람이 없으면 보내지 않음)
             mailer.send_signup_notice(new_users)
     return len(new_users)
 

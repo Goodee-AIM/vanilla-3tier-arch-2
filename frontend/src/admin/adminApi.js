@@ -2,6 +2,7 @@
 import { API_BASE } from "../dashboardConfig.js";
 import { authFetch, isMockMode } from "../auth/session.js";
 import { pendingList } from "../utils/adminUsers.js";
+import { memberList } from "../utils/adminMembers.js"; // [추가] 회원 목록
 import { auditList, auditQuery } from "../utils/auditLogs.js"; // [추가] 작업 기록
 import { adminApiMock } from "./adminApiMock.js";
 
@@ -20,6 +21,7 @@ const userPath = (id, action) => `/api/admin/users/${encodeURIComponent(id)}/${a
 
 const backendApi = {
   listPending: () => call("GET", "/api/admin/users/pending").then(pendingList),
+  listMembers: () => call("GET", "/api/admin/users").then(memberList), // [추가] 회원 목록
   approve: (id, role) => call("POST", userPath(id, "approve"), { role }),
   reject: (id) => call("POST", userPath(id, "reject")),
   listAudit: (actorType) => call("GET", auditQuery(actorType)).then(auditList), // [변경] 관리자/사용자 나눠 보기

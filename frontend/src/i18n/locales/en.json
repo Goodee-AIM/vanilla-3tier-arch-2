@@ -228,8 +228,27 @@
     "sideTitle": "Admin Console",
     "menu": {
       "users": "Sign-up approval",
+      "members": "Members",
       "audit": "Activity log",
       "monitoring": "Monitoring"
+    },
+    "members": {
+      "empty": "No members.",
+      "status": "Status",
+      "filter": {
+        "label": "Group",
+        "all": "All",
+        "admin": "Admins",
+        "user": "Users",
+        "pending": "Pending",
+        "rejected": "Rejected"
+      },
+      "statusName": {
+        "active": "Active",
+        "disabled": "Disabled",
+        "pending": "Pending",
+        "rejected": "Rejected"
+      }
     },
     "denied": "Administrator access required.",
     "rejectNote": "The account will be disabled and cannot sign in.",
@@ -253,6 +272,7 @@
         "alert_acknowledge": "Acknowledge alert",
         "sensor_cutting_segment": "Cutting segment",
         "monitoring_restart": "Start analysis",
+        "iot_reset": "Reset IoT data",
         "api_other": "Other"
       },
       "result": {

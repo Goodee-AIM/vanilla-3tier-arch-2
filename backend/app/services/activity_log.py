@@ -23,6 +23,7 @@ ACTIONS = [
     ("PATCH", r"^/api/monitoring/alerts/(?P<id>\d+)/acknowledge$", "alert.acknowledge"),
     ("PATCH", r"^/api/alerts/(?P<id>\d+)/acknowledge$", "alert.acknowledge"),
     ("POST", r"^/api/monitoring/restart$", "monitoring.restart"),
+    ("POST", r"^/api/measurements/iot-batches/reset$", "iot.reset"),  # [추가] IoT 측정 데이터 초기화(관리자 버튼)
 ]
 ACTIONS = [(method, re.compile(pattern), action) for method, pattern, action in ACTIONS]
 
@@ -34,7 +35,7 @@ SKIP = re.compile(
     r"|^/api/measurements/\d+/predict$"
     r"|^/api/prediction-auth/"
     r"|^/api/sensors/cutting-segment$"  # [변경] 구간 지정은 화면이 그래프용으로 자동 호출(계산만, 저장 없음) → 기록 안 함
-    r"|^/api/measurements/iot-batches(/|$)"  # [추가] IoT 장치·시뮬레이터가 주기적으로 보내는 배치(사람 작업 아님)
+    r"|^/api/measurements/iot-batches(/readiness|/reset-command/ack)?$"  # [변경] IoT 장치가 보내는 요청만 제외. 사람이 누르는 /reset은 기록
 )
 
 

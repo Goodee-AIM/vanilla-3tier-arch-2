@@ -20,6 +20,15 @@ class ApproveUserRequest(BaseModel):
     role: Literal["aim-user", "aim-admin"]
 
 
+# [추가] 회원 목록(보기만). 관리자·일반·대기·거절됨, 최근 가입 먼저
+@router.get("")
+def list_members(response: Response):
+    from app.services import member_list
+
+    response.headers["Cache-Control"] = "no-store"
+    return {"users": member_list.list_members(KeycloakAdmin())}
+
+
 @router.get("/pending")
 def list_pending_users(response: Response):
     response.headers["Cache-Control"] = "no-store"
