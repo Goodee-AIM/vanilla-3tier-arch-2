@@ -90,11 +90,7 @@ export default function AdminAudit() {
                       </button>
                     ) : row.targetName || "-"}
                   </td>{/* [변경] 사용자 대상은 UUID 앞 8자리일 때 전체 표시, 업로드·추론은 번호를 누르면 상세 팝업 */}
-                  <td>
-                    {row.result === "success"
-                      ? t("admin.audit.result.success")
-                      : <span className="admin-tag warn">{t(`admin.audit.result.${row.result}`, { defaultValue: row.result })}</span>}
-                  </td>
+                  <td>{t(`admin.audit.result.${row.result}`, { defaultValue: row.result })}</td>{/* [변경] 성공·실패·거부 모두 일반 글자(노란 배지 제거) */}
                   <td>{sourceLabel(row)}</td>
                 </tr>
               ))}
