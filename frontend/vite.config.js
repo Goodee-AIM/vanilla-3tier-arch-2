@@ -1,7 +1,16 @@
+import { fileURLToPath } from "node:url"
 import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vite'
 
 // https://vite.dev/config/
 export default defineConfig({
   plugins: [react()],
+  build: {
+    rolldownOptions: {
+      input: {
+        dashboard: fileURLToPath(new URL("./index.html", import.meta.url)),
+        wearpointProcess: fileURLToPath(new URL("./CNC_WearPoint_Process_Live.html", import.meta.url)),
+      },
+    },
+  },
 })

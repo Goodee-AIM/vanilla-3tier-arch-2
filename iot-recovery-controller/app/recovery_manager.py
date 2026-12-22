@@ -61,6 +61,12 @@ class RecoveryManager:
                 self._processed_fingerprints.add(key)
                 self._last_recovery_time = time.time()
 
+    def is_available_for_demo(self):
+        with self._lock:
+            return not self._inflight_fingerprints and (
+                time.time() - self._last_recovery_time >= settings.RECOVERY_COOLDOWN_SECONDS
+            )
+
     def release(self, alert: Alert):
         key = self._get_key(alert)
 

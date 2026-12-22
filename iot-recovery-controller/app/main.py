@@ -6,7 +6,7 @@ from fastapi.responses import JSONResponse
 from app.config import settings
 from app.schemas import AlertmanagerWebhook
 from app.recovery_manager import recovery_manager
-from app.nhn_client import nhn_client
+from app.fault_demo import recover_instance, router as fault_demo_router
 
 logging.basicConfig(
     level=logging.INFO,
@@ -16,6 +16,7 @@ logging.basicConfig(
 logger = logging.getLogger(__name__)
 
 app = FastAPI(title=settings.APP_NAME)
+app.include_router(fault_demo_router)
 
 
 @app.get("/healthz")
@@ -89,7 +90,7 @@ async def receive_alert(payload: AlertmanagerWebhook):
                 alert.labels.get("iot_vm")
             )
 
-            result = await nhn_client.start_instance()
+            result = await recover_instance()
 
             if result.get("action") == "not_started":
                 raise RuntimeError(

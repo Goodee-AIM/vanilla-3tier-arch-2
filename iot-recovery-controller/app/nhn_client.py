@@ -193,6 +193,18 @@ class NHNCloudClient:
 
         return result
 
+    async def stop_demo_instance(self):
+        instance = await self.get_instance()
+        if instance["name"] != "server-iot" or instance["status"] != "ACTIVE":
+            return False
+
+        await self._request(
+            "POST",
+            f"/v2.1/servers/{settings.NHN_INSTANCE_ID}/action",
+            json_body={"os-stop": None},
+        )
+        return True
+
     async def start_instance(self):
         instance = await self.get_instance()
         status = instance["status"]
