@@ -108,7 +108,7 @@ export default function useAlerts(getRecord, imagesBySet) {
         const pinned = snapshot.current?.key === filterKey ? snapshot.current : null;
         const result = await loadSharedAlertPage(API_BASE, {
           page: pageIndex, set: alertSetFilter, level: alertLevelFilter,
-          read: alertReadFilter, snapshot: pinned, pageSize: HISTORY_PAGE_SIZE,
+          read: alertReadFilter, snapshot: pinned, pageSize: HISTORY_PAGE_SIZE, includePrevious: true,
         }, controller.signal);
         if (disposed || revision !== acknowledgmentRevision.current) return;
         if (pageIndex > 0 && pageIndex * HISTORY_PAGE_SIZE >= result.filtered_total) {

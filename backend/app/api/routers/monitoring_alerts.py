@@ -1,4 +1,4 @@
-"""현재 재생 세션의 알림 이력을 집계하고 발생 건별 확인을 기록합니다."""
+"""재생 알림 이력을 집계하고 발생 건별 확인을 기록합니다."""
 import os
 import re
 from typing import Literal
@@ -99,29 +99,35 @@ def list_shared_alerts(
     set_number: int | None = Query(None, ge=4, le=11),
     level: Literal["warning", "danger"] | None = Query(None),
     read_status: Literal["all", "read", "unread"] = Query("all"),
+    include_previous: bool = Query(False),
 ):
     with monitoring_cursor() as cursor:
         current_session = read_state(cursor)["session_id"]
-        if session_id is not None and session_id != current_session:
+        if not include_previous and session_id is not None and session_id != current_session:
             raise HTTPException(409, "재생 세션이 초기화됐습니다. 첫 페이지부터 다시 조회하세요.")
+        session_filter = "" if include_previous else " WHERE session_id = %s"
+        session_parameters = () if include_previous else (current_session,)
         if event_max_id is None:
-            cursor.execute("""
-                SELECT COALESCE(MAX(id),0) AS event_max_id
-                FROM monitoring_alert_events WHERE session_id = %s
-            """, (current_session,))
+            cursor.execute(
+                "SELECT COALESCE(MAX(id), 0) AS event_max_id FROM monitoring_alert_events"
+                + session_filter,
+                session_parameters,
+            )
             event_max_id = cursor.fetchone()["event_max_id"]
-        # 이전 클라이언트의 total/unread는 고정 ID 상한을 유지합니다.
-        # 새 화면의 상단 건수는 current_total/current_unread로 최신 세션 전체를 표시합니다.
+        # 목록은 ID 상한을 유지하고, 현재 세션 배지는 새 알림까지 반영합니다.
         cursor.execute("""
             SELECT COALESCE(SUM(CASE WHEN id <= %s THEN 1 ELSE 0 END),0) AS total,
                    COALESCE(SUM(CASE WHEN id <= %s AND detail_confirmed_at IS NULL THEN 1 ELSE 0 END),0) AS unread,
-                   COUNT(*) AS current_total,
-                   COALESCE(SUM(CASE WHEN detail_confirmed_at IS NULL THEN 1 ELSE 0 END),0) AS current_unread
-            FROM monitoring_alert_events WHERE session_id = %s
-        """, (event_max_id, event_max_id, current_session))
+                   COUNT(CASE WHEN session_id = %s THEN 1 END) AS current_total,
+                   COUNT(CASE WHEN session_id = %s AND detail_confirmed_at IS NULL THEN 1 END) AS current_unread
+            FROM monitoring_alert_events
+        """ + session_filter, (event_max_id, event_max_id, current_session, current_session, *session_parameters))
         counts = {key: int(value) for key, value in cursor.fetchone().items()}
-        clauses = ["session_id = %s", "id <= %s"]
-        parameters = [current_session, event_max_id]
+        clauses = ["id <= %s"]
+        parameters = [event_max_id]
+        if not include_previous:
+            clauses.append("session_id = %s")
+            parameters.append(current_session)
         if set_number is not None:
             clauses.append("set_number = %s")
             parameters.append(set_number)
