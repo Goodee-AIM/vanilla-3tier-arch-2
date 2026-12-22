@@ -77,19 +77,6 @@ export default function App() {
       dataMessage={monitoring.dataMessage}
       gatedPlayback={monitoring.gatedPlayback}
       playbackPhase={playback?.playback_phase}
-      processPlayback={{
-        occurrence: visible ?? (playback ? {
-          session_id: monitoring.sessionId,
-          set_number: dashboard.selectedSet,
-          measurement_id: playback.measurement_id,
-          position: playback.position,
-          playback_generation: playback.playback_generation,
-          cycle_number: playback.cycle_number,
-        } : null),
-        mode: playback?.playback_mode,
-        sharedStatus: monitoring.sharedState?.status,
-        connected: monitoring.sharedConnected,
-      }}
       inferenceState={monitoring.inferenceError ? 'unavailable'
         : (playback?.playback_phase === 'showing' && ['failed', 'cancelled'].includes(matchingRun?.status)
           ? (matchingRun?.error_code === 'INPUT_REJECTED' ? 'input_rejected' : 'failed') : '')}
