@@ -24,6 +24,7 @@ export function Icon({ name }) {
 }
 
 export function Header({
+  processAction,
   page = "dashboard",
   alertCount = 0,
   onDashboard,
@@ -83,6 +84,7 @@ export function Header({
               {t("header.alertHistory")}{" "}
               <span>{alertCount}</span>
             </button>
+            {processAction}
 
 
           </>
