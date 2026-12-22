@@ -26,7 +26,6 @@ main{padding-block:25px 22px}.heading{display:flex;justify-content:space-between
   <div><h1>CNC 공정 모니터링</h1><p>가공 중 센서 기록 → 가공 후 절삭날 촬영 → 마모 상태 판단</p></div>
   <div class="controls">
     <select id="set" aria-label="공구 Set 선택"><option value="4">Set 1</option><option value="5">Set 2</option><option value="6">Set 3</option><option value="7">Set 4</option><option value="8">Set 5</option><option value="9">Set 6</option><option value="10">Set 7</option><option value="11">Set 8</option></select>
-    <select id="sample" aria-label="측정 번호"><option value="0">측정 022</option><option value="1" selected>측정 024</option><option value="2">측정 026</option></select>
     <select id="speed" aria-label="재생 속도"><option value="1">1×</option><option value="2">2×</option><option value="4">4×</option></select>
     <button type="button" id="reset">초기화</button><button type="button" class="primary" id="play">일시정지</button>
   </div>
@@ -115,7 +114,7 @@ main{padding-block:25px 22px}.heading{display:flex;justify-content:space-between
 <script>
 "use strict";
 const byId = id => document.getElementById(id);
-const names = ["022","024","026"];
+const waveformVariants = 3;
 const channels = [["진동 가속도","#69e2bf"],["음향 방출","#79cbfc"],["X축 절삭력","#b0baff"],["Y축 절삭력","#c2b7ff"]];
 const durations = {cut:5, move:7, capture:8, image:9, inference:11, result:12, cycle:16};
 const stageCards = [...document.querySelectorAll(".stages li")];
@@ -124,7 +123,7 @@ const routes = Object.fromEntries(["tool","sensor","photo","result"].map(name =>
 const packets = Object.fromEntries(["sensor","photo","result"].map(name => [name,byId(name+"-packet")]));
 let events = [];
 let set = byId("set").value;
-let index = Number(byId("sample").value);
+let waveformIndex = 1;
 let elapsed = 0;
 let cycleStart = 0;
 let processed = 0;
@@ -151,10 +150,6 @@ function currentSetLabel() {
   return "Set "+(Number(set)-3);
 }
 
-function context() {
-  return currentSetLabel()+" · 측정 "+names[index];
-}
-
 function timestamp(seconds) {
   const n = Math.floor(seconds);
   return String(Math.floor(n/60)).padStart(2,"0")+":"+String(n%60).padStart(2,"0");
@@ -162,7 +157,7 @@ function timestamp(seconds) {
 
 function addEvent(time, level, title, detail, liveMeasurement = null) {
   const item = {time:timestamp(cycleStart+time), set:currentSetLabel(),
-    measurement:liveMeasurement ?? names[index], level, title, detail};
+    measurement:liveMeasurement ?? "", level, title, detail};
   events.push(item);
   const row = document.createElement("li");
   const timeLabel = document.createElement("time");
@@ -172,7 +167,7 @@ function addEvent(time, level, title, detail, liveMeasurement = null) {
   heading.className = level;
   heading.textContent = title;
   const description = document.createElement("p");
-  description.textContent = (liveMeasurement === null ? context() : currentSetLabel()+" · 측정 ID "+liveMeasurement)+" · "+detail;
+  description.textContent = (liveMeasurement === null ? currentSetLabel() : currentSetLabel()+" · 측정 ID "+liveMeasurement)+" · "+detail;
   body.append(heading,description);
   row.append(timeLabel,body);
   const list = byId("events");
@@ -302,11 +297,11 @@ function drawSignals() {
   const root = byId("signals");
   root.innerHTML = channels.map(([label,color], channel) => {
     const points = [];
-    const offset = Number(set)*11+index*19+channel*31;
+    const offset = Number(set)*11+waveformIndex*19+channel*31;
     for (let x=0;x<=360;x++) {
       const cutting = x>65 && x<315;
       const mix = Math.sin(x*1.79+offset)*Math.cos(x*.62+channel)+Math.sin(x*2.47)*.48;
-      const y = 14 + mix*(cutting ? 6+index*.7 : 1) + (channel===2 && cutting ? -2 : 0);
+      const y = 14 + mix*(cutting ? 6+waveformIndex*.7 : 1) + (channel===2 && cutting ? -2 : 0);
       points.push((x===0 ? "M" : "L")+x+" "+y.toFixed(2));
     }
     return '<div class="signal"><span>'+label+'</span><svg viewBox="0 0 360 28" preserveAspectRatio="none" aria-hidden="true"><defs><clipPath id="trace-'+channel+'"><rect x="0" y="0" width="0" height="28"></rect></clipPath></defs><rect x="65" y="0" width="250" height="28" fill="#17303d"/><path d="M0 14H360" stroke="#344b60"/><path clip-path="url(#trace-'+channel+')" d="'+points.join(" ")+'" stroke="'+color+'"/></svg></div>';
@@ -317,8 +312,7 @@ function drawSignals() {
 function openRecord() {
   processed = 0;
   lastMode = "";
-  byId("sample").value = String(index);
-  for (const id of ["flow-context","evidence-context"]) byId(id).textContent = context();
+  for (const id of ["flow-context","evidence-context"]) byId(id).textContent = currentSetLabel();
   drawSignals();
   addEvent(0,"sensor","CNC 가공 시작","센서 4채널 기록 중");
 }
@@ -411,7 +405,7 @@ function advance(delta) {
   if (elapsed >= durations.cycle) {
     elapsed -= durations.cycle;
     cycleStart += durations.cycle;
-    index = (index+1)%names.length;
+    waveformIndex = (waveformIndex+1)%waveformVariants;
     openRecord();
   }
   render();
@@ -455,12 +449,8 @@ byId("set").addEventListener("change",() => {
   watchOperatingResult();
   restart(false);
 });
-byId("sample").addEventListener("change",() => {
-  index = Number(byId("sample").value);
-  restart(false);
-});
 byId("export").addEventListener("click",() => {
-  const rows = [["시연 시간","Set","측정","이벤트","상세"],...events.map(e => [e.time,e.set,e.measurement,e.title,e.detail])];
+  const rows = [["시연 시간","Set","운영 측정 ID","이벤트","상세"],...events.map(e => [e.time,e.set,e.measurement,e.title,e.detail])];
   const csv = "\ufeff"+rows.map(row => row.map(value => '"'+value.replaceAll('"','""')+'"').join(",")).join("\r\n");
   const url = URL.createObjectURL(new Blob([csv],{type:"text/csv;charset=utf-8"}));
   const link = document.createElement("a");
