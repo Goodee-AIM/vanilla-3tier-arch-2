@@ -165,8 +165,8 @@ body[data-view="all"] .grid aside .log{max-height:150px}
     <aside>
       <section id="faultPanel" class="card">
         <div class="card-head"><h2>장애 시나리오 제어</h2><span id="controlMode" class="badge">DEMO</span></div>
-        <label class="muted small" for="faultSel">장애 대상 선택</label>
-        <select id="faultSel"></select>
+        <p id="faultName" style="margin:4px 0;font-weight:700">Primary DNS 응답 중단</p>
+        <select id="faultSel" aria-labelledby="faultName" hidden></select>
         <p id="faultDesc" class="muted small"></p><button id="jumpRun" class="mini" hidden style="margin:5px 0">진행 중인 장애 탭으로 이동</button>
         <div class="two">
           <button id="btnInject" class="danger">장애 생성</button>
@@ -896,8 +896,10 @@ AIM.registerScenario({
  * 공통 코드와 다른 시나리오는 바꾸지 않는다. 'Primary DNS 응답 중단'를 골랐을 때만 실제 명령을 보낸다.
  */
 (function(){
-  if(!/^https?:$/.test(location.protocol))return;
   const KEY='s1/down',$=id=>document.getElementById(id),api=()=>AIM.api;
+  /* 이 화면은 DNS 시나리오만 보여 준다. 선택 칸은 공통 코드가 쓰므로 숨겨 두고 값만 DNS로 정한다. */
+  document.addEventListener('DOMContentLoaded',()=>{$('faultSel').value=KEY;$('faultSel').dispatchEvent(new Event('change'));});
+  if(!/^https?:$/.test(location.protocol))return;
   const sc=AIM.scenarios.find(s=>s.id==='s1'),F=sc.faults.find(f=>f.id==='down'),END={t:Infinity};
   let link='check',raw=null,fails=0,phase='',seen=false,startedAt=0,busy=false,pass=false,idle='',last={},hint=null;
 
