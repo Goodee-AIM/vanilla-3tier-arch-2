@@ -704,6 +704,17 @@ body[data-view="all"] .grid aside .log{max-height:150px}
   function startLive(){
     if(!S.liveMode){setLive(false);return;}
     const cfg=AIM.config.live;
+    let pollTimer;
+
+    function schedulePoll(delay) {
+      clearTimeout(pollTimer);
+      pollTimer = setTimeout(poll, delay);
+    }
+
+    window.addEventListener("cnc-fault-auth-ready", () => {
+      schedulePoll(0);
+    });
+    
     async function poll(){
       const generation=S.generation||0;
       try{
@@ -725,7 +736,7 @@ body[data-view="all"] .grid aside .log{max-height:150px}
         setLive(false);
         S.nodeOv={};S.edgeOv={};S.metricOv={};S.podOv={};S.liveIds.clear();S.val={};S.hist={};
         S.banner='실시간 상태 미확인 · '+String(e.message||e);renderTopo();renderMetrics();renderControl();
-      }finally{setTimeout(poll,cfg.intervalMs||5000);}
+      }finally {schedulePoll(cfg.intervalMs || 5000);}
     }poll();
   }
   function setLive(on){
