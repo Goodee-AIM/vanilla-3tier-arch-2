@@ -10,6 +10,7 @@ from urllib.request import urlopen
 
 import json
 from fastapi import FastAPI, HTTPException, Request, Header
+from control import internal_access
 from control import RunManager, ControlError, enabled, authorize, ready, presentation_mode, local_page, PRESENTATION_KEY
 from fastapi.responses import FileResponse, JSONResponse, HTMLResponse
 
@@ -184,7 +185,9 @@ controller = RunManager(collect_snapshot)
 
 
 @app.get("/api/lb/state")
-def lb_state():
+def lb_state(x_aim_control_key: str = Header(default="")):
+    if not internal_access(x_aim_control_key):
+        raise HTTPException(403, "Internal authorization required")
     try:
         return JSONResponse(controller.state(collect_snapshot(), enabled()), headers={"Cache-Control": "no-store"})
     except Exception as exc:

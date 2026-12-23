@@ -350,7 +350,7 @@ def local_page(request):
         and request.headers.get("host") == "127.0.0.1:8081"
     )
 
-def enabled():
+def _local_enabled():
     required = (
         "NHN_USER_ACCESS_KEY",
         "NHN_SECRET_ACCESS_KEY",
@@ -362,7 +362,7 @@ def enabled():
     )
     return presentation_mode() and all(os.getenv(k) for k in required)
 
-def authorize(request, key):
+def _local_authorize(request, key):
     return (
         enabled()
         and local_page(request)
@@ -370,3 +370,48 @@ def authorize(request, key):
         and bool(key)
         and hmac.compare_digest(key, PRESENTATION_KEY)
     )
+
+
+def internal_mode():
+    return os.getenv("AIM_INTERNAL_MODE") == "1"
+
+
+def internal_access(key):
+    if not internal_mode():
+        return True
+
+    token = os.getenv("LB_FAULT_CONTROL_TOKEN", "")
+    return (
+        len(token) >= 32
+        and isinstance(key, str)
+        and hmac.compare_digest(key, token)
+    )
+
+
+def enabled():
+    if not internal_mode():
+        return _local_enabled()
+
+    required = (
+        "NHN_USER_ACCESS_KEY",
+        "NHN_SECRET_ACCESS_KEY",
+        "NHN_INSTANCE_APPKEY",
+        "NHN_REGION",
+        "NHN_LB_A_ID",
+        "NHN_LB_B_ID",
+        "LB_SSH_KEY",
+        "LB_SSH_KNOWN_HOSTS",
+    )
+
+    return (
+        os.getenv("AIM_ALLOW_CONTROL") == "1"
+        and len(os.getenv("LB_FAULT_CONTROL_TOKEN", "")) >= 32
+        and all(os.getenv(k) for k in required)
+    )
+
+
+def authorize(request, key):
+    if internal_mode():
+        return enabled() and internal_access(key)
+
+    return _local_authorize(request, key)
