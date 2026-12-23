@@ -1,0 +1,1071 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AIM 통합 운영 모니터링</title>
+<meta name="claude:search" content="AIM 통합 운영 모니터링 대시보드. 인프라 구성도 위에서 장애 시나리오를 선택해 장애 생성과 복구 실행을 누르면 노드와 연결선, 지표, 대응 4단계, 이벤트 로그가 함께 바뀌는 시뮬레이션 화면이다. 어두운 배경의 관제 화면 형식이며 실시간 토폴로지, 운영 관제 데모라고도 부른다.">
+<style>
+:root{--bg:#0a111e;--card:#0f1929;--line:#1d2b43;--text:#dbe5f3;--muted:#7f8ea6;
+--teal:#2dd4bf;--amber:#fbbf24;--red:#f87171;--blue:#60a5fa;--grey:#5b6b84;}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:14px/1.5 "Pretendard","Noto Sans KR","Malgun Gothic",system-ui,sans-serif}
+.mono{font-family:ui-monospace,Consolas,monospace}
+.muted{color:var(--muted)}.small{font-size:12px}
+.top{display:flex;justify-content:space-between;align-items:center;padding:10px 24px;border-bottom:1px solid var(--line)}
+.brand{display:flex;gap:10px;align-items:center}.brand small{display:block;color:var(--muted);font-size:11px}
+.logo{background:#11302f;color:var(--teal);border:1px solid #1d5a55;border-radius:6px;padding:4px 7px;font-weight:700;font-size:12px}
+.top-right{display:flex;gap:12px;align-items:center;font-size:12px}
+.badge{border:1px solid var(--line);border-radius:4px;padding:2px 8px;font-size:11px;color:var(--muted);white-space:nowrap}
+.live{color:var(--teal);font-weight:700}.live i{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--teal);margin-right:5px}
+main{max-width:1920px;margin:0 auto;padding:24px}
+.title-row{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap}
+h1{margin:0;font-size:24px}h2{margin:0;font-size:15px}p{margin:4px 0}
+button{background:#13203a;color:var(--text);border:1px solid var(--line);border-radius:6px;padding:8px 14px;font:inherit;font-size:13px;cursor:pointer}
+button:hover:not(:disabled){border-color:#3a527c}button:disabled{opacity:.4;cursor:default}
+button.danger{background:#7f2d35;border-color:#a23b45}button.ok{background:#134e4a;border-color:#1d6d66}
+button.mini{padding:2px 8px;font-size:11px}
+.btns{display:flex;gap:8px}
+.tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);margin:20px 0 16px;flex-wrap:wrap}
+.tabs button{background:none;border:0;border-bottom:2px solid transparent;border-radius:0;color:var(--muted);padding:10px 14px}
+.tabs button.on{color:var(--teal);border-bottom-color:var(--teal);font-weight:700}
+.sc-info{border:1px solid var(--line);border-left:3px solid var(--teal);background:var(--card);border-radius:8px;padding:12px 16px;margin-bottom:16px;display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
+.sc-info[hidden]{display:none}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin-bottom:16px}
+.kpi{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:12px 16px}
+.kpi .v{font:700 26px ui-monospace,Consolas,monospace;color:var(--teal)}.kpi .v small{font-size:12px;margin-left:4px}
+.kpi.bad .v{color:var(--red)}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) 318px;gap:16px;align-items:start}
+@media(max-width:980px){.grid{grid-template-columns:1fr}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:14px 16px;margin-bottom:16px}
+.card-head{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:10px;flex-wrap:wrap}
+.legend{display:flex;gap:12px;font-size:11px;color:var(--muted);flex-wrap:wrap}
+.legend i{display:inline-block;width:16px;height:0;border-top:2px solid;vertical-align:middle;margin-right:4px}
+.l-active{border-color:var(--teal)!important}.l-standby{border-color:var(--grey)!important;border-top-style:dashed!important}
+.l-fault{border-color:var(--red)!important}.l-impact{border-color:var(--amber)!important}.l-recover{border-color:var(--blue)!important}
+#topo{border:1px solid var(--line);border-radius:6px;background:#0b1422;padding:6px;overflow:auto}#topo.zoom svg{width:1360px;max-width:none}.map-tools{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:4px 0 8px}.node-inspect{background:#142238;border:1px solid var(--line);padding:8px 12px;border-radius:6px;margin-top:8px;font-size:12px}.node-inspect[hidden]{display:none}.node{cursor:pointer}.node:hover rect{stroke:#c5d9f3}.node.unknown .l,.node.unknown circle{fill:var(--muted)}.node.unknown rect{stroke:var(--grey);stroke-dasharray:3 3}.edge.unknown{stroke:var(--grey);stroke-dasharray:2 6;opacity:.5}.st.unknown{color:var(--muted)}.edge.recover{stroke-width:2.3}.edge.active{stroke-width:1.9}.zone rect{fill:#0c192b;fill-opacity:.55}.node .t{font-size:15px}.node .s{font-size:12px}.node .l{font-size:12px}.steps li{padding-top:8px;padding-bottom:8px}.log{max-height:390px}.log p{margin:0;overflow-wrap:anywhere}.kpi .v{font-size:24px}@media(max-width:640px){main{padding:12px}.top{padding:10px 12px}.top-right{gap:5px}.card{padding:12px}.chart{min-width:0}.charts{grid-template-columns:1fr}}
+#topo svg{display:block;width:100%;height:auto}
+.banner{margin-top:10px;font-size:13px;color:var(--teal)}.banner.fault{color:var(--red)}.banner.recover{color:var(--blue)}
+select{width:100%;background:#0b1422;color:var(--text);border:1px solid var(--line);border-radius:6px;padding:8px;font:inherit;margin:4px 0}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0}
+.steps{list-style:none;margin:0;padding:0;counter-reset:s}
+.steps li{counter-increment:s;position:relative;padding:6px 0 6px 30px;color:var(--muted)}
+.steps li:before{content:counter(s);position:absolute;left:0;top:7px;width:20px;height:20px;border:1px solid var(--line);border-radius:50%;font-size:11px;text-align:center;line-height:18px}
+.steps li b{display:block;color:var(--text);font-size:13px}.steps li span{font-size:11px}
+.steps li.active:before{border-color:var(--amber);color:var(--amber)}.steps li.active b{color:var(--amber)}
+.steps li.done:before{content:"✓";border-color:var(--teal);color:var(--teal)}
+.log{max-height:260px;overflow:auto;font-size:12px}
+.log div{display:grid;grid-template-columns:62px 1fr;gap:6px;padding:6px 0;border-bottom:1px solid var(--line)}
+.log time{color:var(--muted);font-family:ui-monospace,Consolas,monospace;font-size:11px}
+.log b{color:var(--blue);display:block}.log .warn b{color:var(--amber)}.log .err b{color:var(--red)}.log .ok b{color:var(--teal)}
+.log span{color:var(--muted);font-size:11px}
+.charts{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:12px}
+.chart{border:1px solid var(--line);border-radius:6px;padding:10px 12px;background:#0b1422}
+.chart .h{display:flex;justify-content:space-between;font-size:12px;color:var(--muted)}.chart .h b{color:var(--text);font-size:14px}
+.chart svg{width:100%;height:130px;display:block}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th{text-align:left;color:var(--muted);font-weight:400;font-size:12px;padding:6px 8px;border-bottom:1px solid var(--line)}
+td{padding:9px 8px;border-bottom:1px solid var(--line)}
+.st:before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:currentColor;margin-right:6px}
+.st.ok{color:var(--teal)}.st.fault{color:var(--red)}.st.impact{color:var(--amber)}.st.recover{color:var(--blue)}.st.standby{color:var(--grey)}
+footer{margin-top:8px}
+
+.recovery-status {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 10px;
+  border: 1px solid;
+  border-radius: 6px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.recovery-status[hidden] {
+  display: none;
+}
+
+.recovery-status.standby {
+  color: #94a3b8;
+  background: #1e293b;
+  border-color: #475569;
+}
+
+.recovery-status.fault {
+  color: #f87171;
+  background: rgba(239, 68, 68, 0.12);
+  border-color: #ef4444;
+}
+
+.recovery-status.recover {
+  color: #60a5fa;
+  background: rgba(59, 130, 246, 0.12);
+  border-color: #3b82f6;
+}
+
+.recovery-status.done {
+  color: #34d399;
+  background: rgba(16, 185, 129, 0.15);
+  border-color: #10b981;
+}
+
+/* 구성도(SVG) */
+.zone rect{fill:#0c192b;fill-opacity:.6;stroke:#1f6f69;stroke-dasharray:5 4;rx:6}
+.zone text{fill:var(--text);font-size:16px;font-weight:700}
+.node rect{fill:#13203a;stroke:#2a3d5e;stroke-width:1.2}
+.node .t{fill:var(--text);font-size:14.5px;font-weight:700}
+.node .s{fill:var(--muted);font-size:12px}
+.node .l{font-size:12px}
+.node.ok .l,.node.ok circle{fill:var(--teal)}
+.node.standby rect{stroke-dasharray:4 3}.node.standby .l,.node.standby circle{fill:var(--grey)}
+.node.fault rect{stroke:var(--red);fill:#3a1a22}.node.fault .l,.node.fault circle{fill:var(--red)}
+.node.impact rect{stroke:var(--amber)}.node.impact .l,.node.impact circle{fill:var(--amber)}
+.node.recover rect{stroke:var(--blue)}.node.recover .l,.node.recover circle{fill:var(--blue)}
+.node.dim{opacity:.32}
+.edge{fill:none;stroke-width:1.6}
+.edge.active{stroke:var(--teal);stroke-dasharray:6 4;animation:flow 1s linear infinite}
+.edge.standby{stroke:var(--grey);stroke-dasharray:3 5}
+.edge.fault{stroke:var(--red);stroke-width:2.2}
+.edge.impact{stroke:var(--amber);stroke-dasharray:6 4;animation:flow .5s linear infinite}
+.edge.recover{stroke:var(--blue);stroke-dasharray:6 4;animation:flow 1s linear infinite}
+.edge.dim,.dot.dim{opacity:.25}
+.dot.active{fill:var(--teal)}.dot.impact{fill:var(--amber)}.dot.recover{fill:var(--blue)}
+.elabel{fill:var(--muted);font-size:11.5px;paint-order:stroke;stroke:#0b1422;stroke-width:4px}
+.xmark{fill:var(--red);font-size:16px;font-weight:700;paint-order:stroke;stroke:#0b1422;stroke-width:4px}
+@keyframes flow{to{stroke-dashoffset:-10}}
+.paused .edge{animation-play-state:paused}
+
+.node rect,.edge{transition:stroke .4s,fill .4s}
+
+/* Three independent maps, shared live state. */
+body[data-view="all"] .grid{grid-template-columns:minmax(0,1fr)}
+body[data-view="all"] .grid aside .log{max-height:150px}
+[hidden]{display:none!important}
+#topo{background-color:#0b1422;background-image:linear-gradient(#23334935 1px,transparent 1px),linear-gradient(90deg,#23334935 1px,transparent 1px);background-size:32px 32px;min-height:100px}
+#topo.zoom svg{width:1392px;max-width:none}
+.node rect{fill:#16283b;stroke:#466378;stroke-width:1.45}
+.node.ok rect{stroke:#416a70}
+.node.fault rect{fill:#3a1a22;stroke:var(--red)}
+.node.impact rect{fill:#302b24;stroke:var(--amber)}
+.node.recover rect{fill:#1a2b46;stroke:var(--blue)}
+.node.standby rect{stroke:#687c92;stroke-dasharray:5 4}
+.node .t{font-size:16px;font-weight:750}.node .s{font-size:12px}.node .l{font-size:12.5px;font-weight:650}
+.node.standby .l,.node.standby circle{fill:#a4b1c5}
+.zone rect{fill:#101e30;fill-opacity:.72;stroke:#35516b;stroke-width:1.2;stroke-dasharray:7 5}
+.zone text{fill:#a9c2d8;font-size:16px;font-weight:750}
+.zone.focus rect{stroke:#59bdb0;stroke-width:1.8}
+.zone-note{fill:#839ab1;font-size:12px}
+.map-anchor{fill:#263e50;stroke:#7892a8;stroke-width:1.4}
+.elabel{font-size:11.5px;stroke:#0c1929;stroke-width:4px}
+.sc-info{padding:11px 16px}
+#topoDesc{margin:4px 0 0}
+.tabs button{font-size:14px;min-width:144px}
+#zoneTable td{vertical-align:top}
+@media(max-width:1100px){.grid{grid-template-columns:1fr}.grid aside{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.grid aside .card{margin:0 0 8px}.grid aside .card:last-child{grid-column:1/-1}body[data-view="all"] .grid aside{display:block}#topo:not(.zoom) svg{min-width:760px}}
+@media(max-width:640px){.grid aside{display:block}.tabs button{min-width:0;padding:10px}.map-tools{align-items:flex-start}}
+
+/* Standalone tabs: full-width topology keeps diagrams readable; controls remain adjacent on wide displays. */
+.title-row{margin-bottom:16px}
+#topo:not(.zoom) svg{min-width:800px}
+@media(min-width:1500px){#topo:not(.zoom) svg{min-width:0}}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="brand"><span class="logo">AIM</span>
+    <div><b id="brandTitle">AIM</b><small id="brandSub">통합 운영 관제</small></div></div>
+  <div class="top-right"><span id="authStatus" class="badge">인증 확인 중</span><button id="authLogin" class="mini" hidden>관리자 로그인</button><span id="modeBadge" class="badge">시뮬레이션 환경</span><span id="feedState" class="live"><i></i>DEMO</span><span id="clock" class="mono"></span></div>
+</header>
+
+<main>
+  <div class="title-row">
+    <div><h1 id="pageTitle">통합 운영 모니터링</h1><p id="pageDesc" class="muted"></p></div>
+    <div class="btns">
+      <button onclick="location.href='/'">서비스 홈</button>
+      <button id="btnPause">Ⅱ 일시정지</button>
+      <button id="btnReset">↻ 시연 초기화</button>
+    </div>
+  </div>
+
+  <nav id="tabs" class="tabs"></nav>
+  <section id="scInfo" class="sc-info" hidden></section>
+  <section id="kpis" class="kpis"></section>
+
+  <div class="grid">
+    <section class="card topo-card">
+      <div class="card-head"><div><h2 id="topoTitle">통합 구성도</h2><p id="topoDesc" class="muted small"></p></div>
+        <div class="legend">
+          <span><i class="l-active"></i>활성 경로</span><span><i class="l-standby"></i>예비 / 대기 경로</span>
+          <span><i class="l-fault"></i>장애</span><span><i class="l-impact"></i>영향</span><span><i class="l-recover"></i>전환 / 복구</span>
+        </div></div>
+      <div class="map-tools"><span id="mapHint" class="muted small">노드 선택 시 연결 및 상태 정보 확인</span><div class="btns"><button id="btnFit" class="mini">화면 맞춤</button><button id="btnZoom" class="mini">확대</button></div></div><div id="topo"></div><div id="nodeInfo" class="node-inspect" hidden></div>
+      <div id="banner" class="banner"></div>
+    </section>
+
+    <aside>
+      <section id="faultPanel" class="card">
+        <div class="card-head"><h2>장애 시나리오 제어</h2><span id="controlMode" class="badge">DEMO</span></div>
+        <label class="muted small" for="faultSel">장애 대상 선택</label>
+        <select id="faultSel"></select>
+        <p id="faultDesc" class="muted small"></p><button id="jumpRun" class="mini" hidden style="margin:5px 0">진행 중인 장애 탭으로 이동</button>
+        <div class="two">
+          <button id="btnInject" class="danger">장애 생성</button>
+          <button id="btnRecover" class="ok" disabled>복구 실행</button>
+
+          <div id="autoRecoveryStatus"
+              class="recovery-status standby"
+              role="status"
+              hidden>
+            대기 중
+          </div>
+        </div>
+        <p class="muted small"><span id="controlHint">시뮬레이션 · 실제 서버를 조작하지 않습니다.</span></p>
+      </section>
+
+      <section id="responsePanel" class="card">
+        <div class="card-head"><h2>장애 대응 현황</h2><span id="runChip" class="badge">대기 중</span></div>
+        <ol id="steps" class="steps"></ol>
+      </section>
+
+      <section class="card">
+        <div class="card-head"><h2>통합 이벤트 로그</h2><button id="btnCsv" class="mini">CSV 내보내기</button></div>
+        <div id="log" class="log"></div>
+      </section>
+    </aside>
+  </div>
+
+  <section class="card">
+    <div class="card-head"><h2>실시간 지표 추이</h2><span id="chartHint" class="muted small">최근 60개 샘플 · 1초 간격 (Mock)</span></div>
+    <div id="charts" class="charts"></div>
+  </section>
+
+  <section class="card">
+    <div class="card-head"><h2>영역별 종합 상태</h2><span id="zoneCount" class="muted small"></span></div>
+    <table id="zoneTable"><thead><tr><th>영역</th><th>주요 구성</th><th>상태</th><th>영향 / 조치</th></tr></thead><tbody></tbody></table>
+  </section>
+  <footer id="footer" class="muted small">AIM · Mock 데이터 / 브라우저 시뮬레이션 · 실제 서비스 미연동</footer>
+</main>
+
+<!-- 단독 실행 HTML. 공통 엔진/공통 ID, 담당자 시나리오, 해당 페이지 View 순서. -->
+<script>
+/* =========================================================
+ * core.js — 공통 엔진 (통합 담당자만 수정)
+ * 화면 그리기, 탭, 장애 진행(타임라인), 지표, 로그를 맡는다.
+ * 시나리오 담당자는 이 파일을 고치지 않고 scenarios/scenarioN.js 만 고친다.
+ * ========================================================= */
+(function () {
+  const AIM = (window.AIM = {
+    config: null,
+    scenarios: [],
+    setConfig(c) { this.config = c; },
+    registerScenario(s) { this.scenarios.push(s); },
+  });
+
+  const DEFAULT_STEPS = [
+    ['장애 탐지', '상태 및 헬스체크 감시'],
+    ['영향 분석', '관련 서비스 영향 확인'],
+    ['장애 조치', '예비 자원 전환 / 롤백'],
+    ['복구 검증', '헬스체크 및 핵심 지표 확인'],
+  ];
+  const RANK = { ok: 0, standby: 0, unknown: 0.5, recover: 1, impact: 2, fault: 3 };
+  const ST_LABEL = { ok: '정상', standby: '대기', recover: '전환 / 복구', impact: '영향', fault: '장애', unknown: '미수집' };
+
+  const S = {
+    canInject:false,
+    tab: 'all', paused: false, selection:{it:'s4/lb-down',mlops:'s3/bad-model',cnc:'s2/iot-down'},
+    nodeOv: {}, edgeOv: {}, metricOv: {}, podOv: {},   // 장애 중 덮어쓴 상태
+    val: {}, hist: {}, logs: [],
+    run: null,                               // {sc, fault, phase, t, i}
+    stepState: [0, 0, 0, 0],                 // 0 대기, 1 진행, 2 완료
+    banner: null, ambient: 0,
+    liveIds: new Set(), liveOn: false, liveMode: false, pending: false, eventIds: new Set(), selectedNode: null,       // 실제 서버 값으로 채워진 지표 / 연동 여부
+  };
+  const $ = (id) => document.getElementById(id);
+  const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const now = () => new Date().toTimeString().slice(0, 8);
+  const categoryOf = sc => ({s1:'it',s2:'cnc',s3:'mlops',s4:'it',s5:'mlops',s6:'it'}[sc?.id]||'all');
+  const scopedScenarios = tab => AIM.scenarios.filter(sc=>categoryOf(sc)===tab && (!S.liveMode || sc.id==='s3')).sort((a,b)=>Number(b.id==='s3')-Number(a.id==='s3'));
+  const curSc = () => AIM.scenarios.find(sc=>sc.id===(S.selection[S.tab]||'').split('/')[0]);
+  const allMetrics = () => AIM.config.metrics.concat(...AIM.scenarios.map((s) => s.metrics || []));
+  const shownMetrics = () => S.tab==='mlops' ? ((curSc()?.metrics)||[]) : AIM.config.metrics.concat(curSc()?.metrics||[]);
+
+  /* ---------- 로그 ---------- */
+  function log(entry, level) {
+    const e = typeof entry === 'string' ? { title: entry } : entry;
+    S.logs.unshift({ time: e.time || now(), title: e.title, detail: e.detail || '', level: e.level || level || 'info' });
+    if (S.logs.length > 200) S.logs.pop();
+    renderLog();
+  }
+  function renderLog() {
+    $('log').innerHTML = S.logs.map((l) =>
+      `<div class="${l.level}"><time>${esc(l.time)}</time><p><b>${esc(l.title)}</b><span>${esc(l.detail)}</span></p></div>`).join('');
+  }
+
+  /* ---------- 구성도 ---------- */
+  const GRID=8;
+  const geometry=new Map();
+  const view=()=>AIM.views[S.tab]||AIM.views.all;
+  const currentGroup=()=>({'s2':'iot','s4':'access','s1':'dns','s3':'pipeline','s5':'ci','s6':'compute'}[curSc()?.id]||null);
+  function layout(){
+    const v=view(),cached=geometry.get(S.tab);if(cached)return cached;
+    const pos={};
+    for(const item of v.nodes){const [id,x,y,w=184,h=80]=item;pos[id]={x,y,w,h,cx:x+w/2,cy:y+h/2};}
+    for(const [id,x,y,dir] of (v.anchors||[]))pos[id]={x,y,w:0,h:0,anchor:true,dir,cx:x,cy:y};
+    const zones=v.zones.map(z=>({id:z[0],title:z[1],x:z[2],y:z[3],w:z[4],h:z[5],members:z[6],note:z[7]||''}));
+    const edges=v.edges.map(e=>typeof e==='string'?AIM.config.edges.find(q=>edgeId(q)===e):e);
+    if(edges.some(e=>!e))throw new Error('Unknown view edge: '+S.tab);
+    const L={zones,pos,W:v.W,H:v.H,edges,nodes:v.nodes.map(r=>AIM.config.nodes.find(n=>n.id===r[0]))};
+    geometry.set(S.tab,L);return L;
+  }
+  // All lines use a Manhattan grid. Card rectangles (with clearance) are
+  // forbidden, including unrelated cards. Each edge ends at a real card port.
+  function routeAll(L, edges) {
+    const g=GRID, cols=Math.floor(L.W/g)+1, rows=Math.floor(L.H/g)+1;
+    const blocked=new Uint8Array(cols*rows), used=new Map();
+    const idx=(x,y)=>y*cols+x, steps=[[1,0],[0,1],[-1,0],[0,-1]];
+    for(let y=0;y<rows;y++)for(let x=0;x<cols;x++){
+      const px=x*g,py=y*g;
+      if(px<8||px>L.W-8||py<48||py>L.H-8||Object.values(L.pos).some(p=>!p.anchor&&px>=p.x-4&&px<=p.x+p.w+4&&py>=p.y-4&&py<=p.y+p.h+4)||L.zones.some(z=>px>=z.x+8&&px<=Math.min(z.x+z.w-8,z.x+24+z.title.length*13)&&py>=z.y+8&&py<=z.y+32)) blocked[idx(x,y)]=1;
+    }
+    function ports(p){
+      const list=[];
+      if(p.anchor){const [dx,dy]=steps[p.dir],x=p.x/g+dx,y=p.y/g+dy;return [{x,y,bx:p.x,by:p.y,dir:p.dir,off:0}];}
+      // Variable card sizes, grid-aligned connection ports on each side.
+      const mx=Math.round((p.x+p.w/2)/g)*g,my=Math.round((p.y+p.h/2)/g)*g;
+      for(const off of [-16,0,16]){
+        for(const [bx,by,dir] of [[p.x+p.w,my+off,0],[mx+off,p.y+p.h,1],[p.x,my+off,2],[mx+off,p.y,3]]){
+          const [dx,dy]=steps[dir], x=bx/g+dx, y=by/g+dy;
+          if(x>=0&&x<cols&&y>=0&&y<rows&&!blocked[idx(x,y)])list.push({x,y,bx,by,dir,off});
+        }
+      }return list;
+    }
+    class Heap{
+      constructor(){this.a=[]}
+      push(o){const a=this.a;let i=a.length;a.push(o);while(i){let p=(i-1)>>1;if(a[p].f<=o.f)break;a[i]=a[p];i=p;}a[i]=o}
+      pop(){const a=this.a,top=a[0],last=a.pop();if(a.length){let i=0;while(i*2+1<a.length){let j=i*2+1;if(j+1<a.length&&a[j+1].f<a[j].f)j++;if(a[j].f>=last.f)break;a[i]=a[j];i=j;}a[i]=last;}return top}
+    }
+    function pathFor(e){
+      if(e.route){
+        const pts=e.route;
+        return {d:pts.map((p,i)=>(i?'L':'M')+p.join(',')).join(' '),pts};
+      }
+      const starts=ports(L.pos[e.from]),ends=ports(L.pos[e.to]);const goals=new Map(ends.map(p=>[idx(p.x,p.y),p]));
+      const heur=(x,y)=>Math.min(...ends.map(p=>Math.abs(x-p.x)+Math.abs(y-p.y)));
+      const heap=new Heap(), best=new Float64Array(cols*rows*4).fill(Infinity), prev=new Int32Array(best.length).fill(-2), origins=new Map();
+      for(const p of starts){let k=idx(p.x,p.y)*4+p.dir, cost=Math.abs(p.off)*.025; if(cost<best[k]){best[k]=cost;prev[k]=-1;origins.set(k,p);heap.push({k,cost,f:cost+heur(p.x,p.y)});}}
+      let final=-1;
+      while(heap.a.length){
+        const {k,cost}=heap.pop();if(cost!==best[k])continue;
+        const cell=k>>2, dir=k%4,x=cell%cols,y=Math.floor(cell/cols);
+        if(goals.has(cell)){final=k;break}
+        for(let d=0;d<4;d++){
+          const [dx,dy]=steps[d],nx=x+dx,ny=y+dy;if(nx<0||ny<0||nx>=cols||ny>=rows)continue;
+          const ni=idx(nx,ny);if(blocked[ni]||(e.avoidTop||[]).some(id=>{const z=L.zones.find(q=>q.id===id);return z&&nx*g>=z.x-8&&nx*g<=z.x+z.w+8&&ny*g>=z.y-8;}))continue;
+          const nk=ni*4+d, seg=cell<ni?cell+':'+ni:ni+':'+cell;
+          const nc=cost+1+(d===dir?0:2.8)+(used.get(seg)||0)*3.2;
+          if(nc<best[nk]){best[nk]=nc;prev[nk]=k;heap.push({k:nk,cost:nc,f:nc+heur(nx,ny)});}
+        }
+      }
+      if(final<0)throw new Error('No card-safe route: '+e.from+'>'+e.to);
+      const goal=goals.get(final>>2), keys=[];let k=final;while(k>=0){keys.push(k);k=prev[k];}keys.reverse();
+      const start=origins.get(keys[0]), pts=[[start.bx,start.by]];
+      for(let i=0;i<keys.length;i++){
+        const c=keys[i]>>2;pts.push([(c%cols)*g,Math.floor(c/cols)*g]);
+        if(i){const a=keys[i-1]>>2,b=c,seg=a<b?a+':'+b:b+':'+a;used.set(seg,(used.get(seg)||0)+1);}
+      }
+      pts.push([goal.bx,goal.by]);
+      const compact=[];for(const pt of pts){const n=compact.length;if(n>1){const a=compact[n-2],b=compact[n-1];if((a[0]===b[0]&&b[0]===pt[0])||(a[1]===b[1]&&b[1]===pt[1])){compact[n-1]=pt;continue;}}compact.push(pt);}
+      return {d:compact.map((p,i)=>(i?'L':'M')+p.join(',')).join(' '),pts:compact};
+    }
+    return edges.map(pathFor);
+  }
+  const nodeSt = (n) => {
+    const o = S.nodeOv[n.id];
+    if (!o) return S.liveMode ? {state:'unknown',label:'미수집'} : { state: n.state || 'ok', label: n.label || ST_LABEL[n.state || 'ok'] };
+    return typeof o === 'string' ? { state: o, label: ST_LABEL[o] } : { state: o.state, label: o.label || ST_LABEL[o.state] };
+  };
+  const workerIds=['c1','c2','c3','c4'];
+  const workerPods=id=>Object.hasOwn(S.podOv,id)?S.podOv[id]:S.liveMode?null:AIM.config.mockPodPlacements[id];
+  const displaySub=(n,v)=>workerIds.includes(n.id)?(workerPods(n.id)===null?'Pod 배치 미수집':workerPods(n.id).length?workerPods(n.id).join(' · '):'배치된 Pod 없음'):(v.subs?.[n.id]||n.sub||'');
+  const edgeId = (e) => e.id || `${e.from}>${e.to}`;
+  const rawEdgeSt=e=>S.edgeOv[edgeId(e)] || (S.liveMode ? (e.kind==='hidden'?'hidden':'unknown') : e.kind || 'active');
+  function edgeSt(e){
+    const read=id=>{const q=AIM.config.edges.find(x=>edgeId(x)===id);return q?rawEdgeSt(q):'unknown';};
+    if(e.ref){const st=read(e.ref);return st==="hidden"&&e.showIdle&&!S.liveMode?"standby":st;}
+    if(e.paths){
+      const ss=e.paths.map(path=>{const states=path.map(read);return states.includes('fault')?'fault':states.includes('impact')?'impact':states.includes('recover')?'recover':states.every(x=>x==='active')?'active':states.includes('unknown')?'unknown':'standby';});
+      // Red only if no healthy/rolling alternate route; aggregate entry not a new physical link.
+      return ['active','recover','impact','unknown','standby','fault'].find(st=>ss.includes(st))||'unknown';
+    }
+    return rawEdgeSt(e);
+  }
+
+  function renderTopo() {
+    const L=layout(),v=view(),routes=L.routes||(L.routes=routeAll(L,L.edges)),focused=currentGroup();
+    const colors={active:'#2dd4bf',standby:'#8294aa',fault:'#f87171',impact:'#fbbf24',recover:'#60a5fa',unknown:'#5b6b84'};
+    let h=`<svg viewBox="0 0 ${L.W} ${L.H}" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="${esc(v.title)}"><defs>${Object.entries(colors).map(([k,c])=>`<marker id="arr-${k}" markerWidth="6" markerHeight="6" refX="5.6" refY="3" orient="auto"><path d="M0 0 L6 3 L0 6 Z" fill="${c}"/></marker>`).join('')}</defs>`;
+    L.zones.forEach(z=>{
+      h+=`<g class="zone ${(z.id===focused||(focused==='pipeline'&&z.id==='eval'))?'focus':''}"><rect x="${z.x}" y="${z.y}" width="${z.w}" height="${z.h}"/><text x="${z.x+16}" y="${z.y+26}">${esc(z.title)}</text></g>`;
+      if(z.note)h+=`<text class="zone-note" x="${z.x+16}" y="${z.y+z.h-12}">${esc(z.note)}</text>`;
+    });
+    L.edges.forEach((e,i)=>{
+      const st=edgeSt(e);if(st==='hidden')return;
+      const d=routes[i].d;
+      h+=`<path id="ep${i}" data-from="${esc(e.from)}" data-to="${esc(e.to)}" class="edge ${st}" d="${d}" marker-end="url(#arr-${st})"><title>${esc(edgeName(e.from)+' → '+edgeName(e.to)+(e.text?' · '+e.text:''))}</title></path>`;
+      if(['active','impact','recover'].includes(st)){
+        const dur=st==='impact'?2:3.8;
+        h+=`<circle class="dot ${st}" r="3"><animateMotion dur="${dur}s" repeatCount="indefinite" path="${d}"/></circle>`;
+      }
+    });
+    for(const [id,x,y] of (v.anchors||[]))h+=`<circle class="map-anchor" data-anchor="${esc(id)}" cx="${x}" cy="${y}" r="3.6"><title>${esc(edgeName(id))}</title></circle>`;
+    L.nodes.forEach(n=>{
+      const p=L.pos[n.id],st=nodeSt(n),sub=displaySub(n,v);
+      h+=`<g class="node ${st.state}" data-id="${esc(n.id)}" tabindex="0" role="button" aria-label="${esc(n.name+' · '+st.label)}"><title>${esc(n.name+' · '+sub+' · '+st.label+(n.plan?' · 실제 구성 확인 예정':''))}</title>
+        <rect x="${p.x}" y="${p.y}" width="${p.w}" height="${p.h}" rx="8"/>
+        <text class="t" x="${p.x+12}" y="${p.y+24}">${esc(n.name)}</text>
+        ${workerIds.includes(n.id)&&Array.isArray(workerPods(n.id))&&workerPods(n.id).length>2?
+          [workerPods(n.id).slice(0,2).join(' · '),workerPods(n.id).slice(2,5).join(' · ')+(workerPods(n.id).length>5?' +'+(workerPods(n.id).length-5):'')].map((line,i)=>`<text class="s" x="${p.x+12}" y="${p.y+43+i*14}">${esc(line)}</text>`).join(''):
+          `<text class="s" x="${p.x+12}" y="${p.y+43}">${esc(sub)}</text>`}
+        <circle cx="${p.x+15}" cy="${p.y+(workerIds.includes(n.id)?73:63)}" r="4"/><text class="l" x="${p.x+26}" y="${p.y+(workerIds.includes(n.id)?77:67)}">${esc(st.label)}</text></g>`;
+    });
+    h+='</svg>';$('topo').innerHTML=h;
+    const svg=$('topo').firstChild;
+    // Fit long labels to the actual card width on every state update.
+    for(const group of svg.querySelectorAll('.node')){
+      const p=L.pos[group.dataset.id];
+      for(const t of group.querySelectorAll('text')){
+        const limit=p.w-(t.classList.contains('l')?38:24),length=t.getComputedTextLength();
+        if(length>limit)t.style.fontSize=Math.max(9,(t.classList.contains('t')?16:t.classList.contains('l')?12.5:12)*limit/length)+'px';
+      }
+    }
+    // Labels occupy a free horizontal segment without covering a card or group heading.
+    const taken=L.zones.map(z=>({l:z.x+8,r:Math.min(z.x+z.w-8,z.x+28+z.title.length*13),t:z.y+6,b:z.y+35}));
+    L.edges.forEach((e,i)=>{
+      const el=svg.querySelector('#ep'+i);if(!el)return;const st=edgeSt(e);
+      const label=st==='fault'?'✕':(e.text||'');if(!label)return;
+      const t=document.createElementNS('http://www.w3.org/2000/svg','text');
+      t.setAttribute('text-anchor','middle');t.setAttribute('class',st==='fault'?'xmark':'elabel');t.textContent=label;svg.appendChild(t);
+      const width=t.getComputedTextLength()+8,pts=routes[i].pts;
+      const segments=pts.slice(1).map((p,j)=>[pts[j],p]).filter(([a,b])=>a[1]===b[1]&&Math.abs(a[0]-b[0])>=width+8).sort((a,b)=>Math.abs(b[1][0]-b[0][0])-Math.abs(a[1][0]-a[0][0]));
+      let placed=false;
+      if(e.labelAt&&st!=='fault'){
+        const [x,y]=e.labelAt,box={l:x-width/2,r:x+width/2,t:y-13,b:y+3};
+        if(!Object.values(L.pos).some(p=>!p.anchor&&box.l<p.x+p.w+3&&box.r>p.x-3&&box.t<p.y+p.h+3&&box.b>p.y-3)&&!taken.some(q=>box.l<q.r&&box.r>q.l&&box.t<q.b&&box.b>q.t)){
+          t.setAttribute('x',x);t.setAttribute('y',y);taken.push(box);placed=true;
+        }
+      }
+      if(!placed)for(const [a,b] of segments){
+        const x=(a[0]+b[0])/2,y=a[1]-5,box={l:x-width/2,r:x+width/2,t:y-13,b:y+3};
+        if(box.t<48||Object.values(L.pos).some(p=>!p.anchor&&box.l<p.x+p.w+3&&box.r>p.x-3&&box.t<p.y+p.h+3&&box.b>p.y-3)||taken.some(q=>box.l<q.r&&box.r>q.l&&box.t<q.b&&box.b>q.t))continue;
+        t.setAttribute('x',x);t.setAttribute('y',y);taken.push(box);placed=true;break;
+      }
+      if(!placed)t.remove();
+    });
+    if(S.paused)svg.pauseAnimations();
+    renderZones();renderNodeInfo();
+  }
+  const edgeName=id=>AIM.config.nodes.find(n=>n.id===id)?.name||view().anchorNames?.[id]||id;
+  function renderNodeInfo(){
+    const L=layout(),n=L.nodes.find(x=>x.id===S.selectedNode),box=$('nodeInfo');box.hidden=!n;
+    if(!n)return;
+    const st=nodeSt(n),outgoing=L.edges.filter(e=>e.from===n.id&&edgeSt(e)!=='hidden').map(e=>edgeName(e.to));
+    const incoming=L.edges.filter(e=>e.to===n.id&&edgeSt(e)!=='hidden').map(e=>edgeName(e.from));
+    const worker=['c1','c2','c3','c4'].includes(n.id);
+    box.innerHTML=`<b>${esc(n.name)}</b> · <span class="st ${st.state}">${esc(st.label)}</span> <span class="muted">#${esc(n.id)}</span><br><span class="muted">${esc(worker?(S.liveMode?'실제 Pod 배치: ':'임시 시연 Pod 배치: ')+displaySub(n,view()):n.desc||n.sub||'')}${n.plan?' · 배치/연동 확인 예정':''}</span><br>들어오는 연결: ${esc(incoming.join(' · ')||'—')}　나가는 연결: ${esc(outgoing.join(' · ')||'—')}`;
+  }
+
+  function renderZones() {
+    const L=layout();
+    $('zoneCount').textContent=`${L.zones.length}개 영역 · ${L.nodes.length}개 표시 리소스`;
+    $('zoneTable').tBodies[0].innerHTML=L.zones.map(z=>{
+      const ns=L.nodes.filter(n=>z.members.includes(n.id));
+      let worst='ok';const notes=[];
+      ns.forEach(n=>{
+        const st=nodeSt(n);if(RANK[st.state]>RANK[worst])worst=st.state;
+        if(S.nodeOv[n.id])notes.push(n.name+': '+st.label);
+      });
+      // Workload status on the overview is deliberately separate from worker health.
+      if(S.tab==='all'&&z.id==='cluster'){
+        const hidden=AIM.config.nodes.filter(n=>n.zone==='k8s'&&!z.members.includes(n.id));
+        const w=hidden.map(n=>nodeSt(n).state).reduce((a,b)=>RANK[b]>RANK[a]?b:a,'ok');
+        notes.push('별도 워크로드 상태: '+ST_LABEL[w]+' · IT/DevOps·MLOps/CNC 상세');
+      }
+      return `<tr><td>${esc(z.title)}</td><td>${esc(ns.map(n=>n.name).join(' · '))}</td><td><span class="st ${worst}">${ST_LABEL[worst]}</span></td><td>${esc(notes.join(' / ')||(S.liveMode?'수집 상태 확인':'정상 운영 (Mock)'))}</td></tr>`;
+    }).join('');
+  }
+
+  /* ---------- 지표 ---------- */
+  const fmt = (m,v) => Number.isFinite(v)?(m.digits?v.toFixed(m.digits):Math.round(v)):'—';
+  function stepMetrics() {
+    allMetrics().forEach((m) => {
+      if(S.liveMode&&!S.liveIds.has(m.id)){delete S.val[m.id];return;}
+      const target = S.metricOv[m.id] != null ? S.metricOv[m.id] : m.base;
+      const cur = S.val[m.id] != null ? S.val[m.id] : m.base;
+      let v = (S.liveIds.has(m.id)||m.id.startsWith('s3_')) ? target : cur + (target - cur) * 0.55 + (Math.random() - 0.5) * 2 * (m.jitter || 0);
+      if (!S.liveMode && m.min != null) v = Math.max(m.min, v);
+      if (!S.liveMode && m.max != null) v = Math.min(m.max, v);
+      S.val[m.id] = v;
+      (S.hist[m.id] = S.hist[m.id] || []).push(v);
+      if (S.hist[m.id].length > 60) S.hist[m.id].shift();
+    });
+  }
+  function renderMetrics() {
+    const ms = shownMetrics();
+    $('kpis').innerHTML = ms.map((m) => {
+      const v = S.val[m.id] != null ? S.val[m.id] : (S.liveMode?null:m.base), bad = Number.isFinite(v) && m.bad && m.bad(v);
+      return `<div class="kpi${bad ? ' bad' : ''}"><div class="muted small">${esc(m.label)}</div>
+        <div class="v">${fmt(m, v)}<small>${esc(m.unit || '')}</small></div><div class="muted small">${esc(m.note || '')}</div></div>`;
+    }).join('');
+    $('charts').innerHTML = ms.filter((m) => m.chart).map((m) => {
+      const hgt = 120, w = 400, hs = S.hist[m.id] || [], top = Math.max(m.chartMax || 0, ...hs, 0.001) * 1.15;
+      const pts = hs.map((v, i) => `${(i / 59) * w},${hgt - (v / top) * (hgt - 8)}`).join(' ');
+      const bad = Number.isFinite(S.val[m.id]) && m.bad && m.bad(S.val[m.id]), col = bad ? '#f87171' : (m.color || '#2dd4bf');
+      const grid = [0.25, 0.5, 0.75].map((g) => `<line x1="0" x2="${w}" y1="${hgt * g}" y2="${hgt * g}" stroke="#1d2b43"/>`).join('');
+      return `<div class="chart"><div class="h"><span>${esc(m.label)}</span><b>${fmt(m, S.val[m.id])} ${esc(m.unit || '')}</b></div>
+        <svg viewBox="0 0 ${w} ${hgt}" preserveAspectRatio="none">${grid}
+        <polygon points="0,${hgt} ${pts} ${(Math.max(hs.length - 1, 0) / 59) * w},${hgt}" fill="${col}" opacity=".15"/>
+        <polyline points="${pts}" fill="none" stroke="${col}" stroke-width="1.6" vector-effect="non-scaling-stroke"/></svg></div>`;
+    }).join('');
+  }
+
+  /* ---------- 장애 진행 ---------- */
+  function setOv(map, obj) {
+    Object.entries(obj || {}).forEach(([k, v]) => { if (v == null) delete map[k]; else map[k] = v; });
+  }
+  function applyEvent(ev) {
+    setOv(S.nodeOv, ev.nodes); setOv(S.edgeOv, ev.edges); setOv(S.metricOv, ev.metrics);
+    for(const [k,v] of Object.entries(ev.metrics||{}))if(k.startsWith('s3_')&&v!=null)S.val[k]=v; setOv(S.podOv, ev.placements);
+    if (ev.step) S.stepState = S.stepState.map((_, i) => (i < ev.step - 1 ? 2 : i === ev.step - 1 ? 1 : 0));
+    if (ev.banner) S.banner = ev.banner;
+    if (ev.log) log(ev.log, ev.level);
+    if (ev.fn) ev.fn(AIM.api);
+  }
+  function advance() {
+    const r=S.run;if(S.liveMode||!r||!['inject','recover'].includes(r.phase))return;
+    const list=r.fault[r.phase]||[];let changed=false;
+    while(r.i<list.length&&list[r.i].t<=r.t){applyEvent(list[r.i++]);changed=true;}r.t++;
+    if(r.i>=list.length){
+      if(r.phase==='inject'){
+        if(r.fault.auto){r.phase='recover';r.t=0;r.i=0;advance();return;}
+        r.phase='wait';
+      }else{
+        r.phase='done';S.nodeOv={...(r.fault.finalNodes||{})};S.edgeOv={...(r.fault.finalEdges||{})};S.metricOv={...(r.fault.finalMetrics||{})};S.podOv={...(r.fault.finalPlacements||{})};S.stepState=[2,2,2,2];
+        S.banner=r.fault.doneBanner||'복구 완료 · 검증 정상 · Mock 시연';
+        log({title:r.fault.doneLog||'복구 검증 완료',detail:r.fault.label+' · Mock',level:'ok'});
+      }changed=true;
+    }
+    if(changed){renderTopo();renderControl();renderMetrics();}
+  }
+  function selectedFault(){
+    if(S.tab==='all')return {};
+    const [sid,fid]=($('faultSel').value||'/').split('/');
+    const sc=scopedScenarios(S.tab).find(s=>s.id===sid),fault=sc?.faults.find(f=>f.id===fid);
+    return {sc,fault};
+  }
+  async function inject(){
+    if(S.liveMode && window.cncFaultAuth?.canSignIn){window.cncFaultAuth.signIn();return;}
+    const {sc,fault}=selectedFault();if(!fault||S.pending||S.commandPending||(S.run&&S.run.phase!=='done'))return;
+    if(S.liveMode){
+      if(S.paused||!window.cncFaultAuth?.authorized||!S.liveOn||!fault.injectUrl||!S.canInject)return;
+      await sendCommand(fault.injectUrl,'장애 생성',sc,fault);return;
+    }
+    S.nodeOv={};S.edgeOv={};S.metricOv={};S.podOv={};S.banner=null;S.stepState=[0,0,0,0];
+    S.run={sc,fault,phase:'inject',t:0,i:0};advance();
+  }
+  async function recover(){
+    const r=S.run;if(!r||categoryOf(r.sc)!==S.tab||r.phase!=='wait'||S.pending||S.commandPending)return;
+    if(S.liveMode){if(S.liveOn&&r.fault.recoverUrl)await sendCommand(r.fault.recoverUrl,'복구 실행',r.sc,r.fault);return;}
+    r.phase='recover';r.t=0;r.i=0;advance();
+  }
+  function resetAll(){
+    if(S.liveMode)return;
+    S.run=null;S.nodeOv={};S.edgeOv={};S.metricOv={};S.podOv={};S.stepState=[0,0,0,0];S.banner=null;S.logs=[];S.val={};S.hist={};S.ambient=0;
+    for(let i=0;i<60;i++)stepMetrics();
+    log({title:'Mock 초기화',detail:'가상 상태 및 지표를 초기화했습니다.'});renderTopo();renderControl();renderMetrics();
+  }
+
+  /* ---------- 오른쪽 제어판 ---------- */
+  function renderFaultSel(){
+    const list=scopedScenarios(S.tab);
+    $('faultSel').innerHTML=list.map(sc=>sc.faults.map(f=>`<option value="${esc(sc.id+'/'+f.id)}">${esc(f.label)}</option>`).join('')).join('');
+    const r=S.run,busy=r&&r.phase!=='done';
+    const value=busy&&categoryOf(r.sc)===S.tab?r.sc.id+'/'+r.fault.id:S.selection[S.tab];
+    if([...$('faultSel').options].some(o=>o.value===value))$('faultSel').value=value;
+    if(list.length)S.selection[S.tab]=$('faultSel').value;
+    renderControl();
+  }
+  function renderControl(){
+    const r=S.run,busy=r&&r.phase!=='done',belongs=!!r&&categoryOf(r.sc)===S.tab;
+    const {sc,fault:f}=selectedFault();
+    $('faultPanel').hidden=S.tab==='all';$('responsePanel').hidden=S.tab==='all';
+    const outside=!!busy&&!belongs;
+    $('jumpRun').hidden=!outside;
+    $('faultDesc').textContent=(f?.desc||'')+(outside?' · 다른 탭에서 장애 대응 중입니다.':'');
+    const signIn=S.liveMode&&window.cncFaultAuth?.canSignIn;
+    $('btnInject').textContent=signIn?'관리자 로그인':'장애 생성';
+    $('btnInject').disabled=!signIn&&(!f||!!busy||S.pending||!!S.commandPending||(S.liveMode&&(S.paused||!window.cncFaultAuth?.authorized||!S.liveOn||!f.injectUrl||!S.canInject)));
+    $('faultSel').disabled=!!busy&&belongs||S.pending;
+    $('btnRecover').disabled=!(belongs&&r.phase==='wait')||S.pending||!!S.commandPending||(S.liveMode&&(!S.liveOn||!r.fault.recoverUrl));
+    $('btnRecover').hidden=!!f?.auto;
+    const recoveryStatus = $('autoRecoveryStatus');
+
+    recoveryStatus.hidden = !f?.auto;
+
+    const phase = belongs ? r?.phase : null;
+
+    const recoveryStates = {
+      inject: ['fault', '장애 진행 중'],
+      wait: ['fault', '상태 확인 필요'],
+      recover: ['recover', '자동 복구 중'],
+      done: ['done', '복구 완료']
+    };
+
+    const [statusClass, statusText] =
+      recoveryStates[phase] || ['standby', '대기 중'];
+
+    recoveryStatus.className =
+      'recovery-status ' + statusClass;
+
+    recoveryStatus.textContent = statusText;
+    $('btnRecover').textContent=(belongs&&r.phase==='wait'&&r.fault.recoverLabel)||'복구 실행';
+    $('runChip').textContent=!r?'대기 중':outside?'다른 탭 진행 중':belongs?({inject:'장애 진행 중',wait:r.fault.waitLabel||'조치 승인 대기',recover:'복구 진행 중',done:r.fault.doneLabel||'복구 완료'}[r.phase]):'대기 중';
+    const currentRun=belongs&&(busy||r.fault.id===f?.id);
+    const names=currentRun?r.fault.steps||DEFAULT_STEPS:f?.steps||DEFAULT_STEPS;
+    const states=currentRun?S.stepState:[0,0,0,0];
+    $('steps').innerHTML=names.map((s,i)=>`<li class="${['','active','done'][states[i]]}"><b>${esc(s[0])}</b><span>${esc(s[1]||'')}</span></li>`).join('');
+    const b=$('banner');
+    b.className='banner'+(r&&(r.phase==='inject'||r.phase==='wait')?' fault':r&&r.phase==='recover'?' recover':'');
+    b.textContent=S.banner||(S.liveMode?'실제 상태 수집 중 · 미수집 값은 정상으로 간주하지 않습니다.':'Mock 정상 상태 · 활성 경로와 예비 경로를 표시합니다.');
+  }
+
+  /* ---------- Three main tabs ---------- */
+  function renderTabs(){
+    document.body.dataset.view=S.tab;
+    $('tabs').hidden=Object.keys(AIM.views).length===1; $('tabs').innerHTML=[['all','전체 통합 구성도'],['it','IT 인프라'],['mlops','DevOps / MLOps'],['cnc','CNC 공정 모니터링']].filter(([id])=>AIM.views[id]).map(([id,label])=>`<button data-t="${id}" class="${S.tab===id?'on':''}">${label}</button>`).join('');
+    const v=view(),info=$('scInfo');info.hidden=S.tab==='all';
+    if(!info.hidden)info.innerHTML=`<div><b>${esc(v.title)}</b><p class="muted small">${esc(v.desc)}</p></div>`;
+    $('topoTitle').textContent=v.title;$('topoDesc').textContent=v.subtitle;
+    if(!layout().nodes.some(n=>n.id===S.selectedNode))S.selectedNode=null;
+    renderFaultSel();renderTopo();renderMetrics();
+  }
+
+  /* ---------- 외부(실제 서버 연결)에서 쓰는 함수 ---------- */
+  AIM.api = {
+    log,
+    setNode(id, st) { setOv(S.nodeOv, { [id]: st }); renderTopo(); },
+    setEdge(id, st) { setOv(S.edgeOv, { [id]: st }); renderTopo(); },
+    setMetric(id, v) { setOv(S.metricOv, { [id]: v }); },
+    setPodPlacements(id, names) { if(workerIds.includes(id)&&Array.isArray(names)) {S.podOv[id]=names.map(String);renderTopo();} },
+    setBanner(t) { S.banner = t; renderControl(); },
+  };
+
+  /* ---------- 실시간 연동 (기본값: LIVE, ?live=0: Mock) ----------
+   * AIM.config.live.stateUrl 를 동일 출처 관제 API 로 지정하고, 각 장애의
+   * injectUrl/recoverUrl 을 지정한다. 실제 조작은 관리자 인증 및 서버 활성화 조건을 요구한다.
+   * 응답은 전체 snapshot:
+   * {nodes:{id:{state:"ok|standby|fault|impact|recover|unknown",label:"..."}},
+   *  edges:{"a>b":"active|standby|fault|impact|recover|hidden|unknown"},
+   *  metrics:{id:number}, run:null|{scenarioId:"s2",faultId:"iot-down",phase:"inject|wait|recover|done",step:1..4},
+   *  banner:"...", events:[{id:"unique",time:"...",title:"...",detail:"...",level:"info|warn|err|ok"}]}
+   * SLO/실측값, 인증, 장애 제어 권한 및 허용된 테스트 대상은 Backend 책임.
+   * Mock 타임라인/가상 값은 실제 모드에서 실행하지 않는다.
+   */
+  AIM.applyState=function(st){
+    if(!st||typeof st!=='object'||!st.nodes||!st.edges||!st.metrics)throw new Error('Invalid snapshot');
+    const nodeIds=new Set(AIM.config.nodes.map(n=>n.id)),edgeIds=new Set(AIM.config.edges.map(edgeId)),metricIds=new Set(allMetrics().map(m=>m.id));
+    const validNode=new Set(['ok','standby','fault','impact','recover','unknown']),validEdge=new Set(['active','standby','fault','impact','recover','hidden','unknown']);
+    S.canInject=st.canInject===true;
+    S.nodeOv={};S.edgeOv={};S.metricOv={};S.podOv={};S.liveIds.clear();
+    for(const [id,names] of Object.entries(st.podPlacements||{}))if(workerIds.includes(id)&&Array.isArray(names))S.podOv[id]=names.map(String);
+    for(const [id,val] of Object.entries(st.nodes)){const state=typeof val==='string'?val:val?.state;if(nodeIds.has(id)&&validNode.has(state))S.nodeOv[id]={state,label:String(val?.label||ST_LABEL[state])};}
+    for(const [id,val] of Object.entries(st.edges))if(edgeIds.has(id)&&validEdge.has(val))S.edgeOv[id]=val;
+    for(const [id,val] of Object.entries(st.metrics))if(metricIds.has(id)&&typeof val==='number'&&Number.isFinite(val)){S.metricOv[id]=val;S.liveIds.add(id);S.val[id]=val;}
+    allMetrics().forEach(m=>{if(!S.liveIds.has(m.id)){delete S.val[m.id];delete S.hist[m.id];}});
+    S.run=null;S.stepState=[0,0,0,0];
+    if(st.run){
+      const sc=AIM.scenarios.find(s=>s.id===st.run.scenarioId),fault=sc?.faults.find(f=>f.id===st.run.faultId),phase=st.run.phase;
+      if(sc&&fault&&['inject','wait','recover','done'].includes(phase)){
+        S.run={sc,fault,phase};const step=Math.max(0,Math.min(4,Number(st.run.step)||0));
+        S.stepState=S.stepState.map((_,i)=>phase==='done'?2:i<step-1?2:i===step-1?1:0);
+      }
+    }
+    if(S.commandPending){
+      const cmd=S.commandPending, r=S.run;
+      if(r&&r.sc.id===cmd.scenarioId&&r.fault.id===cmd.faultId&&(cmd.label==='장애 생성'||r.phase==='recover'||r.phase==='done'))S.commandPending=null;
+      else if(Date.now()>=cmd.until){S.commandPending=null;log({title:'명령 이후 상태 미확인',detail:'서버 상태를 확인한 뒤 다시 요청하세요.',level:'warn'});}
+    }
+    S.banner=typeof st.banner==='string'?st.banner:null;
+    for(const e of (Array.isArray(st.events)?st.events:[])){
+      if(!e||e.id==null||S.eventIds.has(String(e.id)))continue;
+      S.eventIds.add(String(e.id));log({title:String(e.title||'이벤트'),detail:String(e.detail||''),level:['info','warn','err','ok'].includes(e.level)?e.level:'info',time:e.time});
+    }
+    renderFaultSel();renderTopo();renderControl();renderMetrics();
+  };
+  function startLive(){
+    if(!S.liveMode){setLive(false);return;}
+    const cfg=AIM.config.live;
+    async function poll(){
+      const generation=S.generation||0;
+      try{
+        if(S.pending||S.paused)return;
+        const auth=window.cncFaultAuth;
+        if(!auth?.authorized) {
+          setLive(false);
+          S.banner=!auth?'관리자 인증 확인 중':auth.canSignIn?'관리자 로그인이 필요합니다.':'관리자 권한이 필요합니다.';
+          renderControl();
+          return;
+        }
+        const res=await auth.request(cfg.stateUrl,{cache:'no-store'});
+        if(!res.ok)throw new Error('HTTP '+res.status);
+        const raw=await res.json();
+        if(!S.paused&&!S.pending&&generation===(S.generation||0)){AIM.applyState(cfg.mapState?cfg.mapState(raw):raw);setLive(true);}
+      }catch(e){
+        if(S.pending||generation!==(S.generation||0))return;
+        S.canInject=false;S.run=null;S.stepState=[0,0,0,0];
+        setLive(false);
+        S.nodeOv={};S.edgeOv={};S.metricOv={};S.podOv={};S.liveIds.clear();S.val={};S.hist={};
+        S.banner='실시간 상태 미확인 · '+String(e.message||e);renderTopo();renderMetrics();renderControl();
+      }finally{setTimeout(poll,cfg.intervalMs||5000);}
+    }poll();
+  }
+  function setLive(on){
+    S.liveOn=on;
+    $('modeBadge').textContent=!S.liveMode?'시뮬레이션 환경':on?'실제 서버 연동 중':'연동 대기 / 끊김';
+    $('modeBadge').style.color=!S.liveMode?'':on?'var(--teal)':'var(--red)';
+    $('feedState').innerHTML='<i></i>'+(!S.liveMode?'DEMO':on?'LIVE':'OFFLINE');
+    $('controlMode').textContent=S.liveMode?'LIVE':'DEMO';
+    $('controlHint').textContent=S.liveMode?'관리자 전용 API · 명령 수락과 실제 복구 완료는 별도 상태':'Mock · 실제 서버를 조작하지 않습니다. 실제 동작 시간과 다를 수 있습니다.';
+    $('footer').textContent=S.liveMode?'AIM · 실제 상태 스냅샷 기반 / 미수집 상태 별도 표시':'AIM · Mock 데이터 / 브라우저 시뮬레이션 · 실제 서비스 미연동';
+    $('btnReset').disabled=S.liveMode;
+    $('chartHint').textContent=S.liveMode?'최근 60개 샘플 · 실제 수집값':'최근 60개 샘플 · 1초 간격 (Mock)';
+    renderControl();
+  }
+  async function sendCommand(url,label,sc,fault){
+    if(!confirm(label+' 명령을 테스트 대상에 전송할까요?'))return;
+    S.generation=(S.generation||0)+1;S.pending=true;renderControl();
+    try{
+      const res=await window.cncFaultAuth.request(url,{method:'POST'});
+      if(!res.ok){const e=await res.json().catch(()=>({}));throw new Error(e.detail||('HTTP '+res.status));}
+      const snapshot=await res.json();
+      S.canInject=false;
+      AIM.applyState(snapshot);
+      S.commandPending={scenarioId:sc.id,faultId:fault.id,label,until:Date.now()+15000};
+      log({title:label+' 요청 접수',detail:'API가 반환한 상태와 실제 관측값으로 진행 상황 확인',level:'info'});
+    }catch(e){log({title:'명령 전송 결과 미확인',detail:String(e.message||e),level:'err'});}
+    finally{S.pending=false;S.canInject=false;renderControl();}
+  }
+
+  /* ---------- 시작 ---------- */
+  function tick() {
+    $('clock').textContent = now();
+    if (S.paused) return;
+    stepMetrics(); renderMetrics(); advance();
+    const amb = AIM.config.ambient || [];
+    if (!S.liveMode && !(S.run && S.run.phase !== 'done') && amb.length && ++S.ambient % 4 === 0) log(amb[(S.ambient / 4) % amb.length | 0]);
+  }
+  document.addEventListener('DOMContentLoaded', () => {
+    const c = AIM.config;
+    if (!c) { document.body.innerHTML = '<p style="padding:40px">js/shared.js 를 불러오지 못했습니다.</p>'; return; }
+    S.tab=AIM.page||'all';document.title = view().title+' · AIM'; $('pageTitle').textContent = view().title; $('pageDesc').textContent = c.desc || '';
+    $('brandTitle').textContent = c.brand || 'AIM'; $('brandSub').textContent = c.brandSub || '';
+    S.liveMode=Boolean(c.live?.stateUrl);
+    if(!S.liveMode)for (let i = 0; i < 60; i++) stepMetrics();
+    $('btnZoom').onclick=()=>$('topo').classList.add('zoom');$('btnFit').onclick=()=>$('topo').classList.remove('zoom');
+    function inspect(e){const n=e.target.closest?.('.node');if(n){S.selectedNode=n.dataset.id;renderNodeInfo();}}
+    $('topo').addEventListener('click',inspect);$('topo').addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();inspect(e);}});
+    $('tabs').addEventListener('click', (e) => { const t = e.target.dataset.t; if (t&&AIM.views[t]) { S.tab = t; S.selectedNode=null; renderTabs(); } });
+    $('faultSel').addEventListener('change',()=>{if(S.tab!=='all')S.selection[S.tab]=$('faultSel').value;renderControl();renderTopo();renderMetrics();});
+    $('jumpRun').onclick=()=>{if(S.run&&AIM.views[categoryOf(S.run.sc)]){S.tab=categoryOf(S.run.sc);S.selectedNode=null;renderTabs();}};
+    function renderAuth(){
+      const auth=window.cncFaultAuth;
+      $('authStatus').textContent=auth?.authorized?'관리자 인증 완료':auth?.canSignIn?'로그인 필요':auth?'관리자 권한 없음':'인증 미확인 (Mock 가능)';
+      $('authLogin').hidden=!auth?.canSignIn;
+    }
+    $('authLogin').onclick=()=>window.cncFaultAuth?.signIn();
+    window.addEventListener('cnc-fault-auth-ready',renderAuth);
+    renderAuth();
+    $('btnInject').addEventListener('click', inject);
+    $('btnRecover').addEventListener('click', recover);
+    $('btnReset').addEventListener('click', resetAll);
+    $('btnPause').addEventListener('click', () => {
+      S.paused = !S.paused;
+      $('btnPause').textContent = S.paused ? '▶ 다시 시작' : 'Ⅱ 일시정지';
+      document.body.classList.toggle('paused', S.paused);
+      if(S.liveMode){S.canInject=false;renderControl();}
+      const svg = $('topo').firstChild; if (svg) S.paused ? svg.pauseAnimations() : svg.unpauseAnimations();
+    });
+    $('btnCsv').addEventListener('click', () => {
+      const q = (s) => `"${String(s).replace(/"/g, '""')}"`;
+      const csv = '\ufeff시각,수준,제목,내용\n' + S.logs.slice().reverse().map((l) => [l.time, l.level, l.title, l.detail].map(q).join(',')).join('\n');
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' })); a.download = 'aim-events.csv'; a.click();
+    });
+    log({ title: '관제 화면 시작', detail: `시나리오 ${AIM.scenarios.length}개 등록됨` });
+    renderTabs(); tick(); setInterval(tick, 1000); startLive();
+  });
+})();
+</script>
+<script>
+/* shared.js — 기존 노드 ID 유지. 추가 ID: lb-b, nfs, alertmanager, grafana, nhnapi, evaluator.
+ * Source: aim-deploy/k8s/*.yaml, auth/keycloak-http-route.yaml, config/default.conf,
+ * Jenkinsfile.model-watch/deploy, scripts/*model*.py, vanilla-3tier-arch/Jenkinsfile,
+ * backend/app/api/routers/iot_batches.py, iot-recovery-controller/app/*.py.
+ * 실제 VM 배치·이중화 전환 방법·평가기는 팀 검증 후 확정. 모든 초기 상태/수치는 Mock.
+ */
+AIM.setConfig({
+  brand:'AIM',brandSub:'CNC WearPoint · 통합 운영 관제',
+  title:'AIM 통합 운영 모니터링',desc:'NHN Cloud · Kubernetes · CI/CD · MLOps · 장애 복구',
+  topoTitle:'AIM 전체 인프라 토폴로지',
+  live: {
+    stateUrl:
+      location.hostname === 'aimw.duckdns.org' &&
+      new URLSearchParams(location.search).get('live') !== '0'
+        ? '/api/ops/mlops/state'
+        : '',
+    intervalMs: 5000
+  },
+  // 임시 시연 배치. 실연동 시 snapshot.podPlacements를 Kubernetes API로 채우세요.
+  mockPodPlacements:{c1:['Envoy Gateway','Frontend','Keycloak'],c2:['Backend','Model Serving'],c3:['Prometheus','Alertmanager','Grafana'],c4:['CoreDNS','IoT Recovery','MLflow','MySQL']},
+
+  zones:[
+    {id:'net',title:'외부 접속 · 네트워크 · 데이터',cols:2},
+    {id:'ci',title:'CI/CD · 운영 인프라',cols:2},
+    {id:'k8s',title:'Kubernetes Cluster',cols:3}
+  ],
+  nodes:[
+    {id:'user',zone:'net',col:0,row:0,name:'사용자',sub:'WearPoint Web'},
+    {id:'aidev',zone:'net',col:0,row:6,name:'외부 AI 개발자',sub:'모델 등록 · 배포 승인',state:'standby',label:'운영 가정',desc:'외부 개발자가 MLflow에 모델을 등록하고 검증/승인된 버전을 champion으로 지정하는 운영 흐름. 이번 장애 테스트는 기존 fault-test V2를 사용하므로 재학습/재등록하지 않음.'},
+    {id:'dev',zone:'net',col:1,row:0,name:'개발자 / 운영자',sub:'Git Push · 관리 접근'},
+    {id:'lb',zone:'net',col:0,row:1,name:'LB Primary',sub:'Nginx · server-lb',label:'Active'},
+    {id:'lb-b',zone:'net',col:1,row:1,name:'LB Secondary',sub:'HA 예비 VM',state:'standby',label:'대기 · 목표',plan:true,desc:'이중화 방식은 팀 테스트 후 확정'},
+    {id:'vpn',zone:'net',col:1,row:2,name:'WireGuard VPN',sub:'관리망 접근'},
+    {id:'dns-a',zone:'net',col:0,row:2,name:'DNS Primary',sub:'*.aim.internal',label:'Primary'},
+    {id:'dns-b',zone:'net',col:0,row:3,name:'DNS Secondary',sub:'예비 DNS',state:'standby',label:'대기 · 목표',plan:true,desc:'리졸버 전환 및 영역 동기화 검증 예정'},
+    {id:'iot',zone:'net',col:1,row:3,name:'IoT Gateway',sub:'server-iot · 센서'},
+    {id:'object',zone:'net',col:1,row:4,name:'Object Storage',sub:'MinIO · 이미지/CSV',desc:'Backend MinIO 데이터 등록 및 객체 조회. IoT 업로더의 실제 배치 확인 예정'},
+    {id:'nfs',zone:'net',col:0,row:4,name:'NFS Storage',sub:'nfs-client · PVC',desc:'backend-storage, MLflow, MySQL manifest에서 nfs-client 확인'},
+    {id:'nhnapi',zone:'net',col:1,row:5,name:'NHN Cloud API',sub:'VM 상태 · 기동',label:'대기'},
+    {id:'gitea',zone:'ci',col:0,row:0,name:'Gitea',sub:'App · aim-deploy'},
+    {id:'jenkins',zone:'ci',col:1,row:0,name:'Jenkins',sub:'Controller · Agent',desc:'기존 CI 및 모델 Watch/Deploy 파이프라인'},
+    {id:'sonar',zone:'ci',col:0,row:1,name:'SonarQube',sub:'Quality Gate'},
+    {id:'buildah',zone:'ci',col:1,row:1,name:'Buildah',sub:'OCI 이미지 빌드'},
+    {id:'cidb',zone:'ci',col:0,row:2,name:'PostgreSQL',sub:'SonarQube DB'},
+    {id:'zot',zone:'ci',col:1,row:2,name:'Zot Registry',sub:'OCI 이미지 저장소'},
+    {id:'modelwatch',zone:'ci',col:0,row:4,name:'Model Watch',sub:'champion Alias',desc:'정상 신규 배포에서 champion 변경을 감시. 장애 테스트 V2 배포 중 자동 정상 배포 차단. 자동 롤백은 Controller가 Model Deploy를 직접 호출.'},
+    {id:'modeldeploy',zone:'ci',col:1,row:4,name:'Model Deploy',sub:'Manifest 갱신',desc:'Jenkinsfile.model-deploy + sync_model.py: MODEL_URI / MODEL_VERSION 갱신 후 aim-deploy Push'},
+    {id:'envoy',zone:'k8s',col:0,row:0,name:'Envoy Gateway',sub:'Gateway · HTTPRoute'},
+    {id:'front',zone:'k8s',col:1,row:0,name:'Frontend',sub:'React · Nginx',label:'Ready'},
+    {id:'backend',zone:'k8s',col:2,row:0,name:'Backend',sub:'FastAPI · 데이터',label:'Ready'},
+    {id:'keycloak',zone:'k8s',col:0,row:1,name:'Keycloak',sub:'OIDC · security'},
+    {id:'mysql',zone:'k8s',col:1,row:1,name:'MySQL',sub:'서비스 · 인증 DB'},
+    {id:'serving',zone:'k8s',col:2,row:1,name:'Model Serving',sub:'ONNX · 추론',label:'Ready'},
+    {id:'argocd',zone:'k8s',col:0,row:2,name:'Argo CD',sub:'GitOps · Sync'},
+    {id:'mlflow',zone:'k8s',col:1,row:2,name:'MLflow',sub:'Model Registry',desc:'champion = V1, fault-test = V2 (deployment_eligible=false). V2는 시연 전용. Alias를 변경하지 않고 명시적인 모델 버전을 배포.'},
+    {id:'evaluator',zone:'k8s',col:2,row:2,name:'Quality Validator',sub:'Golden Dataset · 예측 편차',label:'감시 중',desc:'동일 Golden Dataset 12개로 주기 평가. 평가 후 CHECK_INTERVAL=5초 대기, 실제 평가 시간 별도. V1 대비 평균 예측 편차 50 µm 초과, 연속 2회 실패 시 incident. MAE와 마모 상태 정확도는 참고 지표.'},
+    {id:'cp',zone:'k8s',col:0,row:3,name:'Control Plane',sub:'API · Scheduler',label:'Ready'},
+    {id:'rollback',zone:'k8s',col:2,row:7,name:'Auto Rollback Controller',sub:'Prometheus 조회 · Jenkins 호출',label:'감시 중'},
+    {id:'monitor',zone:'k8s',col:1,row:3,name:'Prometheus',sub:'Metrics · Alert Rules'},
+    {id:'alertmanager',zone:'k8s',col:2,row:3,name:'Alertmanager',sub:'Webhook 전달'},
+    {id:'coredns',zone:'k8s',col:0,row:4,name:'CoreDNS',sub:'클러스터 DNS'},
+    {id:'grafana',zone:'k8s',col:1,row:4,name:'Grafana',sub:'지표 시각화'},
+    {id:'iotrc',zone:'k8s',col:2,row:4,name:'IoT Recovery',sub:'POST /alerts',label:'감시 중'},
+    {id:'c1',zone:'k8s',col:0,row:5,name:'Compute-1',sub:'Worker Node',label:'Ready'},
+    {id:'c2',zone:'k8s',col:1,row:5,name:'Compute-2',sub:'Worker Node',label:'Ready'},
+    {id:'c3',zone:'k8s',col:2,row:5,name:'Compute-3',sub:'Worker Node',label:'Ready'},
+    {id:'c4',zone:'k8s',col:1,row:6,name:'Compute-4',sub:'Worker Node',label:'Ready'},
+  ],
+  edges:[
+    // Service routing: HTTPRoute -> frontend; Nginx /api -> backend; serving, DB and IAM.
+    {from:'user',to:'lb',text:'HTTPS'},
+    {from:'user',to:'lb-b',kind:'standby'},
+    {from:'lb',to:'envoy',text:'서비스 요청'},
+    {from:'lb-b',to:'envoy',kind:'standby'},
+    {from:'envoy',to:'front'},
+    {from:'front',to:'backend',text:'/api'},
+    {from:'backend',to:'serving',text:'추론'},
+    {from:'backend',to:'mysql'},
+    {from:'envoy',to:'keycloak',text:'/keycloak'},
+    {from:'backend',to:'keycloak'},
+    {from:'keycloak',to:'mysql'},
+    // CI: image publishing and deployment repo are different flows.
+    {from:'gitea',to:'jenkins'},
+    {from:'jenkins',to:'sonar',text:'코드 분석'},
+    {from:'sonar',to:'jenkins',kind:'standby',text:'Quality Gate'},
+    {from:'jenkins',to:'buildah'},
+    {from:'sonar',to:'cidb'},
+    {from:'buildah',to:'zot'},
+    {from:'jenkins',to:'gitea',kind:'standby',text:'Manifest Push'},
+    {from:'gitea',to:'argocd',text:'GitOps'},
+    {from:'argocd',to:'cp'},
+    {from:'zot',to:'serving',kind:'standby',text:'Image Pull'},
+    // IoT: source confirms MinIO registration/backend storage access.
+    {from:'iot',to:'object',text:'센서/이미지'},
+    {from:'iot',to:'backend',kind:'standby',text:'Batch 등록'},
+    {from:'object',to:'backend',text:'데이터 조회'},
+    {from:'mlflow',to:'serving',text:'Model Load'},
+    {from:'nfs',to:'backend',kind:'standby'},
+    {from:'nfs',to:'mlflow',kind:'standby'},
+    {from:'nfs',to:'mysql',kind:'standby'},
+    // Model alias pipeline (existing) / evaluator (planned).
+    {from:'aidev',to:'mlflow',kind:'standby',text:'모델 등록 / 승인'},
+    {from:'backend',to:'modeldeploy',kind:'standby',text:'FAULT_TEST (연동 예정)'},
+    {from:'mlflow',to:'modelwatch',kind:'standby',text:'champion'},
+    {from:'modelwatch',to:'modeldeploy',kind:'standby'},
+    {from:'modeldeploy',to:'gitea',kind:'standby',text:'MODEL_VERSION'},
+    {from:'serving',to:'evaluator',text:'추론 결과'},
+    {from:'evaluator',to:'monitor',text:'품질 지표'},
+    {from:'monitor',to:'rollback',text:'품질 상태'},
+    {from:'rollback',to:'modeldeploy',kind:'standby',text:'ROLLBACK'},
+    {from:'cp',to:'serving',kind:'standby',text:'Deployment Rollout'},
+    // Monitoring and the verified IoT path. Recovery edges activate only on incident.
+    {from:'monitor',to:'grafana',kind:'standby'},
+    {from:'iot',to:'monitor',kind:'standby'},
+    {from:'monitor',to:'alertmanager',kind:'standby'},
+    {from:'alertmanager',to:'iotrc',kind:'standby',text:'/alerts'},
+    {from:'iotrc',to:'nhnapi',kind:'standby',text:'VM API'},
+    {from:'nhnapi',to:'iot',kind:'hidden',text:'VM Start'},
+    // Access and redundant resolver paths; implementation-specific details unverified.
+    {from:'dev',to:'vpn'},
+    {from:'dev',to:'gitea'},
+    {from:'vpn',to:'gitea',kind:'standby'},
+    {from:'vpn',to:'dns-a'},
+    {from:'vpn',to:'dns-b',kind:'standby'},
+    {from:'dns-a',to:'dns-b',kind:'standby'},
+    {from:'coredns',to:'dns-a',kind:'standby'},
+    {from:'coredns',to:'dns-b',kind:'standby'},
+    {from:'jenkins',to:'dns-a',kind:'hidden'},
+    {from:'jenkins',to:'dns-b',kind:'hidden'},
+    {from:'cp',to:'c1',kind:'standby'},
+    {from:'cp',to:'c2',kind:'standby'},
+    {from:'cp',to:'c3',kind:'standby'},
+    {from:'cp',to:'c4',kind:'standby'}
+  ],
+  metrics:[
+    {id:'latency',label:'서비스 응답 지연',unit:'ms',base:90,jitter:8,min:0,note:'Mock SLO < 200ms',bad:v=>v>200,chart:true,chartMax:300,color:'#60a5fa'},
+    {id:'rps',label:'서비스 요청 처리량',unit:'req/s',base:120,jitter:4,min:0,note:'Mock 부하',bad:v=>v<100,chart:true,chartMax:140},
+    {id:'pods',label:'준비된 파드',unit:'',base:12,min:0,note:'Mock Ready Pods',bad:v=>v<11.5},
+    {id:'nodes',label:'준비된 노드',unit:'',base:5,min:0,note:'Control 1 · Worker 4 (Mock)',bad:v=>v<4.5}
+  ],
+  ambient:[{title:'Mock 헬스체크',detail:'LB → Envoy Gateway · 200 OK'},{title:'Mock DNS 확인',detail:'내부 도메인 정상 조회'},{title:'Mock GitOps 상태',detail:'Synced / Healthy'}]
+});
+</script>
+<script>
+/* s5 — planned Quality Gate policy demo. No actual quality thresholds or deployment calls. */
+AIM.registerScenario({
+ id:'s5',tab:'Quality Gate',title:'SonarQube Quality Gate 실패 및 배포 차단',status:'예정 · Mock',
+ desc:'품질 기준 미충족 코드가 Jenkins 파이프라인을 통과하지 못하도록 차단하고 기존 운영 서비스가 유지되는 흐름입니다.',
+ focus:['dev','gitea','jenkins','sonar','buildah','zot','argocd','cp','serving'],
+ metrics:[
+  {id:'s5_gate',label:'Quality Gate 통과 여부',unit:'/1',base:1,min:0,max:1,note:'Mock · 0 실패 / 1 통과',bad:v=>v<.99,chart:true,chartMax:1},
+  {id:'s5_block',label:'차단된 배포',unit:'건',base:0,min:0,note:'Mock · 이번 시연',chart:true,chartMax:1}
+ ],
+ faults:[{id:'gate-fail',label:'SonarQube Quality Gate 실패 (Mock 전용)',desc:'품질 미달 코드 Push → 분석 실패 → Jenkins 중단 → 이미지 빌드·배포 미실행. 수정 코드 재검사로 정상 검증.',injectUrl:'',recoverUrl:'',waitLabel:'배포 차단 · 수정 대기',recoverLabel:'수정 코드 재검사',
+  steps:[['코드 변경 및 분석','Gitea Push · Jenkins · SonarQube'],['품질 기준 실패','Quality Gate FAILED'],['빌드 및 배포 차단','Buildah / Zot / Manifest 갱신 미실행'],['수정 및 재검증','Gate 통과 · 배포 정상 확인']],
+  inject:[
+   {t:0,step:1,level:'info',log:{title:'개발자 코드 Push (Mock)',detail:'Jenkins 빌드 파이프라인 실행 · SonarQube 분석'},nodes:{dev:{state:'recover',label:'코드 Push'},jenkins:{state:'recover',label:'코드 분석'},sonar:{state:'recover',label:'분석 중'}},edges:{'dev>gitea':'active','gitea>jenkins':'active','jenkins>sonar':'active','jenkins>buildah':'standby','buildah>zot':'standby','jenkins>gitea':'standby','gitea>argocd':'standby','argocd>cp':'standby','zot>serving':'standby'},banner:'품질 검사 · 운영 배포 전 코드 분석 실행'},
+   {t:3,step:2,level:'err',log:{title:'Quality Gate FAILED (Mock)',detail:'예시 품질 기준 미충족 · 실제 정책 및 수치는 팀 확정 예정'},nodes:{sonar:{state:'fault',label:'Gate FAILED'},jenkins:{state:'fault',label:'Pipeline FAILED'}},edges:{'sonar>jenkins':'fault'},metrics:{s5_gate:0},banner:'Quality Gate 실패 · Jenkins 파이프라인 중단'},
+   {t:5,step:3,level:'warn',log:{title:'빌드·배포 차단',detail:'Buildah · Zot Push · GitOps Manifest 변경 미실행 · 기존 서비스 계속 운영'},nodes:{buildah:{state:'standby',label:'차단 · 미실행'},zot:{state:'standby',label:'새 이미지 없음'},argocd:{state:'ok',label:'기존 배포 유지'},cp:{state:'ok',label:'기존 서비스 Ready'},serving:{state:'ok',label:'기존 모델 Ready'}},edges:{'jenkins>buildah':'fault','buildah>zot':'standby','jenkins>gitea':'standby','gitea>argocd':'standby','argocd>cp':'standby','zot>serving':'standby'},metrics:{s5_block:1},banner:'배포 차단 완료 · 품질 미달 코드 미배포 · 기존 운영 서비스 정상 유지'}
+  ],
+  recover:[
+   {t:0,level:'info',log:{title:'수정 코드 재검사 (Mock)',detail:'개발자가 문제 수정 후 다시 Push'},nodes:{dev:{state:'recover',label:'수정 Push'},jenkins:{state:'recover',label:'재검사'},sonar:{state:'recover',label:'분석 중'}},edges:{'sonar>jenkins':'recover'},banner:'수정 코드 재검사 · Quality Gate 결과 대기'},
+   {t:3,step:4,level:'ok',log:{title:'Quality Gate PASSED (Mock)',detail:'품질 기준 통과 · 후속 단계 실행 허용'},nodes:{sonar:{state:'ok',label:'Gate PASSED'},jenkins:{state:'recover',label:'이미지 빌드'},buildah:{state:'recover',label:'빌드 중'}},edges:{'sonar>jenkins':'active','jenkins>buildah':'recover'},metrics:{s5_gate:1},banner:'Quality Gate 통과 · 정상 이미지 빌드 및 배포 허용'},
+   {t:6,level:'info',log:{title:'이미지 등록 및 GitOps 배포 (Mock)',detail:'Zot Push · aim-deploy 갱신 · Argo CD Sync'},nodes:{buildah:{state:'ok',label:'빌드 완료'},zot:{state:'recover',label:'이미지 Push'},gitea:{state:'recover',label:'Manifest 갱신'},argocd:{state:'recover',label:'Syncing'},cp:{state:'recover',label:'Rollout'}},edges:{'buildah>zot':'recover','jenkins>gitea':'recover','gitea>argocd':'recover','argocd>cp':'recover','zot>serving':'recover'},banner:'정상 코드 배포 · GitOps 상태 확인'},
+   {t:9,level:'ok',log:{title:'배포 검증 완료 (Mock)',detail:'Gate PASSED · 서비스 Ready'},nodes:{dev:null,jenkins:{state:'ok',label:'Pipeline SUCCESS'},sonar:{state:'ok',label:'Gate PASSED'},buildah:null,zot:null,gitea:null,argocd:{state:'ok',label:'Synced / Healthy'},cp:null,serving:null},banner:'수정 코드 배포 완료 · 운영 정상'}
+  ],
+  finalNodes:{jenkins:{state:'ok',label:'Pipeline SUCCESS'},sonar:{state:'ok',label:'Gate PASSED'},argocd:{state:'ok',label:'Synced / Healthy'}},
+  finalMetrics:{s5_gate:1,s5_block:1},doneLabel:'품질 재검증 완료',doneLog:'Quality Gate 및 배포 검증 완료',doneBanner:'품질 재검증 완료 · Gate PASSED · 정상 코드 배포 (Mock)'
+ }]
+});
+</script>
+<script>
+/* s3 — 실제 검증된 V2 → V1 자동 복구; Mock은 명시적으로 분리. */
+AIM.registerScenario({
+ id:'s3',tab:'모델 롤백',title:'모델 품질 퇴화 및 자동 롤백',status:'실제 롤백 검증 완료 · 화면 Mock',
+ desc:'Golden Dataset 12개 · 평균 예측 편차 50 µm · 2회 연속 실패 시 자동 롤백.',
+ focus:['serving','evaluator','monitor','rollback','mlflow','modeldeploy','gitea','argocd','cp'],
+ metrics:[
+  {id:'s3_version',label:'Serving 모델 버전',unit:'',base:1,min:0,note:'실제 연동 대상: /health'},
+  {id:'s3_deviation',label:'평균 예측 편차',unit:'µm',base:0,digits:1,min:0,note:'V1 예측 대비 허용 편차 50 µm',bad:v=>v>50,chart:true,chartMax:160,color:'#fbbf24'},
+  {id:'s3_mae',label:'검증 MAE',unit:'µm',base:79.5437,digits:2,min:0,note:'V1 기준 79.54 µm · 참고 지표',chart:true,chartMax:180},
+  {id:'s3_accuracy',label:'마모 상태 정확도',unit:'%',base:75,digits:2,min:0,max:100,note:'Golden Dataset 12개',chart:true,chartMax:100},
+  {id:'s3_failures',label:'연속 평가 실패',unit:'회',base:0,min:0,note:'2회 연속 실패 시 장애 확정',bad:v=>v>=2},
+  {id:'s3_passed',label:'품질 평가 통과',unit:'/1',base:1,min:0,max:1,note:'1 PASS · 0 FAIL',bad:v=>v===0}
+ ],
+ faults:[{id:'bad-model',label:'저성능 모델 배포 (V2)',desc:'Jenkins FAULT_TEST로 V2 배포. 2회 연속 품질 평가 실패 시 Controller가 V1로 자동 복구합니다.',injectUrl:'/api/ops/mlops/fault-test',recoverUrl:'',auto:true,
+ steps:[['장애 모델 배포','Jenkins FAULT_TEST · V2 로딩'],['품질 이상 감지','Golden Dataset · 연속 2회 실패'],['자동 롤백','Controller → Jenkins ROLLBACK → GitOps'],['복구 검증','V1 로딩 및 새 평가 PASS']],
+ inject:[
+  {t:0,step:1,log:{title:'FAULT_TEST 요청 (Mock)',detail:'OPERATION=FAULT_TEST · MODEL_ALIAS=fault-test · APPLY_DEPLOY=true'},nodes:{modeldeploy:{state:'recover',label:'FAULT_TEST'},modelwatch:{state:'standby',label:'장애 테스트 중 대기'}},edges:{'backend>modeldeploy':'recover','modeldeploy>gitea':'recover'},banner:'장애 생성 → Jenkins · V2 Manifest 갱신 (Mock)'},
+  {t:2,step:1,log:{title:'GitOps V2 배포 (Mock)',detail:'Gitea main → Argo CD Sync → MODEL_VERSION=2'},nodes:{argocd:{state:'recover',label:'V2 Sync'},cp:{state:'recover',label:'V2 Rollout'}},edges:{'gitea>argocd':'recover','argocd>cp':'recover','cp>serving':'recover','mlflow>serving':'recover'},banner:'V2 Deployment Rollout · 모델 로딩 (Mock)'}, 
+  {t:4,step:2,log:{title:'V2 로딩 완료 (Mock)',detail:'/health Ready · 품질 재평가 대기'},nodes:{serving:{state:'impact',label:'V2 Ready · 평가 대기'},evaluator:{state:'recover',label:'평가 중'}},metrics:{s3_version:2},banner:'Serving V2 Ready · Golden Dataset 평가 중 (Mock)'}, 
+  {t:6,step:2,level:'warn',log:{title:'V2 품질 저하 (Mock)',detail:'예측 편차 150 µm · 첫 실패'},nodes:{serving:{state:'impact',label:'V2 Ready · 품질 저하'},evaluator:{state:'impact',label:'FAIL 1/2'}},metrics:{s3_version:2,s3_deviation:150,s3_mae:168.7872,s3_accuracy:16.6667,s3_failures:1,s3_passed:0}},
+  {t:11,step:2,level:'err',log:{title:'Incident 확정 (Mock)',detail:'2회 연속 실패'},nodes:{evaluator:{state:'fault',label:'INCIDENT'},rollback:{state:'recover',label:'롤백 요청'}},edges:{'serving>evaluator':'impact','evaluator>monitor':'fault','monitor>rollback':'recover'},metrics:{s3_failures:2},banner:'연속 2회 실패 · Prometheus incident=1 (Mock)'}
+ ],
+ recover:[
+  {t:0,step:3,log:{title:'자동 롤백 (Mock)',detail:'Controller → Jenkins: OPERATION=ROLLBACK · MODEL_ALIAS=champion · APPLY_DEPLOY=true'},nodes:{rollback:{state:'recover',label:'자동 롤백'},modeldeploy:{state:'recover',label:'ROLLBACK'},argocd:{state:'recover',label:'V1 Sync'},cp:{state:'recover',label:'V1 Rollout'}},edges:{'rollback>modeldeploy':'recover','modeldeploy>gitea':'recover','gitea>argocd':'recover','argocd>cp':'recover','cp>serving':'recover'}},
+  {t:6,step:4,log:{title:'V1 로딩 (Mock)',detail:'품질 재검증 중'},nodes:{serving:{state:'recover',label:'V1 Ready'},evaluator:{state:'recover',label:'재평가 중'}},metrics:{s3_version:1}},
+  {t:9,step:4,level:'ok',log:{title:'복구 검증 완료 (Mock)',detail:'V1 · PASS'},metrics:{s3_mae:79.5437,s3_deviation:0,s3_accuracy:75,s3_failures:0,s3_passed:1}}
+ ],finalNodes:{serving:{state:'ok',label:'V1 Ready'},evaluator:{state:'ok',label:'PASS'},rollback:{state:'ok',label:'복구 완료'},modeldeploy:{state:'standby',label:'대기'},modelwatch:{state:'standby',label:'champion 감시'}},finalMetrics:{s3_version:1,s3_mae:79.5437,s3_deviation:0,s3_accuracy:75,s3_failures:0,s3_passed:1},doneBanner:'복구 완료 · V1 품질 정상 (Mock)'
+ }]
+});
+</script>
+<script>
+/* PAGE VIEW — mlops · 담당 탭의 배치만 수정하세요. */
+AIM.page='mlops';
+AIM.views={
+  mlops:{
+    title:'DevOps / MLOps · 서비스 품질 및 배포',subtitle:'온라인 추론 · 코드 Quality Gate · 모델 검증 및 롤백 · GitOps',
+    desc:'모델 등록 · 서비스 배포 · Golden Dataset 검증 · 자동 롤백. 화면은 Mock이며 실제 Backend 연동 전 단계입니다.',
+    W:1432,H:960,
+    zones:[
+      ['serving','ONLINE SERVING · 사용자 요청 및 진단 결과 저장',16,16,1360,264,['user','envoy','front','backend','serving','mysql','object']],
+      ['ci','CI/CD · 코드 검사 및 이미지 빌드',16,304,1096,288,['dev','gitea','jenkins','sonar','buildah','zot','cidb']],
+      ['eval','품질 검증 · 자동 복구',1128,304,248,416,['evaluator','monitor','rollback']],
+      ['gitops','GITOPS · 운영 배포',16,760,400,152,['argocd','cp']],
+      ['pipeline','MLOPS · 모델 등록 및 롤백',440,760,936,152,['mlflow','modelwatch','modeldeploy','aidev']]
+    ],
+    nodes:[
+      ['user',40,120,160],['envoy',224,120,160],['front',408,120,160],['backend',592,120,176],
+      ['mysql',808,64,192],['object',808,176,192],['serving',1120,120,224],
+      ['dev',40,360,160],['gitea',232,360,176],['jenkins',440,360,184],['buildah',656,360,176],['zot',864,360,224],
+      ['sonar',440,488,184],['cidb',656,488,176],
+      ['evaluator',1152,352,200],['monitor',1152,480,200],['rollback',1152,608,200],
+      ['cp',40,808,168],['argocd',232,808,160],
+      ['modeldeploy',464,808,208],['modelwatch',696,808,192],['mlflow',912,808,208],['aidev',1144,808,208]
+    ],
+    subs:{user:'Web · 진단 요청',envoy:'Gateway API · HTTPRoute',front:'React · Nginx',backend:'FastAPI · 센서/이미지',serving:'ONNX · 회귀 / 분류',mysql:'MySQL · 서비스 데이터',object:'MinIO · 이미지/CSV',dev:'코드 변경 · Git Push',gitea:'App / aim-deploy Repo',jenkins:'CI · Quality Gate 확인',sonar:'정적 분석 · Quality Gate',buildah:'OCI 이미지 빌드',zot:'OCI Registry · Push',cidb:'SonarQube DB',evaluator:'Golden Dataset · 50 µm',monitor:'5초 간격 scrape',rollback:'2회 실패 · Jenkins API',aidev:'MLflow 모델 등록 · 승인',mlflow:'V1 champion · V2 fault-test',modelwatch:'Jenkins · Alias 감시',modeldeploy:'Jenkins · Manifest 갱신',argocd:'Sync · Rollout',cp:'Kubernetes API · 배포 적용'},
+    edges:[
+      {from:'user',to:'envoy',paths:[['user>lb','lb>envoy'],['user>lb-b','lb-b>envoy']],route:[[200,160],[224,160]]},
+      {from:'envoy',to:'front',ref:'envoy>front',route:[[384,160],[408,160]]},
+      {from:'front',to:'backend',ref:'front>backend',route:[[568,160],[592,160]]},
+      {from:'backend',to:'serving',ref:'backend>serving',route:[[768,160],[1120,160]]},
+      {from:'backend',to:'mysql',ref:'backend>mysql',route:[[768,144],[784,144],[784,104],[808,104]]},
+      {from:'object',to:'backend',ref:'object>backend',route:[[808,216],[792,216],[792,184],[768,184]]},
+      {from:'dev',to:'gitea',ref:'dev>gitea',route:[[200,400],[232,400]]},
+      {from:'gitea',to:'jenkins',ref:'gitea>jenkins',route:[[408,384],[440,384]]},
+      {from:'jenkins',to:'gitea',ref:'jenkins>gitea',route:[[440,416],[408,416]]},
+      {from:'jenkins',to:'sonar',ref:'jenkins>sonar',route:[[488,440],[488,488]]},
+      {from:'sonar',to:'jenkins',ref:'sonar>jenkins',route:[[576,488],[576,440]]},
+      {from:'sonar',to:'cidb',ref:'sonar>cidb',route:[[624,528],[656,528]]},
+      {from:'jenkins',to:'buildah',ref:'jenkins>buildah',route:[[624,400],[656,400]]},
+      {from:'buildah',to:'zot',ref:'buildah>zot',route:[[832,400],[864,400]]},
+      {from:'gitea',to:'argocd',ref:'gitea>argocd',text:'GitOps Sync',route:[[304,440],[304,808]],labelAt:[248,738]},
+      {from:'argocd',to:'cp',ref:'argocd>cp',route:[[232,848],[208,848]]},
+      {from:'zot',to:'serving',ref:'zot>serving',text:'Image Pull',route:[[976,360],[976,288],[1168,288],[1168,200]],labelAt:[1072,283]},
+      {from:'serving',to:'evaluator',ref:'serving>evaluator',route:[[1312,200],[1312,352]]},
+      {from:'evaluator',to:'monitor',ref:'evaluator>monitor',text:'품질 지표 (scrape)',showIdle:true,route:[[1256,432],[1256,480]]},
+      {from:'monitor',to:'rollback',ref:'monitor>rollback',text:'5초 폴링 결과',route:[[1256,560],[1256,608]]},
+      {from:'rollback',to:'modeldeploy',ref:'rollback>modeldeploy',text:'ROLLBACK',route:[[1152,648],[1118,648],[1118,744],[640,744],[640,808]],labelAt:[887,739]},
+      {from:'cp',to:'serving',ref:'cp>serving',text:'Deployment Rollout',route:[[124,888],[124,944],[1416,944],[1416,176],[1344,176]],labelAt:[730,939]},
+      {from:'aidev',to:'mlflow',ref:'aidev>mlflow',route:[[1144,848],[1120,848]]},
+      {from:'backend',to:'modeldeploy',ref:'backend>modeldeploy',text:'FAULT_TEST (연동 예정)',route:[[672,200],[672,288],[640,288],[640,712],[560,712],[560,808]],labelAt:[725,700]},
+      {from:'mlflow',to:'modelwatch',ref:'mlflow>modelwatch',route:[[912,848],[888,848]]},
+      {from:'modelwatch',to:'modeldeploy',ref:'modelwatch>modeldeploy',route:[[696,848],[672,848]]},
+      {from:'modeldeploy',to:'gitea',ref:'modeldeploy>gitea',text:'Manifest 갱신',route:[[464,848],[432,848],[432,736],[384,736],[384,440]],labelAt:[464,731]},
+      {from:'mlflow',to:'serving',ref:'mlflow>serving',text:'Model Load (V1/V2)',route:[[1016,888],[1016,920],[1384,920],[1384,160],[1344,160]],labelAt:[1280,915]}
+    ]
+  }
+};
+</script>
+<script type="module" src="/src/processFaultAuth.js"></script>
+</body>
+</html>
