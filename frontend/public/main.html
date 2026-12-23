@@ -107,12 +107,13 @@
         <div class="metric"><span>준비된 파드</span><strong>12</strong><span>Mock Ready Pods</span></div>
         <div class="metric"><span>준비된 노드</span><strong>5</strong><span>Control 1 · Worker 4 (Mock)</span></div>
       </div>
-      <div class="panel-head">
-      <div>
-    <h2 id="topology-title">전체 인프라 통합 구성도</h2>
-        <p class="description">네트워크 · Kubernetes · 스토리지 · CI/CD</p>
-      </div>
-    </div>
+      <section class="panel" aria-labelledby="topology-title">
+        <div class="panel-head">
+          <div><h2 id="topology-title">전체 인프라 통합 구성도</h2><p class="description">네트워크 · Kubernetes · 스토리지 · CI/CD</p></div>
+        </div>
+        <p id="node-detail" aria-live="polite">노드를 선택하면 역할과 연결 정보를 확인할 수 있습니다.</p>
+        <div class="viewport" id="viewport" tabindex="0" aria-label="스크롤 가능한 인프라 구성도">
+          <div id="extent">
             <div id="diagram"></div>
           </div>
         </div>
