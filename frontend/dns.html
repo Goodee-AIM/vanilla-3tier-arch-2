@@ -1276,33 +1276,33 @@ AIM.views={
       ['compute','KUBERNETES · 서비스 워크로드 및 Node 관리',400,16,976,728,['envoy','front','backend','serving','coredns','cp','c1','c2','c3','c4'],'Pod 배치는 Mock · 이름 조회 및 워크로드 관리 연결은 논리 경로']
     ],
     nodes:[
-      ['user',40,64,296],['lb',40,168,296],['lb-b',40,264,296],
-      ['envoy',424,96,208],['front',664,96,208],['backend',904,96,208],['serving',1144,96,208],
-      ['vpn',48,440,128],['vpn-b',200,440,136],['dns-a',48,552,288],['dns-b',48,656,288],
-      ['coredns',424,272,224],['cp',688,272,664],
-      ['c1',424,424,440,88],['c2',896,424,456,88],['c3',424,584,440,88],['c4',896,584,456,88]
+      ['user',80,64,208],['lb',80,168,208],['lb-b',80,264,208],
+      ['envoy',424,120,208],['front',664,120,208],['backend',904,120,208],['serving',1144,120,208],
+      ['vpn',48,440,128],['vpn-b',200,440,136],['dns-a',80,552,208],['dns-b',80,656,208],
+      ['coredns',424,344,208],['cp',768,344,240],
+      ['c1',424,568,208,88],['c2',664,568,208,88],['c3',904,568,208,88],['c4',1144,568,208,88]
     ],
     subs:{envoy:'Gateway API · HTTPRoute',front:'Web UI · API Proxy',serving:'ONNX · 공구 마모 추론',vpn:'관리망 접근',coredns:'클러스터 이름 해석',cp:'Node Controller · Scheduler · ReplicaSet'},
     edges:[
-      {from:'user',to:'lb',route:[[160,144],[160,168]]},
-      {from:'user',to:'lb-b',route:[[40,104],[24,104],[24,304],[40,304]] ,ref:'user>lb-b'},
-      {from:'lb',to:'envoy',ref:'lb>envoy',route:[[336,208],[376,208],[376,120],[424,120]]},
-      {from:'lb-b',to:'envoy',ref:'lb-b>envoy',route:[[336,304],[384,304],[384,152],[424,152]]},
-      {from:'envoy',to:'front',ref:'envoy>front',route:[[632,136],[664,136]]},
-      {from:'front',to:'backend',ref:'front>backend',route:[[872,136],[904,136]]},
-      {from:'backend',to:'serving',ref:'backend>serving',route:[[1112,136],[1144,136]]},
-      {from:'vpn',to:'dns-a',ref:'vpn>dns-a',route:[[104,520],[104,552]]},
-      {from:'vpn',to:'dns-b',ref:'vpn>dns-b',route:[[48,480],[40,480],[40,688],[48,688]]},
+      {from:'user',to:'lb',route:[[184,144],[184,168]]},
+      {from:'user',to:'lb-b',route:[[80,104],[56,104],[56,304],[80,304]] ,ref:'user>lb-b'},
+      {from:'lb',to:'envoy',ref:'lb>envoy',route:[[288,208],[376,208],[376,144],[424,144]]},
+      {from:'lb-b',to:'envoy',ref:'lb-b>envoy',route:[[288,304],[384,304],[384,176],[424,176]]},
+      {from:'envoy',to:'front',ref:'envoy>front',route:[[632,160],[664,160]]},
+      {from:'front',to:'backend',ref:'front>backend',route:[[872,160],[904,160]]},
+      {from:'backend',to:'serving',ref:'backend>serving',route:[[1112,160],[1144,160]]},
+      {from:'vpn',to:'dns-a',ref:'vpn>dns-a',route:[[112,520],[112,552]]},
+      {from:'vpn',to:'dns-b',ref:'vpn>dns-b',route:[[48,480],[40,480],[40,688],[80,688]]},
       {from:'vpn',to:'vpn-b',ref:'vpn>vpn-b',route:[[176,480],[200,480]]},
       {from:'dns-a',to:'dns-b',ref:'dns-a>dns-b',route:[[184,632],[184,656]]},
-      {from:'coredns',to:'dns-a',ref:'coredns>dns-a',route:[[424,312],[376,312],[376,576],[336,576]]},
-      {from:'coredns',to:'dns-b',ref:'coredns>dns-b',route:[[424,336],[392,336],[392,680],[336,680]]},
-      {from:'backend',to:'coredns',ref:'backend>coredns',text:'서비스 이름 조회',route:[[960,176],[960,224],[536,224],[536,272]]},
-      {from:'cp',to:'backend',ref:'cp>backend',text:'워크로드 관리',route:[[1040,272],[1040,176]],labelAt:[1108,226]},
-      {from:'cp',to:'c1',ref:'cp>c1',route:[[768,352],[768,400],[640,400],[640,424]]},
-      {from:'cp',to:'c2',ref:'cp>c2',route:[[1120,352],[1120,424]]},
-      {from:'cp',to:'c3',ref:'cp>c3',route:[[704,352],[704,376],[408,376],[408,624],[424,624]]},
-      {from:'cp',to:'c4',ref:'cp>c4',route:[[1352,312],[1360,312],[1360,624],[1352,624]]}
+      {from:'coredns',to:'dns-a',ref:'coredns>dns-a',route:[[424,368],[376,368],[376,576],[288,576]]},
+      {from:'coredns',to:'dns-b',ref:'coredns>dns-b',route:[[424,400],[392,400],[392,680],[288,680]]},
+      {from:'backend',to:'coredns',ref:'backend>coredns',text:'서비스 이름 조회',route:[[936,200],[936,272],[528,272],[528,344]]},
+      {from:'cp',to:'backend',ref:'cp>backend',text:'워크로드 관리',route:[[976,344],[976,200]],labelAt:[1028,276]},
+      {from:'cp',to:'c1',ref:'cp>c1',route:[[888,424],[888,496],[528,496],[528,568]]},
+      {from:'cp',to:'c2',ref:'cp>c2',route:[[888,424],[888,496],[768,496],[768,568]]},
+      {from:'cp',to:'c3',ref:'cp>c3',route:[[888,424],[888,496],[1008,496],[1008,568]]},
+      {from:'cp',to:'c4',ref:'cp>c4',route:[[888,424],[888,496],[1248,496],[1248,568]]}
     ]
   }
 };
