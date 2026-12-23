@@ -12,7 +12,7 @@ from app.core.auth import get_current_user
 URL = "http://monitor.test/api/state"
 RAW = {
     "approve_code": "SECRET-CODE", "banner": "x", "events": [{"src": "client-address"}],
-    "state": "NORMAL", "learning": False, "now": 100.0,
+    "state": "NORMAL", "learning": False, "now": 100.0, "primary_down_sec": 42,
     "last": {"t": 99.0, "probe_ms": 1.2, "shares": {"client-address": 1.0}},
     "probes": [{"name": "gitea.example.internal", "ok": True, "sb_ok": False}],
     "standby": {"ip": "standby-address", "ok": True, "probe_ok": "1/1", "probe_ms": 0.6},
@@ -47,7 +47,7 @@ def test_only_values_for_the_page_are_returned(client, monkeypatch):
     assert res.status_code == 200
     assert res.headers["cache-control"] == "no-store"
     assert res.json() == {
-        "read_only": True, "state": "NORMAL", "learning": False, "now": 100.0,
+        "read_only": True, "state": "NORMAL", "learning": False, "now": 100.0, "primary_down_sec": 42,
         "last": {"t": 99.0, "probe_ms": 1.2},
         "probes": [{"ok": True, "sb_ok": False}],
         "standby": {"ok": True, "probe_ok": "1/1", "probe_ms": 0.6},

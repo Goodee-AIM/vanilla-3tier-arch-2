@@ -54,7 +54,7 @@ def public_view(raw):
         }
     return {
         "read_only": True,
-        **pick(raw, "state", "learning", "now"),
+        **pick(raw, "state", "learning", "now", "primary_down_sec"),
         "last": pick(raw["last"], "t", "probe_ms"),
         "probes": [pick(probe, "ok", "sb_ok") for probe in raw["probes"]],
         "standby": pick(raw.get("standby") or {}, "ok", "probe_ok", "probe_ms"),
