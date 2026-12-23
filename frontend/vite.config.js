@@ -12,6 +12,8 @@ export default defineConfig({
         wearpointProcess: fileURLToPath(new URL("./CNC_WearPoint_Process_Live.html", import.meta.url)),
         mlops: fileURLToPath(new URL("./mlops.html", import.meta.url)),
         main: fileURLToPath(new URL("./main.html", import.meta.url)),
+        lb: fileURLToPath(new URL("./lb.html", import.meta.url)),
+        dns: fileURLToPath(new URL("./dns.html", import.meta.url)),
       },
     },
   },

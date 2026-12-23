@@ -130,6 +130,175 @@ body[data-view="all"] .grid aside .log{max-height:150px}
 #topo:not(.zoom) svg{min-width:800px}
 @media(min-width:1500px){#topo:not(.zoom) svg{min-width:0}}
 </style>
+
+<style id="lb-team-light-theme">
+
+:root {
+    color-scheme: light;
+    --bg: #edf2fa;
+    --card: #ffffff;
+    --panel: #ffffff;
+    --line: #c2cede;
+    --text: #10213d;
+    --muted: #52647b;
+    --teal: #16704c;
+    --blue: #215db6;
+    --accent: #215db6;
+    --accent-soft: #eaf2ff;
+    --amber: #9a650a;
+    --red: #ae2948;
+    --grey: #748195;
+}
+
+body {
+    background: var(--bg);
+    color: var(--text);
+    font: 14px/1.5 "Pretendard","Noto Sans KR",system-ui,sans-serif;
+}
+
+.top { background: #ffffff; }
+
+.logo {
+    background: transparent;
+    border: 0;
+    color: var(--accent);
+    font-size: 20px;
+}
+
+.card, .kpi, .sc-info {
+    background: #ffffff;
+    border-color: var(--line);
+}
+
+.sc-info { border-left-color: var(--accent); }
+
+.kpi .v {
+    color: var(--accent);
+    font-family: inherit;
+    font-weight: 750;
+}
+
+.kpi.bad .v { color: var(--red); }
+
+button, select {
+    background: #ffffff;
+    color: var(--text);
+    border-color: #c6d3e5;
+}
+
+button:hover:not(:disabled) {
+    border-color: var(--accent);
+}
+
+button.danger {
+    background: #f4dce1;
+    color: #92263f;
+    border-color: #d1a6b2;
+}
+
+button.ok {
+    background: #ddf4e4;
+    color: var(--teal);
+    border-color: #a9d6b7;
+}
+
+.tabs button.on {
+    color: var(--accent);
+    border-bottom-color: var(--accent);
+}
+
+#topo {
+    background-color: #f6f8fc;
+    background-image:
+        linear-gradient(#c2cede35 1px, transparent 1px),
+        linear-gradient(90deg,#c2cede35 1px, transparent 1px);
+}
+
+.zone rect {
+    fill: var(--bg);
+    fill-opacity: 1;
+    stroke: var(--line);
+}
+
+.zone.focus rect { stroke: #9fbce0; }
+.zone text { fill: var(--text); }
+.zone-note { fill: var(--muted); }
+
+.node rect {
+    fill: #ffffff;
+    stroke: #c2cede;
+}
+
+.node.ok rect { stroke: #c2cede; }
+
+.node.standby rect {
+    fill: #ffffff;
+    stroke: #aeb8c7;
+}
+
+.node.unknown rect {
+    fill: #f5f7fb;
+    stroke: var(--grey);
+}
+
+.node.fault rect {
+    fill: #fbe5e9;
+    stroke: var(--red);
+}
+
+.node.impact rect {
+    fill: #fff5df;
+    stroke: var(--amber);
+}
+
+.node.recover rect {
+    fill: #eaf2ff;
+    stroke: var(--accent);
+}
+
+.node .t { fill: var(--text); }
+.node .s { fill: var(--muted); }
+
+.node.ok .l, .node.ok circle {
+    fill: var(--teal);
+}
+
+.node.standby .l, .node.standby circle {
+    fill: var(--grey);
+}
+
+.node:hover rect { stroke: var(--accent); }
+
+.edge.active { stroke: var(--teal); }
+.edge.standby { stroke: var(--grey); }
+.edge.fault { stroke: var(--red); }
+.edge.recover { stroke: var(--accent); }
+.edge.impact { stroke: var(--amber); }
+
+.elabel {
+    fill: var(--muted);
+    stroke: #f6f8fc;
+}
+
+.xmark { stroke: #f6f8fc; }
+
+.map-anchor {
+    fill: #ffffff;
+    stroke: var(--line);
+}
+
+.node-inspect, .chart {
+    background: #f8fafd;
+    border-color: var(--line);
+}
+
+.log time {
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+}
+
+</style>
+
 </head>
 <body>
 <header class="top">
@@ -142,8 +311,9 @@ body[data-view="all"] .grid aside .log{max-height:150px}
   <div class="title-row">
     <div><h1 id="pageTitle">통합 운영 모니터링</h1><p id="pageDesc" class="muted"></p></div>
     <div class="btns">
-      <button id="btnPause">Ⅱ 일시정지</button>
-      <button id="btnReset">↻ 시연 초기화</button>
+      <button id="btnLBLogin" hidden>&#44288;&#47532;&#51088; &#47196;&#44536;&#51064;</button>
+      <button id="btnPause" hidden>Ⅱ 일시정지</button>
+      <button id="btnReset" hidden>↻ 시연 초기화</button>
     </div>
   </div>
 
@@ -165,8 +335,8 @@ body[data-view="all"] .grid aside .log{max-height:150px}
     <aside>
       <section id="faultPanel" class="card">
         <div class="card-head"><h2>장애 시나리오 제어</h2><span id="controlMode" class="badge">DEMO</span></div>
-        <p id="faultName" style="margin:4px 0;font-weight:700">Primary DNS 응답 중단</p>
-        <select id="faultSel" aria-labelledby="faultName" hidden></select>
+        <label class="muted small" for="faultSel">장애 대상 선택</label>
+        <select id="faultSel"></select>
         <p id="faultDesc" class="muted small"></p><button id="jumpRun" class="mini" hidden style="margin:5px 0">진행 중인 장애 탭으로 이동</button>
         <div class="two">
           <button id="btnInject" class="danger">장애 생성</button>
@@ -331,16 +501,18 @@ body[data-view="all"] .grid aside .log{max-height:150px}
     }
     return edges.map(pathFor);
   }
+  const lbLiveNodes = new Set(['lb','lb-b','monitor']);
+  const lbLiveEdges = new Set(['user>lb','user>lb-b','lb>envoy','lb-b>envoy']);
   const nodeSt = (n) => {
     const o = S.nodeOv[n.id];
-    if (!o) return S.liveMode ? {state:'unknown',label:'미수집'} : { state: n.state || 'ok', label: n.label || ST_LABEL[n.state || 'ok'] };
+    if (!o) return S.liveMode && lbLiveNodes.has(n.id) ? {state:'unknown',label:'미수집'} : { state: n.state || 'ok', label: n.label || ST_LABEL[n.state || 'ok'] };
     return typeof o === 'string' ? { state: o, label: ST_LABEL[o] } : { state: o.state, label: o.label || ST_LABEL[o.state] };
   };
   const workerIds=['c1','c2','c3','c4'];
-  const workerPods=id=>Object.hasOwn(S.podOv,id)?S.podOv[id]:S.liveMode?null:AIM.config.mockPodPlacements[id];
+  const workerPods=id=>Object.hasOwn(S.podOv,id)?S.podOv[id]:(AIM.config.mockPodPlacements[id]||[]);
   const displaySub=(n,v)=>workerIds.includes(n.id)?(workerPods(n.id)===null?'Pod 배치 미수집':workerPods(n.id).length?workerPods(n.id).join(' · '):'배치된 Pod 없음'):(v.subs?.[n.id]||n.sub||'');
   const edgeId = (e) => e.id || `${e.from}>${e.to}`;
-  const rawEdgeSt=e=>S.edgeOv[edgeId(e)] || (S.liveMode ? (e.kind==='hidden'?'hidden':'unknown') : e.kind || 'active');
+  const rawEdgeSt=e=>S.edgeOv[edgeId(e)] || (S.liveMode && lbLiveEdges.has(edgeId(e)) ? (e.kind==='hidden'?'hidden':'unknown') : e.kind || 'active');
   function edgeSt(e){
     const read=id=>{const q=AIM.config.edges.find(x=>edgeId(x)===id);return q?rawEdgeSt(q):'unknown';};
     if(e.ref){const st=read(e.ref);return st==="hidden"&&e.showIdle&&!S.liveMode?"standby":st;}
@@ -354,7 +526,7 @@ body[data-view="all"] .grid aside .log{max-height:150px}
 
   function renderTopo() {
     const L=layout(),v=view(),routes=L.routes||(L.routes=routeAll(L,L.edges)),focused=currentGroup();
-    const colors={active:'#2dd4bf',standby:'#8294aa',fault:'#f87171',impact:'#fbbf24',recover:'#60a5fa',unknown:'#5b6b84'};
+    const colors={active:'#16704c',standby:'#8793a3',fault:'#ae2948',impact:'#9a650a',recover:'#215db6',unknown:'#748195'};
     let h=`<svg viewBox="0 0 ${L.W} ${L.H}" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="${esc(v.title)}"><defs>${Object.entries(colors).map(([k,c])=>`<marker id="arr-${k}" markerWidth="6" markerHeight="6" refX="5.6" refY="3" orient="auto"><path d="M0 0 L6 3 L0 6 Z" fill="${c}"/></marker>`).join('')}</defs>`;
     L.zones.forEach(z=>{
       h+=`<g class="zone ${z.id===focused?'focus':''}"><rect x="${z.x}" y="${z.y}" width="${z.w}" height="${z.h}"/><text x="${z.x+16}" y="${z.y+26}">${esc(z.title)}</text></g>`;
@@ -423,7 +595,7 @@ body[data-view="all"] .grid aside .log{max-height:150px}
     const st=nodeSt(n),outgoing=L.edges.filter(e=>e.from===n.id&&edgeSt(e)!=='hidden').map(e=>edgeName(e.to));
     const incoming=L.edges.filter(e=>e.to===n.id&&edgeSt(e)!=='hidden').map(e=>edgeName(e.from));
     const worker=['c1','c2','c3','c4'].includes(n.id);
-    box.innerHTML=`<b>${esc(n.name)}</b> · <span class="st ${st.state}">${esc(st.label)}</span> <span class="muted">#${esc(n.id)}</span><br><span class="muted">${esc(worker?(S.liveMode?'실제 Pod 배치: ':'임시 시연 Pod 배치: ')+displaySub(n,view()):n.desc||n.sub||'')}${n.plan?' · 배치/연동 확인 예정':''}</span><br>들어오는 연결: ${esc(incoming.join(' · ')||'—')}　나가는 연결: ${esc(outgoing.join(' · ')||'—')}`;
+    box.innerHTML=`<b>${esc(n.name)}</b> · <span class="st ${st.state}">${esc(st.label)}</span> <span class="muted">#${esc(n.id)}</span><br><span class="muted">${esc(worker?(Object.hasOwn(S.podOv,n.id)?'실제 Pod 배치: ':'기본 구성(시연) Pod 배치: ')+displaySub(n,view()):n.desc||n.sub||'')}${n.plan?' · 배치/연동 확인 예정':''}</span><br>들어오는 연결: ${esc(incoming.join(' · ')||'—')}　나가는 연결: ${esc(outgoing.join(' · ')||'—')}`;
   }
 
   function renderZones() {
@@ -471,8 +643,8 @@ body[data-view="all"] .grid aside .log{max-height:150px}
     $('charts').innerHTML = ms.filter((m) => m.chart).map((m) => {
       const hgt = 120, w = 400, hs = S.hist[m.id] || [], top = Math.max(m.chartMax || 0, ...hs, 0.001) * 1.15;
       const pts = hs.map((v, i) => `${(i / 59) * w},${hgt - (v / top) * (hgt - 8)}`).join(' ');
-      const bad = Number.isFinite(S.val[m.id]) && m.bad && m.bad(S.val[m.id]), col = bad ? '#f87171' : (m.color || '#2dd4bf');
-      const grid = [0.25, 0.5, 0.75].map((g) => `<line x1="0" x2="${w}" y1="${hgt * g}" y2="${hgt * g}" stroke="#1d2b43"/>`).join('');
+      const bad = Number.isFinite(S.val[m.id]) && m.bad && m.bad(S.val[m.id]), col = bad ? '#ae2948' : (m.color || '#16704c');
+      const grid = [0.25, 0.5, 0.75].map((g) => `<line x1="0" x2="${w}" y1="${hgt * g}" y2="${hgt * g}" stroke="#c2cede"/>`).join('');
       return `<div class="chart"><div class="h"><span>${esc(m.label)}</span><b>${fmt(m, S.val[m.id])} ${esc(m.unit || '')}</b></div>
         <svg viewBox="0 0 ${w} ${hgt}" preserveAspectRatio="none">${grid}
         <polygon points="0,${hgt} ${pts} ${(Math.max(hs.length - 1, 0) / 59) * w},${hgt}" fill="${col}" opacity=".15"/>
@@ -515,17 +687,17 @@ body[data-view="all"] .grid aside .log{max-height:150px}
     return {sc,fault};
   }
   async function inject(){
-    const {sc,fault}=selectedFault();if(!fault||S.pending||S.commandPending||(S.run&&S.run.phase!=='done'))return;
+    const {sc,fault}=selectedFault();if(!fault||S.pending||S.commandPending||(S.run&&!['done','error'].includes(S.run.phase)))return;
     if(S.liveMode){
-      if(!S.liveOn||!fault.injectUrl)return;
+      if(!S.liveOn||!fault.injectUrl||!S.liveControl?.inject)return;
       await sendCommand(fault.injectUrl,'장애 생성',sc,fault);return;
     }
     S.nodeOv={};S.edgeOv={};S.metricOv={};S.podOv={};S.banner=null;S.stepState=[0,0,0,0];
     S.run={sc,fault,phase:'inject',t:0,i:0};advance();
   }
   async function recover(){
-    const r=S.run;if(!r||categoryOf(r.sc)!==S.tab||r.phase!=='wait'||S.pending||S.commandPending)return;
-    if(S.liveMode){if(S.liveOn&&r.fault.recoverUrl)await sendCommand(r.fault.recoverUrl,'복구 실행',r.sc,r.fault);return;}
+    const r=S.run;if(!r||categoryOf(r.sc)!==S.tab||!['wait','error'].includes(r.phase)||S.pending||S.commandPending)return;
+    if(S.liveMode){if(S.liveOn&&r.fault.recoverUrl&&S.liveControl?.failback)await sendCommand(r.fault.recoverUrl,r.fault.recoverLabel||'복구 실행',r.sc,r.fault);return;}
     r.phase='recover';r.t=0;r.i=0;advance();
   }
   function resetAll(){
@@ -539,24 +711,32 @@ body[data-view="all"] .grid aside .log{max-height:150px}
   function renderFaultSel(){
     const list=scopedScenarios(S.tab);
     $('faultSel').innerHTML=list.map(sc=>sc.faults.map(f=>`<option value="${esc(sc.id+'/'+f.id)}">${esc(f.label)}</option>`).join('')).join('');
-    const r=S.run,busy=r&&r.phase!=='done';
+    const r=S.run,busy=r&&!['done','error'].includes(r.phase);
     const value=busy&&categoryOf(r.sc)===S.tab?r.sc.id+'/'+r.fault.id:S.selection[S.tab];
     if([...$('faultSel').options].some(o=>o.value===value))$('faultSel').value=value;
     if(list.length)S.selection[S.tab]=$('faultSel').value;
     renderControl();
   }
   function renderControl(){
-    const r=S.run,busy=r&&r.phase!=='done',belongs=!!r&&categoryOf(r.sc)===S.tab;
+    const r=S.run,busy=r&&!['done','error'].includes(r.phase),belongs=!!r&&categoryOf(r.sc)===S.tab;
     const {sc,fault:f}=selectedFault();
     $('faultPanel').hidden=S.tab==='all';$('responsePanel').hidden=S.tab==='all';
     const outside=!!busy&&!belongs;
     $('jumpRun').hidden=!outside;
     $('faultDesc').textContent=(f?.desc||'')+(outside?' · 다른 탭에서 장애 대응 중입니다.':'');
-    $('btnInject').disabled=!f||!!busy||S.pending||!!S.commandPending||(S.liveMode&&(!S.liveOn||!f.injectUrl));
+    $('btnInject').disabled=!f||!!busy||S.pending||!!S.commandPending||(S.liveMode&&(!S.liveOn||!f.injectUrl||!S.liveControl?.inject));
     $('faultSel').disabled=!!busy&&belongs||S.pending;
-    $('btnRecover').disabled=!(belongs&&r.phase==='wait')||S.pending||!!S.commandPending||(S.liveMode&&(!S.liveOn||!r.fault.recoverUrl));
-    $('btnRecover').textContent=(belongs&&r.phase==='wait'&&r.fault.recoverLabel)||'복구 실행';
-    $('runChip').textContent=!r?'대기 중':outside?'다른 탭 진행 중':belongs?({inject:'장애 진행 중',wait:r.fault.waitLabel||'조치 승인 대기',recover:'복구 진행 중',done:r.fault.doneLabel||'복구 완료'}[r.phase]):'대기 중';
+    $('btnRecover').disabled=!(belongs&&['wait','error'].includes(r.phase))||S.pending||!!S.commandPending||(S.liveMode&&(!S.liveOn||!r.fault.recoverUrl||!S.liveControl?.failback));
+    $('btnRecover').textContent=(f?.recoverLabel)||'복구 실행';
+    $('runChip').textContent=!r?'대기 중':outside?'다른 탭 진행 중':belongs?({inject:'장애 진행 중',wait:r.fault.waitLabel||'조치 승인 대기',recover:'복구 진행 중',done:r.fault.doneLabel||'복구 완료',error:'실패 · 실제 상태 확인'}[r.phase]):'대기 중';
+    const auth=window.cncFaultAuth;
+    $('btnLBLogin').hidden=!auth?.canSignIn;
+    $('btnLBLogin').onclick=()=>auth?.signIn();
+    if(S.liveMode&&!auth?.authorized){
+      $('btnInject').disabled=true;
+      $('btnRecover').disabled=true;
+      $('controlHint').textContent='\uad00\ub9ac\uc790 \ub85c\uadf8\uc778 \ud544\uc694';
+    }
     const currentRun=belongs&&(busy||r.fault.id===f?.id);
     const names=currentRun?r.fault.steps||DEFAULT_STEPS:f?.steps||DEFAULT_STEPS;
     const states=currentRun?S.stepState:[0,0,0,0];
@@ -601,6 +781,7 @@ body[data-view="all"] .grid aside .log{max-height:150px}
   AIM.applyState=function(st){
     if(!st||typeof st!=='object'||!st.nodes||!st.edges||!st.metrics)throw new Error('Invalid snapshot');
     const nodeIds=new Set(AIM.config.nodes.map(n=>n.id)),edgeIds=new Set(AIM.config.edges.map(edgeId)),metricIds=new Set(allMetrics().map(m=>m.id));
+    S.liveControl=st.control||{};
     const validNode=new Set(['ok','standby','fault','impact','recover','unknown']),validEdge=new Set(['active','standby','fault','impact','recover','hidden','unknown']);
     S.nodeOv={};S.edgeOv={};S.metricOv={};S.podOv={};S.liveIds.clear();
     for(const [id,names] of Object.entries(st.podPlacements||{}))if(workerIds.includes(id)&&Array.isArray(names))S.podOv[id]=names.map(String);
@@ -611,14 +792,14 @@ body[data-view="all"] .grid aside .log{max-height:150px}
     S.run=null;S.stepState=[0,0,0,0];
     if(st.run){
       const sc=AIM.scenarios.find(s=>s.id===st.run.scenarioId),fault=sc?.faults.find(f=>f.id===st.run.faultId),phase=st.run.phase;
-      if(sc&&fault&&['inject','wait','recover','done'].includes(phase)){
+      if(sc&&fault&&['inject','wait','recover','done','error'].includes(phase)){
         S.run={sc,fault,phase};const step=Math.max(0,Math.min(4,Number(st.run.step)||0));
         S.stepState=S.stepState.map((_,i)=>phase==='done'?2:i<step-1?2:i===step-1?1:0);
       }
     }
     if(S.commandPending){
       const cmd=S.commandPending, r=S.run;
-      if(r&&r.sc.id===cmd.scenarioId&&r.fault.id===cmd.faultId&&(cmd.label==='장애 생성'||r.phase==='recover'||r.phase==='done'))S.commandPending=null;
+      if(r&&r.sc.id===cmd.scenarioId&&r.fault.id===cmd.faultId&&(cmd.label==='장애 생성'||r.phase==='recover'||r.phase==='done'||r.phase==='error'))S.commandPending=null;
       else if(Date.now()>=cmd.until){S.commandPending=null;log({title:'명령 이후 상태 미확인',detail:'서버 상태를 확인한 뒤 다시 요청하세요.',level:'warn'});}
     }
     S.banner=typeof st.banner==='string'?st.banner:null;
@@ -633,11 +814,15 @@ body[data-view="all"] .grid aside .log{max-height:150px}
     const cfg=AIM.config.live;
     async function poll(){
       try{
-        const res=await fetch(cfg.stateUrl,{cache:'no-store',credentials:'same-origin',signal:AbortSignal.timeout(5000)});
+        const auth=window.cncFaultAuth;
+        if(!auth?.authorized){
+          S.liveControl={};setLive(false);return;
+        }
+        const res=await auth.request(cfg.stateUrl,{cache:'no-store'});
         if(!res.ok)throw new Error('HTTP '+res.status);const raw=await res.json();
         if(!S.paused){AIM.applyState(cfg.mapState?cfg.mapState(raw):raw);setLive(true);}
       }catch(e){
-        setLive(false);
+        S.liveControl={};setLive(false);
         S.nodeOv={};S.edgeOv={};S.metricOv={};S.podOv={};S.liveIds.clear();S.val={};S.hist={};
         S.banner='연동 끊김 · 최신 상태를 알 수 없습니다.';renderTopo();renderMetrics();renderControl();
       }finally{setTimeout(poll,cfg.intervalMs||2000);}
@@ -645,22 +830,27 @@ body[data-view="all"] .grid aside .log{max-height:150px}
   }
   function setLive(on){
     S.liveOn=on;
-    $('modeBadge').textContent=!S.liveMode?'시뮬레이션 환경':on?'실제 서버 연동 중':'연동 대기 / 끊김';
+    $('modeBadge').textContent=!S.liveMode?'시뮬레이션 환경':on?'LB 실시간 연동':'연동 대기 / 끊김';
     $('modeBadge').style.color=!S.liveMode?'':on?'var(--teal)':'var(--red)';
     $('feedState').innerHTML='<i></i>'+(!S.liveMode?'DEMO':on?'LIVE':'OFFLINE');
     $('controlMode').textContent=S.liveMode?'LIVE':'DEMO';
-    $('controlHint').textContent=S.liveMode?'관리자 전용 API · 명령 수락과 실제 복구 완료는 별도 상태':'시뮬레이션 · 실제 서버를 조작하지 않습니다.';
-    $('footer').textContent=S.liveMode?'AIM · 실제 상태 스냅샷 기반 / 미수집 상태 별도 표시':'AIM · Mock 데이터 / 브라우저 시뮬레이션 · 실제 서비스 미연동';
+    $('controlHint').textContent=S.liveMode?(S.liveControl?.enabled?'관리자 제어 활성화 · 장애/복구는 실제 VM에 적용':'읽기 전용 · 제어 비활성화'):'시뮬레이션 · 실제 서버를 조작하지 않습니다.';
+    $('footer').textContent=S.liveMode?'AIM · LB 실시간 상태 / 나머지 기본 구성(미연동)':'AIM · Mock 데이터 / 브라우저 시뮬레이션 · 실제 서비스 미연동';
     $('btnReset').disabled=S.liveMode;
-    $('chartHint').textContent=S.liveMode?'최근 60개 샘플 · 실제 수집값':'최근 60개 샘플 · 1초 간격 (Mock)';
+    $('chartHint').textContent=S.liveMode?'최근 표시 값 · Prometheus 수집 주기와 별개':'최근 60개 샘플 · 1초 간격 (Mock)';
     renderControl();
   }
   async function sendCommand(url,label,sc,fault){
-    if(!confirm(label+' 명령을 테스트 대상에 전송할까요?'))return;
+    const auth=window.cncFaultAuth;
+    if(!auth?.authorized)return;
     S.pending=true;renderControl();
     try{
-      const res=await fetch(url,{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({scenarioId:sc.id,faultId:fault.id}),signal:AbortSignal.timeout(5000)});
-      if(!res.ok)throw new Error('HTTP '+res.status);
+      const res=await auth.request(url,{
+        method:'POST',
+        headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({scenarioId:sc.id,faultId:fault.id})
+      });
+      if(!res.ok){const e=await res.json().catch(()=>({}));throw new Error(e.detail||'HTTP '+res.status);}
       S.commandPending={scenarioId:sc.id,faultId:fault.id,label,until:Date.now()+15000};
       log({title:label+' 명령 수락',detail:'실제 장애/복구 상태는 다음 스냅샷에서 확인',level:'info'});
     }catch(e){log({title:'명령 전송 결과 미확인',detail:String(e.message||e),level:'err'});}
@@ -719,7 +909,7 @@ AIM.setConfig({
   brand:'AIM',brandSub:'CNC WearPoint · 통합 운영 관제',
   title:'AIM 통합 운영 모니터링',desc:'NHN Cloud · Kubernetes · CI/CD · MLOps · 장애 복구',
   topoTitle:'AIM 전체 인프라 토폴로지',
-  live:{stateUrl:'',intervalMs:2000},
+  live:{stateUrl:'/api/lb/state',intervalMs:2000},
   // 임시 시연 배치. 실연동 시 snapshot.podPlacements를 Kubernetes API로 채우세요.
   mockPodPlacements:{c1:['Envoy Gateway','Frontend','Keycloak'],c2:['Backend','Model Serving'],c3:['Prometheus','Alertmanager','Grafana'],c4:['CoreDNS','IoT Recovery','MLflow','MySQL']},
 
@@ -731,10 +921,9 @@ AIM.setConfig({
   nodes:[
     {id:'user',zone:'net',col:0,row:0,name:'사용자',sub:'WearPoint Web'},
     {id:'dev',zone:'net',col:1,row:0,name:'개발자 / 운영자',sub:'Git Push · 관리 접근'},
-    {id:'lb',zone:'net',col:0,row:1,name:'LB Primary',sub:'Nginx · server-lb',label:'Active'},
-    {id:'lb-b',zone:'net',col:1,row:1,name:'LB Secondary',sub:'HA 예비 VM',state:'standby',label:'대기 · 목표',plan:true,desc:'이중화 방식은 팀 테스트 후 확정'},
+    {id:'lb',zone:'net',col:0,row:1,name:'LB Primary',sub:'AZ-A · Nginx/Keepalived',label:'Active'},
+    {id:'lb-b',zone:'net',col:1,row:1,name:'LB Secondary',sub:'AZ-B · Nginx/Keepalived',state:'standby',label:'Standby',desc:'VIP 10.10.1.200 · VRRP Active-Standby'},
     {id:'vpn',zone:'net',col:1,row:2,name:'WireGuard VPN',sub:'관리망 접근'},
-    {id:'vpn-b',zone:'net',col:0,row:5,name:'VPN Secondary',sub:'예비 VPN',state:'standby',label:'대기'},
     {id:'dns-a',zone:'net',col:0,row:2,name:'DNS Primary',sub:'*.aim.internal',label:'Primary'},
     {id:'dns-b',zone:'net',col:0,row:3,name:'DNS Secondary',sub:'예비 DNS',state:'standby',label:'대기 · 목표',plan:true,desc:'리졸버 전환 및 영역 동기화 검증 예정'},
     {id:'iot',zone:'net',col:1,row:3,name:'IoT Gateway',sub:'server-iot · 센서'},
@@ -816,7 +1005,6 @@ AIM.setConfig({
     {from:'nhnapi',to:'iot',kind:'hidden',text:'VM Start'},
     // Access and redundant resolver paths; implementation-specific details unverified.
     {from:'dev',to:'vpn'},
-    {from:'vpn',to:'vpn-b',kind:'standby'},
     {from:'dev',to:'gitea'},
     {from:'vpn',to:'gitea',kind:'standby'},
     {from:'vpn',to:'dns-a'},
@@ -834,10 +1022,10 @@ AIM.setConfig({
     {from:'cp',to:'c4',kind:'standby'}
   ],
   metrics:[
-    {id:'latency',label:'서비스 응답 지연',unit:'ms',base:90,jitter:8,min:0,note:'Mock SLO < 200ms',bad:v=>v>200,chart:true,chartMax:300,color:'#60a5fa'},
-    {id:'rps',label:'서비스 요청 처리량',unit:'req/s',base:120,jitter:4,min:0,note:'Mock 부하',bad:v=>v<100,chart:true,chartMax:140},
-    {id:'pods',label:'준비된 파드',unit:'',base:12,min:0,note:'Mock Ready Pods',bad:v=>v<11.5},
-    {id:'nodes',label:'준비된 노드',unit:'',base:5,min:0,note:'Control 1 · Worker 4 (Mock)',bad:v=>v<4.5}
+    {id:'latency',label:'서비스 Probe 소요 시간',unit:'ms',base:90,jitter:8,min:0,note:'HTTPS probe_duration_seconds',bad:v=>v>200,chart:true,chartMax:300,color:'#215db6'},
+    {id:'rps',label:'서비스 요청 처리량',unit:'req/s',base:120,jitter:4,min:0,note:'미연동',bad:v=>v<100,chart:true,chartMax:140},
+    {id:'pods',label:'준비된 파드',unit:'',base:12,min:0,note:'미연동',bad:v=>v<11.5},
+    {id:'nodes',label:'준비된 노드',unit:'',base:5,min:0,note:'미연동',bad:v=>v<4.5}
   ],
   ambient:[{title:'Mock 헬스체크',detail:'LB → Envoy Gateway · 200 OK'},{title:'Mock DNS 확인',detail:'내부 도메인 정상 조회'},{title:'Mock GitOps 상태',detail:'Synced / Healthy'}]
 });
@@ -845,15 +1033,15 @@ AIM.setConfig({
 <script>
 /* 기존 s4 = LB. 서비스 failover와 주 VM 원복은 분리. */
 AIM.registerScenario({
-  id:'s4',tab:'2. LB 고가용성',title:'Load Balancer 고가용성',status:'HA 구성 테스트 중 · Mock',
-  desc:'Primary LB 장애 시 Secondary LB로 전환해 동일 서비스 진입점을 유지하는 목표 시연입니다. 실제 전환 방식은 팀 검증 후 확정합니다.',
+  id:'s4',tab:'2. LB 고가용성',title:'Load Balancer 고가용성',status:'실측 조회 · 자동 복구 / 수동 Failback',
+  desc:'Prometheus 실측 상태로 A VM 정지, VIP 자동 전환, A 자동 기동, 마지막 수동 Failback을 검증합니다.',
   focus:['user','lb','lb-b','envoy','front','backend','monitor'],
   metrics:[
-    {id:'s4_http',label:'HTTP 성공률',unit:'%',base:100,min:0,max:100,note:'Mock',bad:v=>v<99,chart:true,chartMax:100},
-    {id:'s4_failover',label:'최근 전환 시간',unit:'s',base:0,min:0,note:'시연 시간',chart:true,chartMax:10}
+    {id:'s4_http',label:'서비스 Probe 성공률',unit:'%',base:100,min:0,max:100,note:'최근 5분 Probe 기준',bad:v=>v<99,chart:true,chartMax:100},
+    {id:'s4_failover',label:'최근 전환 시간',unit:'s',base:0,min:0,note:'미연동 · 별도 측정 필요',chart:true,chartMax:10}
   ],
-  faults:[{id:'lb-down',label:'Primary LB VM 정지',desc:'장애 감지 → Secondary Active 전환 → 서비스 확인 → 주 리소스 복원(수동).',injectUrl:'',recoverUrl:'',waitLabel:'서비스 복구 · HA 복원 대기',recoverLabel:'이중화 복원',
-    steps:[['장애 감지','Primary 헬스체크 실패'],['영향 분석','동일 진입점 요청 실패율 확인'],['자동 전환','Secondary Active 전환'],['복구 검증','HTTP 성공 및 예비 자원 복원']],
+  faults:[{id:'lb-down',label:'Primary LB VM 정지',desc:'장애 생성은 A VM을 실제 정지하고 자동 기동까지 진행합니다. A Standby 확인 후 수동 Failback만 실행합니다.',injectUrl:'/api/lb/inject',recoverUrl:'/api/lb/failback',waitLabel:'자동 복구 완료 · 수동 원복 대기',recoverLabel:'수동 Failback',serviceRestoredOnWait:true,
+    steps:[['A VM 정지','NHN Compute API'],['자동 전환','B VIP 및 서비스 정상 확인'],['A VM 자동 복구','NHN API 기동 · A Standby 확인'],['수동 Failback','운영자 승인 · A VIP 원복 확인']],
     inject:[
       {t:0,step:1,level:'err',log:{title:'Primary LB 장애',detail:'Mock · HTTP Probe 실패'},nodes:{lb:{state:'fault',label:'DOWN'}},edges:{'user>lb':'fault','lb>envoy':'fault'},metrics:{s4_http:20,rps:25,latency:350},banner:'장애 감지 · Primary LB 응답 실패'},
       {t:2,step:2,level:'warn',log:{title:'공개 서비스 경로 영향',detail:'연결 실패 / 요청 감소'},nodes:{envoy:{state:'impact',label:'유입 감소'},front:{state:'impact',label:'외부 접근 영향'}}},
@@ -872,192 +1060,25 @@ AIM.registerScenario({
 AIM.registerScenario({
   id:'s1',tab:'3. DNS 고가용성',title:'DNS 서버 고가용성',status:'DNS 전환 테스트 중 · Mock',
   desc:'주 DNS 장애 이후 예비 DNS로 조회 경로가 전환되는 상황을 시연합니다. 실제 전환·복제 설정은 팀 결과를 반영할 예정입니다.',
-  focus:['vpn','vpn-b','dns-a','dns-b','coredns','gitea'],
+  focus:['vpn','dns-a','dns-b','coredns','jenkins','gitea'],
   metrics:[
     {id:'s1_ok',label:'DNS 질의 성공률',unit:'%',base:100,min:0,max:100,note:'Mock',bad:v=>v<99,chart:true,chartMax:100},
     {id:'s1_latency',label:'DNS 질의 지연',unit:'ms',base:3,jitter:.4,min:0,note:'Mock',bad:v=>v>100,chart:true,chartMax:150}
   ],
-  faults:[{id:'down',label:'Primary DNS 응답 중단',desc:'Primary 무응답 → 예비 DNS 정상 질의 → 서비스 유지 → DNS 이중화 복원.',injectUrl:'',recoverUrl:'',waitLabel:'조회 복구 · HA 복원 대기',recoverLabel:'DNS 이중화 복원',
+  faults:[{id:'down',label:'Primary DNS 서버 정지',desc:'Primary 무응답 → 예비 DNS 정상 질의 → 서비스 유지 → DNS 이중화 복원.',injectUrl:'',recoverUrl:'',waitLabel:'조회 복구 · HA 복원 대기',recoverLabel:'DNS 이중화 복원',
     steps:[['장애 감지','DNS Probe 실패'],['영향 분석','내부 도메인 조회 지연'],['자동 전환','Secondary DNS 조회'],['복구 검증','정상 조회 및 복제 확인']],
     inject:[
-      {t:0,step:1,level:'err',log:{title:'Primary DNS 응답 없음',detail:'Mock · DNS Probe 실패'},nodes:{'dns-a':{state:'fault',label:'응답 없음'}},edges:{'vpn>dns-a':'fault','coredns>dns-a':'fault','backend>coredns':'impact'},metrics:{s1_ok:0,s1_latency:160},banner:'장애 감지 · Primary DNS 질의 실패'},
-      {t:2,step:2,level:'warn',log:{title:'내부 이름 해석 영향',detail:'Mock · 일부 서비스 도메인 조회 지연'},nodes:{coredns:{state:'impact',label:'전달 지연'}}},
-      {t:4,step:3,level:'info',log:{title:'예비 DNS 조회 전환',detail:'Mock · 클라이언트/리졸버 예비 경로 사용'},nodes:{'dns-b':{state:'recover',label:'조회 전환'}},edges:{'vpn>dns-b':'recover','coredns>dns-b':'recover','backend>coredns':'recover'},banner:'자동 전환 · Secondary DNS 질의 성공 확인 중'},
-      {t:7,step:4,level:'ok',log:{title:'내부 도메인 정상 해석',detail:'Mock · DNS 질의 및 내부 서비스 접근 성공'},nodes:{'dns-b':{state:'ok',label:'응답 정상'},coredns:null},edges:{'vpn>dns-b':'active','coredns>dns-b':'active','backend>coredns':'active'},metrics:{s1_ok:100,s1_latency:4},banner:'서비스 복구 완료 · Secondary DNS 응답 정상 / Primary 응답 없음'}
+      {t:0,step:1,level:'err',log:{title:'Primary DNS 응답 없음',detail:'Mock · DNS Probe 실패'},nodes:{'dns-a':{state:'fault',label:'DOWN'}},edges:{'vpn>dns-a':'fault','coredns>dns-a':'fault','jenkins>dns-a':'fault','backend>coredns':'impact'},metrics:{s1_ok:0,s1_latency:160},banner:'장애 감지 · Primary DNS 질의 실패'},
+      {t:2,step:2,level:'warn',log:{title:'내부 이름 해석 영향',detail:'Mock · 일부 서비스 도메인 조회 지연'},nodes:{jenkins:{state:'impact',label:'이름 조회 지연'},coredns:{state:'impact',label:'전달 지연'}}},
+      {t:4,step:3,level:'info',log:{title:'예비 DNS 조회 전환',detail:'Mock · 클라이언트/리졸버 예비 경로 사용'},nodes:{'dns-b':{state:'recover',label:'조회 전환'}},edges:{'vpn>dns-b':'recover','coredns>dns-b':'recover','jenkins>dns-b':'recover','backend>coredns':'recover'},banner:'자동 전환 · Secondary DNS 질의 성공 확인 중'},
+      {t:7,step:4,level:'ok',log:{title:'내부 도메인 정상 해석',detail:'Mock · DNS 질의 및 내부 서비스 접근 성공'},nodes:{'dns-b':{state:'ok',label:'응답 정상'},jenkins:null,coredns:null},edges:{'vpn>dns-b':'active','coredns>dns-b':'active','jenkins>dns-b':'active','backend>coredns':'active'},metrics:{s1_ok:100,s1_latency:4},banner:'서비스 복구 완료 · Secondary DNS 응답 정상 / Primary DOWN'}
     ],
     recover:[
-      {t:0,step:4,level:'info',log:{title:'Primary DNS 복원',detail:'Mock · 응답 중단 해제 및 정상 조회 확인'},nodes:{'dns-a':{state:'recover',label:'정상 복귀 확인 중'}},edges:{'dns-a>dns-b':'recover'},banner:'이중화 복원 · 주 DNS와 예비 DNS 정상 응답 확인'},
+      {t:0,step:4,level:'info',log:{title:'Primary DNS 복원',detail:'Mock · DNS 서비스 재기동 및 영역 동기화 확인'},nodes:{'dns-a':{state:'recover',label:'복제 확인'}},edges:{'dns-a>dns-b':'recover'},banner:'이중화 복원 · 주 DNS와 예비 DNS 정상 응답 확인'},
       {t:4,level:'ok',log:{title:'DNS 이중화 복원 완료',detail:'Mock · 주/예비 질의 성공'},nodes:{'dns-a':null,'dns-b':null},metrics:{s1_ok:100,s1_latency:3}}
     ],doneBanner:'복구 완료 · DNS 질의 및 이중화 정상 (Mock)'
   }]
 });
-/* ---------- DNS 실제 연동 (이 시나리오에만 적용) ----------
- * 관제 서버에서 열면 /api/state, 팀 사이트에서 열면 백엔드가 전달하는 /api/dns/state 를 읽는다. 둘 다 없으면 위의 Mock 시연 그대로다.
- * /api/dns/state 는 조회 전용(read_only)이다. 장애 생성은 보내지 않고, 다른 곳에서 시작한 실제 장애를 화면이 따라간다.
- * 공통 코드와 다른 시나리오는 바꾸지 않는다. 'Primary DNS 응답 중단'를 골랐을 때만 실제 명령을 보낸다.
- */
-(function(){
-  const KEY='s1/down',$=id=>document.getElementById(id),api=()=>AIM.api;
-  /* 이 화면은 DNS 시나리오만 보여 준다. 선택 칸은 공통 코드가 쓰므로 숨겨 두고 값만 DNS로 정한다. */
-  document.addEventListener('DOMContentLoaded',()=>{$('faultSel').value=KEY;$('faultSel').dispatchEvent(new Event('change'));});
-  if(!/^https?:$/.test(location.protocol))return;
-  const sc=AIM.scenarios.find(s=>s.id==='s1'),F=sc.faults.find(f=>f.id==='down'),END={t:Infinity};
-  let link='check',raw=null,fails=0,phase='',seen=false,startedAt=0,busy=false,pass=false,idle='',last={},hint=null,src='/api/state';
-  const TEAM='/api/dns/state',ro=()=>!!(raw&&raw.read_only);
-
-  /* 시연 단계는 정해진 시간이 아니라 관제가 알려 준 실제 상태에 맞춰 한 칸씩 넣는다. */
-  const add=(list,ev,end)=>list.splice(list.length-1,end?1:0,{t:0,...ev});
-  function arm(){
-    F.inject=[{t:0,step:1,level:'err',log:{title:'Primary DNS 장애 생성',detail:'실제 연동 · DNS 질의 차단 시작'},banner:'장애 생성 · 주 DNS 응답 중단 확인 중',fn(){phase='inject';}},END];
-    F.recover=[{t:0,step:4,level:'info',log:{title:'차단 해제',detail:'주 DNS가 다시 답하는지 확인'},banner:'정상 복귀 확인 중 · 주 DNS에 직접 조회합니다.',fn(){phase='recover';}},END];
-  }
-  function goLive(){
-    link='live';arm();
-    Object.assign(F,{auto:false,serviceRestoredOnWait:true,waitLabel:'예비 DNS로 서비스 유지',recoverLabel:'바로 복구',doneLabel:'정상 복귀 확인',doneLog:'주 DNS 정상 복귀 확인',
-      desc:ro()?'실제 상태: 주 DNS가 응답을 멈추면 예비 DNS가 이어받고, 다시 답하면 정상 복귀를 확인합니다.'
-        :'실제 연동: 주 DNS의 응답을 잠시 멈춥니다(운영에 영향). 예비 DNS가 이어받고, 시간이 지나면 차단이 자동으로 풀립니다.'});
-    sc.metrics.forEach(m=>{m.note='관제 실측';m.jitter=0;});
-    sc.metrics.find(m=>m.id==='s1_latency').digits=1;
-    $('faultSel').dispatchEvent(new Event('change'));
-  }
-
-  /* 화면에 보이는 값과 다를 때만 바꾼다 (다시 그리기를 줄이고, 다른 시연이 끝난 뒤에도 실제 값으로 돌아오게). */
-  function node(id,want){
-    const g=document.querySelector(`.node[data-id="${id}"]`);if(!g)return;
-    const n=AIM.config.nodes.find(x=>x.id===id),st=n.state||'ok',w=want||{state:st,label:n.label||{ok:'정상',standby:'대기'}[st]};
-    if(!g.classList.contains(w.state)||g.querySelector('.l').textContent!==w.label)api().setNode(id,want);
-  }
-  function edge(id,want){
-    const [a,b]=id.split('>'),p=document.querySelector(`.edge[data-from="${a}"][data-to="${b}"]`);if(!p)return;
-    const e=AIM.config.edges.find(x=>x.from===a&&x.to===b);
-    if(!p.classList.contains(want||e.kind||'active'))api().setEdge(id,want);
-  }
-  function read(s){
-    const P=s.probes||[],tot=P.length||7,L=s.last||{},SB=s.standby||{},O=s.outage||null;
-    const ok=P.filter(p=>p.ok).length,any=P.filter(p=>p.ok||p.sb_ok).length;
-    const age=L.t!=null&&s.now!=null?Math.round(s.now-L.t):0;
-    return {tot,ok,any,L,SB,O,stale:age>=20,age,down:!!P.length&&ok===0,sbOk:!!SB.ok,run:!!(O&&O.running),
-      cut:!!(O&&O.running&&O.phase==='cut'&&O.left_sec>0)};
-  }
-  function why(v){
-    return !v.O?'관제에서 DNS 장애 시연이 꺼져 있습니다.':v.stale?'관제 값이 오래되어 지금 상태를 알 수 없습니다.':v.run?'이미 다른 화면에서 DNS 장애 시연이 진행 중입니다.'
-      :!v.sbOk?'예비 DNS가 답하지 않아 시작할 수 없습니다.':v.ok<v.tot?`주 DNS가 정상이 아니라 시작할 수 없습니다. (조회 ${v.ok}/${v.tot})`
-      :raw.state!=='NORMAL'||raw.learning?'관제가 다른 작업을 처리 중입니다. 잠시 뒤 다시 눌러 주세요.':'';
-  }
-  function paint(v){
-    const lost=link==='lost',unk={state:'unknown',label:lost?'관제 연결 끊김':'확인 불가'},off=lost||v.stale;
-    node('dns-a',off?unk:v.down?{state:'fault',label:`응답 없음 · 0/${v.tot}`}:v.run&&!v.cut?{state:'recover',label:'정상 복귀 확인 중'}
-      :v.ok<v.tot?{state:'impact',label:`응답 저하 · ${v.ok}/${v.tot}`}:{state:'ok',label:`Primary · 조회 ${v.ok}/${v.tot}`});
-    node('dns-b',off?unk:!v.sbOk?{state:'fault',label:'응답 없음'}:v.down?{state:'recover',label:`대신 응답 · 조회 ${v.SB.probe_ok}`}:{state:'standby',label:`대기 · 조회 ${v.SB.probe_ok}`});
-    const imp=!off&&v.any<v.tot;
-    node('vpn',imp?{state:'impact',label:`이름 조회 ${v.any}/${v.tot}`}:null);
-    node('coredns',imp?{state:'impact',label:'이름 조회 영향'}:null);
-    const bad=!off&&v.down?'fault':null,alt=!off&&v.down&&v.sbOk?'recover':null;
-    edge('vpn>dns-a',bad);edge('coredns>dns-a',bad);edge('vpn>dns-b',alt);edge('coredns>dns-b',alt);edge('dns-a>dns-b',!off&&!v.sbOk?'fault':null);
-    if(off)return;
-    api().setMetric('s1_ok',Math.round(v.any/v.tot*100));
-    const ms=v.down?v.SB.probe_ms:v.L.probe_ms;if(Number.isFinite(ms))api().setMetric('s1_latency',ms);
-  }
-  /* 조회 전용 화면: 다른 곳에서 시작한 실제 장애를 같은 단계로 보여 준다. 명령은 보내지 않는다. */
-  function follow(v){
-    if(!v.cut||['inject','wait','recover'].includes(phase))return;
-    arm();last.hit=false;seen=true;startedAt=Date.now();
-    if($('btnInject').disabled)press('btnReset');
-    press('btnInject');
-  }
-  function flow(v){
-    if(v.run)seen=true;
-    const over=seen?!v.cut:Date.now()-startedAt>8000;      // 명령 직전에 읽은 옛 상태를 '끝남'으로 보지 않는다
-    if(phase==='inject'){
-      if(v.down&&!last.hit){last.hit=true;add(F.inject,{step:2,level:'warn',log:{title:'Primary DNS 응답 없음',detail:`내부 이름 조회 0/${v.tot}`},banner:'장애 감지 · 주 DNS가 답하지 않습니다.'});}
-      else if(last.hit&&v.sbOk||over){phase='wait';add(F.inject,last.hit?{step:3,level:'info',log:{title:'예비 DNS 응답 확인',detail:`이름 조회 ${v.SB.probe_ok} · 서비스 유지`}}:{step:3,level:'info'},true);}
-    }else if(phase==='wait'){
-      if(!over)api().setBanner(`주 DNS 응답 중단 (자동 해제까지 ${v.O.left_sec}초) · `+(v.sbOk?'예비 DNS가 이어받아 이름 조회가 계속됩니다.':'예비 DNS도 답하지 않습니다.'));
-      else press('btnRecover');
-    }else if(phase==='recover'){
-      if(!v.run&&v.ok===v.tot){
-        const im=(v.O&&v.O.impact)||{},f=im.ha_sec!=null?` · 두 DNS를 쓰는 곳의 조회 실패 ${im.ha_sec}초`:'';
-        F.doneBanner=`정상 복귀 확인 · 주 DNS 조회 ${v.ok}/${v.tot}`+f;phase='done';add(F.recover,{},true);
-      }else if(!v.run)api().setBanner(`주 DNS가 아직 전부 답하지 않습니다 (${v.ok}/${v.tot}) · 담당자 확인 필요`);
-    }
-  }
-  /* 시연 중이 아닐 때의 안내. 아래 문구와 로그는 DNS 장애를 고른 화면에만 보인다 (문구 칸은 세 시나리오가 함께 쓴다).
-   * DNS 칸의 색과 선은 paint()가 어느 화면에서든 실제 상태로 그린다. */
-  function watch(v){
-    const mine=['inject','wait','recover'].includes(phase),on=$('faultSel').value===KEY,now=$('banner').textContent;
-    if(on&&last.down!==undefined&&!mine&&!v.stale){
-      if(v.down&&!last.down)api().log({title:'Primary DNS 응답 없음',detail:v.run?'다른 화면에서 시작한 장애 시연':'실제 상태 · 시연 아님',level:'err'});
-      if(!v.down&&last.down)api().log({title:'Primary DNS 응답 회복',detail:`이름 조회 ${v.ok}/${v.tot}`,level:'ok'});
-      if(v.sbOk!==last.sbOk)api().log({title:v.sbOk?'예비 DNS 응답 회복':'예비 DNS 응답 없음',detail:'실제 상태',level:v.sbOk?'ok':'err'});
-    }
-    last.down=v.down;last.sbOk=v.sbOk;
-    if(mine||$('faultSel').disabled)return;               // 어느 시연이든 진행 중이면 그 시연의 문구를 둔다
-    if(!on){if(now===idle||now===F.doneBanner)api().setBanner(null);return;}
-    const all=`${v.tot}/${v.tot}`,sb=v.SB.probe_ok;
-    const bad=link==='lost'?'DNS 관제 연결 끊김 · DNS의 지금 상태를 알 수 없습니다.':v.stale?`DNS 관제 값이 ${v.age}초째 새로 들어오지 않습니다.`
-      :v.down?'주 DNS 응답 없음 · '+(v.sbOk?'예비 DNS가 이어받아 이름 조회가 계속됩니다.':'예비 DNS도 답하지 않습니다.'):!v.sbOk?'예비 DNS 응답 없음 · 이름 조회는 주 DNS가 계속 답합니다.':null;
-    if(!bad&&now===F.doneBanner)return;                   // 방금 끝난 시연의 결과는 남겨 둔다
-    idle=bad||(v.ok===v.tot&&sb===all?'DNS 실제 연동 중 · 주 DNS와 예비 DNS 모두 정상':`DNS 실제 연동 중 · 주 DNS 조회 ${v.ok}/${v.tot} · 예비 DNS 조회 ${sb}`);
-    if(now!==idle)api().setBanner(idle);
-  }
-  function panel(){
-    hint=hint||[$('controlMode').textContent,$('controlHint').textContent];
-    const on=link!=='mock'&&link!=='check'&&$('faultSel').value===KEY;
-    $('controlMode').textContent=on?(link==='live'?'LIVE':'OFFLINE'):hint[0];
-    $('controlHint').textContent=on&&ro()?'실제 상태 조회 전용 · 장애 생성은 관리자 권한 연결 후 사용합니다.':on?`실제 연동 · 누르면 주 DNS가 실제로 ${(raw&&raw.outage&&raw.outage.cut_sec)||15}초 동안 답하지 않습니다.`:hint[1];
-  }
-
-  function press(id){if($('faultSel').value!==KEY){$('faultSel').value=KEY;$('faultSel').dispatchEvent(new Event('change'));}if($(id).disabled)return false;pass=true;$(id).click();pass=false;return true;}
-  function act(name){
-    let op=localStorage.getItem('aim_op');if(!op){op='web-'+Math.random().toString(36).slice(2,6);localStorage.setItem('aim_op',op);}
-    return fetch('/api/'+name,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({operator:op,code:(raw||{}).approve_code||''}),signal:AbortSignal.timeout(15000)})
-      .then(r=>r.json()).catch(()=>({ok:false,error:'관제의 답을 받지 못했습니다. DNS 상태를 확인하세요.'}));
-  }
-  document.addEventListener('click',async e=>{
-    const b=e.target.closest&&e.target.closest('#btnInject,#btnRecover,#btnReset');
-    if(!b||b.disabled||pass||link==='mock')return;
-    if(b.id==='btnReset'){phase='';return;}
-    if(ro()){e.stopImmediatePropagation();alert('이 화면은 실제 DNS 상태를 조회만 합니다. 장애 생성과 복구는 할 수 없습니다.');return;}
-    if(b.id==='btnInject'){
-      if($('faultSel').value!==KEY){phase='';return;}       // 다른 장애는 원래 Mock 시연 그대로
-      e.stopImmediatePropagation();if(busy)return;
-      const no=link==='check'?'DNS 관제 연결을 확인하는 중입니다. 잠시 뒤 다시 눌러 주세요.':link==='lost'?'DNS 관제와 연결이 끊겨 시작할 수 없습니다.':why(read(raw));
-      if(no){alert(no);return;}
-      busy=true;const r=await act('outage_test');busy=false;
-      if(!r.ok){api().log({title:'DNS 장애 생성 안 됨',detail:String(r.error||'이유 미확인'),level:'err'});return;}
-      arm();last.hit=false;seen=false;startedAt=Date.now();press('btnInject');
-    }else if(phase==='wait'){
-      e.stopImmediatePropagation();if(busy)return;
-      busy=true;const r=await act('outage_stop');busy=false;
-      if(!r.ok)api().log({title:'바로 복구 안 됨',detail:String(r.error||'이유 미확인')+' · 시간이 지나면 자동으로 풀립니다.',level:'warn'});
-    }
-  },true);
-
-  async function poll(){
-    try{
-      const res=await fetch(src,{cache:'no-store',signal:AbortSignal.timeout(4000)});
-      if(link==='check'&&res.status>=400&&res.status<500){if(src!==TEAM){src=TEAM;poll();}else link='mock';return;}
-      if(!res.ok)throw 0;
-      const s=await res.json();
-      if(!(s&&s.state&&s.last&&'outage' in s&&Array.isArray(s.probes))){if(link==='check'){link='mock';return;}throw 0;}
-      raw=s;fails=0;
-      if(link==='check')goLive();
-      link='live';
-    }catch(_){
-      if(++fails>=3){if(link==='check'){link='mock';return;}link='lost';}
-    }
-    if(raw){
-      const v=read(raw);paint(v);
-      if(link==='live'&&!fails){if(ro())follow(v);flow(v);}
-      else if(link==='lost'&&['inject','wait','recover'].includes(phase))api().setBanner('DNS 관제 연결 끊김 · 차단은 시간이 지나면 주 DNS에서 스스로 풀립니다.');
-      watch(v);panel();
-    }
-    setTimeout(poll,1000);
-  }
-  document.addEventListener('DOMContentLoaded',()=>{$('faultSel').addEventListener('change',()=>{if(raw){panel();watch(read(raw));}});
-    setInterval(()=>{if(raw&&link!=='mock')paint(read(raw));},200);   // 다른 시연이 칸을 초기화해도 실제 값으로 바로 돌아온다
-    poll();});
-})();
 </script>
 <script>
 /* s6 — two-stage recovery: automatic workload recovery and operator-approved VM restart. Mock timings/placements. */
@@ -1100,28 +1121,29 @@ AIM.views={
     W:1392,H:760,
     zones:[
       ['access','NETWORK · LB 이중화',16,16,344,352,['user','lb','lb-b']],
-      ['dns','NETWORK · DNS 이중화',16,392,344,352,['vpn','vpn-b','dns-a','dns-b']],
+      ['dns','NETWORK · DNS 이중화',16,392,344,352,['vpn','jenkins','dns-a','dns-b']],
       ['compute','KUBERNETES · 서비스 워크로드 및 Node 관리',400,16,976,728,['envoy','front','backend','serving','coredns','cp','c1','c2','c3','c4'],'Pod 배치는 Mock · 이름 조회 및 워크로드 관리 연결은 논리 경로']
     ],
     nodes:[
       ['user',40,64,296],['lb',40,168,296],['lb-b',40,264,296],
       ['envoy',424,96,208],['front',664,96,208],['backend',904,96,208],['serving',1144,96,208],
-      ['vpn',48,440,128],['vpn-b',200,440,136],['dns-a',48,552,288],['dns-b',48,656,288],
+      ['vpn',48,440,128],['jenkins',200,440,136],['dns-a',48,552,288],['dns-b',48,656,288],
       ['coredns',424,272,224],['cp',688,272,664],
       ['c1',424,424,440,88],['c2',896,424,456,88],['c3',424,584,440,88],['c4',896,584,456,88]
     ],
-    subs:{envoy:'Gateway API · HTTPRoute',front:'Web UI · API Proxy',serving:'ONNX · 공구 마모 추론',vpn:'관리망 접근',coredns:'클러스터 이름 해석',cp:'Node Controller · Scheduler · ReplicaSet'},
+    subs:{envoy:'Gateway API · HTTPRoute',front:'Web UI · API Proxy',serving:'ONNX · 공구 마모 추론',vpn:'관리망 접근',jenkins:'CI 서버 · DNS 조회',coredns:'클러스터 이름 해석',cp:'Node Controller · Scheduler · ReplicaSet'},
     edges:[
       {from:'user',to:'lb',route:[[160,144],[160,168]]},
       {from:'user',to:'lb-b',route:[[40,104],[24,104],[24,304],[40,304]] ,ref:'user>lb-b'},
-      {from:'lb',to:'envoy',ref:'lb>envoy',route:[[336,208],[376,208],[376,120],[424,120]]},
-      {from:'lb-b',to:'envoy',ref:'lb-b>envoy',route:[[336,304],[384,304],[384,152],[424,152]]},
+      {from:'lb',to:'envoy',ref:'lb>envoy',text:'HTTPS :30336',route:[[336,208],[376,208],[376,120],[424,120]]},
+      {from:'lb-b',to:'envoy',ref:'lb-b>envoy',text:'HTTPS :30336',route:[[336,304],[384,304],[384,152],[424,152]]},
       {from:'envoy',to:'front',ref:'envoy>front',route:[[632,136],[664,136]]},
       {from:'front',to:'backend',ref:'front>backend',route:[[872,136],[904,136]]},
       {from:'backend',to:'serving',ref:'backend>serving',route:[[1112,136],[1144,136]]},
       {from:'vpn',to:'dns-a',ref:'vpn>dns-a',route:[[104,520],[104,552]]},
       {from:'vpn',to:'dns-b',ref:'vpn>dns-b',route:[[48,480],[40,480],[40,688],[48,688]]},
-      {from:'vpn',to:'vpn-b',ref:'vpn>vpn-b',route:[[176,480],[200,480]]},
+      {from:'jenkins',to:'dns-a',ref:'jenkins>dns-a',showIdle:true,route:[[264,520],[264,552]]},
+      {from:'jenkins',to:'dns-b',ref:'jenkins>dns-b',showIdle:true,route:[[264,440],[264,432],[24,432],[24,712],[48,712]]},
       {from:'dns-a',to:'dns-b',ref:'dns-a>dns-b',route:[[184,632],[184,656]]},
       {from:'coredns',to:'dns-a',ref:'coredns>dns-a',route:[[424,312],[376,312],[376,576],[336,576]]},
       {from:'coredns',to:'dns-b',ref:'coredns>dns-b',route:[[424,336],[392,336],[392,680],[336,680]]},
@@ -1135,5 +1157,6 @@ AIM.views={
   }
 };
 </script>
+<script type="module" src="/src/processFaultAuth.js"></script>
 </body>
 </html>

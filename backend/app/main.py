@@ -11,6 +11,7 @@ from contextlib import asynccontextmanager
 from app.api.routers.monitoring_alerts import router as monitoring_alerts_router
 from app.api.routers.historical_reinfer import router as historical_reinfer_router
 from app.services.monitoring_alerts import run_alert_worker
+from app.services.wear_alert_mail import run_wear_alert_mail_worker
 from app.api.routers.monitoring import router as monitoring_router
 from app.api.routers.monitoring_inference import router as monitoring_inference_router
 from app.services.monitoring_inference_queue import run_inference_worker
@@ -22,6 +23,7 @@ from app.api.routers.measurements import router as measurements_router
 from app.api.routers.dataset_registration import router as dataset_registration_router
 from app.api.routers.iot_batches import router as iot_batches_router
 from app.api.routers.iot_fault_demo import router as iot_fault_demo_router
+from app.api.routers.lb_fault_demo import router as lb_fault_demo_router
 from app.api.routers.auto_prediction import router as auto_prediction_router
 from app.api.routers.predictions import (
     router as predictions_router,
@@ -57,10 +59,14 @@ async def lifespan(app):
     retention_worker = asyncio.create_task(run_retention_worker(stop))  # [추가] 하루 한 번 오래된 기록 삭제
     if signup_notifier_enabled():  # [추가] SMTP·관리자 메일·Keycloak 설정이 모두 있을 때만 실행
         signup_notifier = asyncio.create_task(run_signup_notifier(stop))
+    mail_host = os.getenv("WEAR_ALERT_MAIL_HOST", "").strip()
+    wear_alert_mail = asyncio.create_task(run_wear_alert_mail_worker(stop, mail_host)) if mail_host else None
     try:
         yield
     finally:
         stop.set()
+        if wear_alert_mail is not None:
+            await wear_alert_mail
         await retention_worker  # [추가]
         if signup_notifier is not None:  # [추가]
             await signup_notifier
@@ -111,6 +117,7 @@ app.include_router(measurements_router)
 app.include_router(dataset_registration_router)
 app.include_router(iot_batches_router)
 app.include_router(iot_fault_demo_router)
+app.include_router(lb_fault_demo_router)
 app.include_router(mlops_fault_demo_router)
 app.include_router(dns_state_router)
 app.include_router(auto_prediction_router)

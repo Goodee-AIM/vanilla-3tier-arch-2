@@ -1,3 +1,4 @@
+import time
 import os
 from pathlib import Path
 
@@ -15,7 +16,7 @@ load_dotenv(
 )
 
 
-def get_connection():
+def _connect_once():
     """MySQL 연결을 생성합니다."""
 
     # 운영 환경에서는 SSL 인증을 기본으로 사용합니다.
@@ -68,9 +69,30 @@ def get_connection():
             "cnc_wearpoint",
         ),
         charset="utf8mb4",
-        connection_timeout=5,
+        connection_timeout=3,
         **ssl_options,
     )
+
+
+def get_connection():
+    """일시적인 DB 연결 오류에 대해 재연결합니다."""
+
+    retryable_errors = {
+        2002, 2003, 2005, 2006, 2013, 2055
+    }
+
+    for attempt in range(3):
+        try:
+            return _connect_once()
+
+        except mysql.connector.Error as exc:
+            if exc.errno not in retryable_errors:
+                raise
+
+            if attempt == 2:
+                raise
+
+            time.sleep(0.2 * (2 ** attempt))
 
 
 def check_connection():
