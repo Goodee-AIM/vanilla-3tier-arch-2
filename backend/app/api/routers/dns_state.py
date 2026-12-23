@@ -1,8 +1,8 @@
-"""DNS 이중화 화면(/dns.html)에 실제 상태를 전달하고, 승인 코드가 있는 요청만 관제의 장애 시연으로 넘긴다.
+"""DNS 이중화 화면(/dns.html)에 실제 상태를 전달하고, 관리자(aim-admin)의 장애 생성을 관제로 넘긴다.
 
 관제 서버의 응답에는 승인 코드와 내부 주소가 들어 있어 그대로 넘기지 않고 화면에 필요한 값만 고른다.
 환경 변수 DNS_MONITOR_URL이 없으면 꺼져 있고, 화면은 DEMO로 동작한다.
-장애 생성은 관제에 이미 있는 기능(outage_test, outage_stop)을 그대로 부른다. 승인 코드가 맞는지는 관제가 판단한다.
+장애 생성은 관제에 이미 있는 기능(outage_test, outage_stop)을 그대로 부른다. 관제의 승인 코드는 여기서만 읽어 쓰고 화면에는 보내지 않는다.
 """
 import json
 import os
@@ -11,8 +11,9 @@ import time
 from urllib.error import HTTPError
 from urllib.request import HTTPRedirectHandler, ProxyHandler, Request, build_opener
 
-from fastapi import APIRouter, HTTPException, Response
-from pydantic import BaseModel, Field
+from fastapi import APIRouter, Depends, HTTPException, Response
+
+from app.core.auth import require_admin
 
 router = APIRouter(prefix="/api/dns", tags=["DNS HA"])
 
@@ -97,38 +98,34 @@ def get_dns_state(response: Response):
     return data
 
 
-class Approval(BaseModel):
-    code: str = Field(min_length=1, max_length=64)
-
-
 def send(url, body):
     request = Request(url, data=json.dumps(body).encode(), headers={"Content-Type": "application/json"}, method="POST")
     with _opener.open(request, timeout=COMMAND_TIMEOUT_SEC) as res:
         return json.loads(res.read(MAX_BYTES))
 
 
-def command(name, approval):
-    """관제의 단추 하나를 대신 누른다. 한 번에 하나만 보낸다."""
+def command(name, user):
+    """관제의 단추 하나를 관리자 대신 누른다. 한 번에 하나만 보내고, 누른 사람은 관제 기록에 남는다."""
     url = os.getenv("DNS_MONITOR_URL", "")
     if not url:
         raise HTTPException(404, "DNS 관제 연동이 꺼져 있습니다.")
     if not _command_lock.acquire(blocking=False):
         raise HTTPException(429, "다른 요청을 처리 중입니다. 잠시 뒤 다시 눌러 주세요.")
     try:
-        result = send(url.rsplit("/", 1)[0] + "/" + name, {"operator": "team-site", "code": approval.code})
+        code = fetch(url)["approve_code"]
+        result = send(url.rsplit("/", 1)[0] + "/" + name, {"operator": user["username"] or user["id"], "code": code})
         return {"ok": bool(result.get("ok")), "error": result.get("error")}
     except HTTPError as exc:
-        if exc.code == 403:
-            raise HTTPException(403, "승인 코드가 맞지 않습니다.") from exc
         raise HTTPException(502, "DNS 관제가 요청을 처리하지 못했습니다.") from exc
-    except (OSError, ValueError, AttributeError) as exc:
+    except (OSError, ValueError, KeyError, TypeError, AttributeError) as exc:
         raise HTTPException(503, "DNS 관제의 답을 받지 못했습니다. DNS 상태를 먼저 확인해 주세요.") from exc
     finally:
         _command_lock.release()
 
 
 COMMAND_ERRORS = {
-    403: {"description": "승인 코드가 맞지 않음"},
+    401: {"description": "로그인하지 않음"},
+    403: {"description": "관리자(aim-admin)가 아님"},
     404: {"description": "연동이 꺼져 있음 (DNS_MONITOR_URL 없음)"},
     429: {"description": "다른 요청을 처리 중"},
     502: {"description": "관제가 요청을 처리하지 못함"},
@@ -137,10 +134,10 @@ COMMAND_ERRORS = {
 
 
 @router.post("/outage", responses=COMMAND_ERRORS)
-def start_dns_outage(approval: Approval):
-    return command("outage_test", approval)
+def start_dns_outage(user: dict = Depends(require_admin)):
+    return command("outage_test", user)
 
 
 @router.post("/outage/stop", responses=COMMAND_ERRORS)
-def stop_dns_outage(approval: Approval):
-    return command("outage_stop", approval)
+def stop_dns_outage(user: dict = Depends(require_admin)):
+    return command("outage_stop", user)

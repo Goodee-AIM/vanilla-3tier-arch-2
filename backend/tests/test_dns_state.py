@@ -7,6 +7,7 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from app.api.routers import dns_state
+from app.core.auth import get_current_user
 
 URL = "http://monitor.test/api/state"
 RAW = {
@@ -27,6 +28,17 @@ def client(monkeypatch):
     app = FastAPI()
     app.include_router(dns_state.router)
     return TestClient(app)
+
+
+def sign_in(client, *roles, username="admin.demo"):
+    user = {"id": "user-id", "username": username, "email": None, "roles": list(roles)}
+    client.app.dependency_overrides[get_current_user] = lambda: user
+
+
+@pytest.fixture
+def admin(client):
+    sign_in(client, "aim-admin")
+    return client
 
 
 def test_only_values_for_the_page_are_returned(client, monkeypatch):
@@ -52,56 +64,73 @@ def test_outage_feature_turned_off(client, monkeypatch):
     assert body["standby"] == {"ok": None, "probe_ok": None, "probe_ms": None}
 
 
-@pytest.mark.parametrize("path, name", [("/api/dns/outage", "outage_test"), ("/api/dns/outage/stop", "outage_stop")])
-def test_button_is_passed_to_the_monitor(client, monkeypatch, path, name):
+PATHS = ["/api/dns/outage", "/api/dns/outage/stop"]
+
+
+@pytest.mark.parametrize("path, name", list(zip(PATHS, ["outage_test", "outage_stop"])))
+@pytest.mark.parametrize("username, operator", [("admin.demo", "admin.demo"), (None, "user-id")])
+def test_admin_button_is_passed_to_the_monitor(client, monkeypatch, path, name, username, operator):
     sent = []
+    sign_in(client, "aim-admin", username=username)
+    monkeypatch.setattr(dns_state, "fetch", lambda url: RAW)
     monkeypatch.setattr(dns_state, "send", lambda url, body: sent.append((url, body)) or {"ok": True, "extra": "x"})
-    res = client.post(path, json={"code": "SECRET-CODE"})
+    res = client.post(path)
     assert res.status_code == 200
     assert res.json() == {"ok": True, "error": None}
-    assert sent == [(f"http://monitor.test/api/{name}", {"operator": "team-site", "code": "SECRET-CODE"})]
+    assert sent == [(f"http://monitor.test/api/{name}", {"operator": operator, "code": "SECRET-CODE"})]
 
 
-def test_reason_of_a_refusal_is_shown(client, monkeypatch):
-    monkeypatch.setattr(dns_state, "send", lambda url, body: {"ok": False, "error": "이미 진행 중"})
-    assert client.post("/api/dns/outage", json={"code": "x"}).json() == {"ok": False, "error": "이미 진행 중"}
-
-
-@pytest.mark.parametrize("body", [None, {}, {"code": ""}, {"code": "x" * 65}, {"code": 1}])
-def test_nothing_is_sent_without_a_code(client, monkeypatch, body):
+@pytest.mark.parametrize("path", PATHS)
+@pytest.mark.parametrize("roles, status", [(None, 401), ([], 403), (["aim-user"], 403), (["aim-pending", "aim-admin"], 403)])
+def test_only_admins_can_press_the_button(client, monkeypatch, path, roles, status):
+    monkeypatch.setattr(dns_state, "fetch", lambda url: pytest.fail("must not call the monitor"))
     monkeypatch.setattr(dns_state, "send", lambda url, body: pytest.fail("must not call the monitor"))
-    assert client.post("/api/dns/outage", json=body).status_code == 422
-    assert client.post("/api/dns/outage/stop", json=body).status_code == 422
+    if roles is not None:
+        sign_in(client, *roles)
+    assert client.post(path, json={"code": "SECRET-CODE"}).status_code == status
+
+
+def test_reason_of_a_refusal_is_shown(admin, monkeypatch):
+    monkeypatch.setattr(dns_state, "fetch", lambda url: RAW)
+    monkeypatch.setattr(dns_state, "send", lambda url, body: {"ok": False, "error": "이미 진행 중"})
+    assert admin.post("/api/dns/outage").json() == {"ok": False, "error": "이미 진행 중"}
 
 
 @pytest.mark.parametrize("error, status", [
-    (HTTPError("http://monitor.test", 403, "no", {}, None), 403),
+    (HTTPError("http://monitor.test", 403, "no", {}, None), 502),
     (HTTPError("http://monitor.test", 500, "no", {}, None), 502),
     (OSError("monitor.test refused"), 503),
     (json.JSONDecodeError("bad", "", 0), 503),
 ])
-def test_command_problem_without_details(client, monkeypatch, error, status):
+def test_command_problem_without_details(admin, monkeypatch, error, status):
     def send(url, body):
         raise error
+    monkeypatch.setattr(dns_state, "fetch", lambda url: RAW)
     monkeypatch.setattr(dns_state, "send", send)
     for _ in range(2):      # 실패한 뒤에도 다음 요청을 받는다
-        res = client.post("/api/dns/outage", json={"code": "SECRET-CODE"})
+        res = admin.post("/api/dns/outage")
         assert res.status_code == status
         assert "monitor.test" not in res.text and "SECRET-CODE" not in res.text
 
 
-def test_command_is_off_without_address(client, monkeypatch):
-    monkeypatch.delenv("DNS_MONITOR_URL")
+def test_nothing_is_sent_when_the_monitor_gives_no_code(admin, monkeypatch):
+    monkeypatch.setattr(dns_state, "fetch", lambda url: {})
     monkeypatch.setattr(dns_state, "send", lambda url, body: pytest.fail("must not call the monitor"))
-    assert client.post("/api/dns/outage", json={"code": "x"}).status_code == 404
+    assert admin.post("/api/dns/outage").status_code == 503
 
 
-def test_one_command_at_a_time(client, monkeypatch):
+def test_command_is_off_without_address(admin, monkeypatch):
+    monkeypatch.delenv("DNS_MONITOR_URL")
+    monkeypatch.setattr(dns_state, "fetch", lambda url: pytest.fail("must not call the monitor"))
+    assert admin.post("/api/dns/outage").status_code == 404
+
+
+def test_one_command_at_a_time(admin, monkeypatch):
     busy = threading.Lock()
     busy.acquire()
     monkeypatch.setattr(dns_state, "_command_lock", busy)
-    monkeypatch.setattr(dns_state, "send", lambda url, body: pytest.fail("must not call the monitor"))
-    assert client.post("/api/dns/outage", json={"code": "x"}).status_code == 429
+    monkeypatch.setattr(dns_state, "fetch", lambda url: pytest.fail("must not call the monitor"))
+    assert admin.post("/api/dns/outage").status_code == 429
 
 
 def test_disabled_without_address(client, monkeypatch):
