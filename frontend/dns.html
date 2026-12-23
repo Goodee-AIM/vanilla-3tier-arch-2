@@ -153,6 +153,7 @@ h1{font-size:clamp(25px,3vw,36px);letter-spacing:-.045em}h2{font-size:18px}
 .grid{grid-template-columns:minmax(0,3.15fr) minmax(280px,1fr);gap:14px}
 .kpis{gap:12px;margin-bottom:14px}.kpi{padding:12px 15px}
 .kpi .v{font-size:24px;font-weight:800;font-variant-numeric:tabular-nums}
+.kpi .v small b{font-size:24px;margin:0 3px 0 2px;word-spacing:-7px}
 .kpi .muted:first-child{font-weight:700}
 button,select{background:#fff;border-color:#c4d2e4;border-radius:8px;min-height:37px;padding:8px 10px}
 button:hover:not(:disabled){background:#edf4ff;border-color:#8eafe0}
@@ -216,7 +217,7 @@ th{background:var(--inset);font-weight:700}
 .map-anchor{fill:#dce6f4;stroke:#879eb9}
 
 @media(max-width:1100px){.grid{grid-template-columns:minmax(0,1fr)}}
-@media(max-width:650px){main{padding:16px}.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.card{padding:12px}.kpi .v{font-size:20px}}
+@media(max-width:650px){main{padding:16px}.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.card{padding:12px}.kpi .v,.kpi .v small b{font-size:20px}}
 /* 넓은 화면: 오른쪽 카드들의 높이를 구성도에 맞추고, 이벤트 로그가 남는 자리를 채운다. */
 @media(min-width:1101px){
 .grid{align-items:stretch;margin-bottom:14px}.grid>.topo-card{margin-bottom:0}
@@ -580,7 +581,7 @@ th{background:var(--inset);font-weight:700}
     $('kpis').innerHTML = ms.map((m) => {
       const v = S.val[m.id] != null ? S.val[m.id] : (S.liveMode?null:m.base), bad = Number.isFinite(v) && m.bad && m.bad(v);
       return `<div class="kpi${bad ? ' bad' : ''}"><div class="muted small">${esc(m.label)}</div>
-        <div class="v">${fmt(m, v)}<small>${esc(m.unit || '')}</small></div><div class="muted small">${esc(m.note || '')}</div></div>`;
+        <div class="v">${fmt(m, v)}<small>${esc(m.unit || '').replace(/^\/ \d+/, '<b>$&</b>')}</small></div><div class="muted small">${esc(m.note || '')}</div></div>`;
     }).join('');
     $('charts').innerHTML = ms.filter((m) => m.chart).map((m) => {
       const hgt = 120, w = 400, hs = S.hist[m.id] || [], top = Math.max(m.chartMax || 0, ...hs.filter((v) => Number.isFinite(v)), 0.001) * 1.15;
