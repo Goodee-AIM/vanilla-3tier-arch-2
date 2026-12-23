@@ -953,7 +953,10 @@ AIM.registerScenario({
     node('vpn',imp?{state:'impact',label:`이름 조회 ${v.any}/${v.tot}`}:null);
     node('coredns',imp?{state:'impact',label:'이름 조회 영향'}:null);
     const bad=!off&&v.down?'fault':null,alt=!off&&v.down&&v.sbOk?'recover':null;
-    edge('vpn>dns-a',bad);edge('coredns>dns-a',bad);edge('vpn>dns-b',alt);edge('coredns>dns-b',alt);edge('dns-a>dns-b',!off&&!v.sbOk?'fault':null);
+    /* DNS 경로만 흐르는 초록 선으로 보여 준다 (경로 표시이며 실제 질의량은 아니다). DNS와 관계없는 서비스 경로는 회색으로 둔다. */
+    ['user>lb','lb>envoy','envoy>front','front>backend','backend>serving'].forEach(id=>edge(id,'standby'));
+    const use=!off&&v.ok?'active':null;
+    edge('vpn>dns-a',bad);edge('coredns>dns-a',bad||use);edge('backend>coredns',imp?'impact':null);edge('vpn>dns-b',alt);edge('coredns>dns-b',alt);edge('dns-a>dns-b',!off&&!v.sbOk?'fault':null);
     if(off)return;
     api().setMetric('s1_ok',Math.round(v.any/v.tot*100));
     const ms=v.down?v.SB.probe_ms:v.L.probe_ms;if(Number.isFinite(ms))api().setMetric('s1_latency',ms);
@@ -1017,12 +1020,12 @@ AIM.registerScenario({
     const b=e.target.closest&&e.target.closest('#btnInject,#btnRecover,#btnReset');
     if(!b||b.disabled||pass||link==='mock')return;
     if(b.id==='btnReset'){phase='';return;}
-    if(ro()){e.stopImmediatePropagation();alert('이 화면은 실제 DNS 상태를 조회만 합니다. 장애 생성과 복구는 할 수 없습니다.');return;}
+    if(ro()){e.stopImmediatePropagation();return;}         // 조회 전용: 이유는 버튼 아래 문구에 있다
     if(b.id==='btnInject'){
       if($('faultSel').value!==KEY){phase='';return;}       // 다른 장애는 원래 Mock 시연 그대로
       e.stopImmediatePropagation();if(busy)return;
       const no=link==='check'?'DNS 관제 연결을 확인하는 중입니다. 잠시 뒤 다시 눌러 주세요.':link==='lost'?'DNS 관제와 연결이 끊겨 시작할 수 없습니다.':why(read(raw));
-      if(no){alert(no);return;}
+      if(no){api().log({title:'DNS 장애 생성 안 됨',detail:no,level:'warn'});return;}
       busy=true;const r=await act('outage_test');busy=false;
       if(!r.ok){api().log({title:'DNS 장애 생성 안 됨',detail:String(r.error||'이유 미확인'),level:'err'});return;}
       arm();last.hit=false;seen=false;startedAt=Date.now();press('btnInject');
