@@ -299,6 +299,280 @@ button.ok {
 
 </style>
 
+
+<style id="lb-layout-v2">
+:root {
+  --line:#d2ddea;
+  --inset:#f5f8fc;
+  --teal:#177043;
+  --blue:#215ec2;
+  --red:#9a2948;
+  --amber:#8a560c;
+  --grey:#73849a;
+}
+
+main {
+  max-width:1600px;
+  margin:auto;
+  padding:25px clamp(16px,3vw,45px) 22px;
+}
+
+body {
+  font:14px/1.45 "Pretendard","Noto Sans KR","Malgun Gothic",system-ui,sans-serif;
+}
+
+h1 {
+  font-size:clamp(25px,3vw,36px);
+  letter-spacing:-.045em;
+}
+
+h2 { font-size:18px; }
+
+.title-row { margin-bottom:18px; }
+.title-row p { margin-top:5px; }
+
+body.lb-embedded > header.top {
+  display:none;
+}
+
+.title-row .btns, .top-right {
+  flex-wrap:wrap;
+  align-items:center;
+}
+
+#scInfo { display:none !important; }
+
+.card,.kpi {
+  border-radius:13px;
+  min-width:0;
+}
+
+.card {
+  padding:16px;
+  margin-bottom:14px;
+}
+
+.card-head { margin-bottom:12px; }
+
+.grid {
+  grid-template-columns:minmax(0,3.15fr) minmax(280px,1fr);
+  gap:14px;
+}
+
+.kpis {
+  grid-template-columns:repeat(6,minmax(0,1fr));
+  gap:12px;
+  margin-bottom:14px;
+}
+
+.kpi {
+  padding:12px 15px;
+  min-height:88px;
+}
+
+.kpi .muted:first-child {
+  font-weight:700;
+}
+
+.kpi .v {
+  font:800 24px/1.35 ui-monospace,Consolas,"Malgun Gothic",system-ui,sans-serif;
+  color:var(--teal);
+  font-variant-numeric:tabular-nums;
+  overflow-wrap:anywhere;
+}
+
+.kpi.bad .v { color:var(--red); }
+.kpi.pending .v { color:var(--muted); }
+
+button,select {
+  min-height:37px;
+  border-radius:8px;
+  padding:8px 10px;
+}
+
+button.mini {
+  min-height:27px;
+  padding:4px 8px;
+}
+
+.two > * {
+  min-height:42px;
+  border-radius:8px;
+  font-weight:700;
+}
+
+.badge {
+  border-radius:6px;
+  background:#f2f6fb;
+}
+
+.live.is-offline { color:var(--muted); }
+.live.is-offline i { background:var(--muted); }
+
+#topo {
+  border-radius:9px;
+  background-size:32px 32px;
+}
+
+/* 영역별 종합 상태 */
+
+#zoneTable .st::before {
+  display:none;
+}
+
+#zoneTable th {
+  background:var(--inset);
+  font-weight:700;
+}
+
+#zoneTable td {
+  vertical-align:top;
+}
+
+#zoneTable th:nth-child(3),
+#zoneTable td:nth-child(3) {
+  white-space:nowrap;
+  min-width:64px;
+}
+
+/* 장애 대응 타임라인 */
+
+#responsePanel .steps li {
+  margin-left:4px;
+  padding:7px 4px 10px 17px;
+  border-left:1px solid #bdcbe0;
+}
+
+#responsePanel .steps li::before {
+  content:"";
+  left:-4px;
+  top:13px;
+  width:7px;
+  height:7px;
+  border:none;
+  border-radius:50%;
+  background:currentColor;
+}
+
+#responsePanel .steps li b {
+  font-size:14px;
+  color:inherit;
+}
+
+#responsePanel .steps li span {
+  display:block;
+  font-size:12px;
+  margin-top:3px;
+}
+
+#responsePanel .steps li.done {
+  color:var(--teal);
+}
+
+#responsePanel .steps li.active {
+  color:var(--amber);
+}
+
+#controlMode {
+  background:transparent;
+  border:0;
+  padding:0;
+  font-size:12px;
+}
+
+#faultPanel:not(:has(#faultSel option:nth-child(2))) label[for="faultSel"],
+#faultPanel:not(:has(#faultSel option:nth-child(2))) #faultSel {
+  display:none;
+}
+
+@media(max-width:1100px) {
+  .grid { grid-template-columns:1fr; }
+  .kpis { grid-template-columns:repeat(3,minmax(0,1fr)); }
+}
+
+@media(max-width:650px) {
+  main { padding:16px; }
+  .kpis { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .card { padding:12px; }
+  .kpi .v { font-size:20px; }
+}
+</style>
+
+
+<style id="lb-hide-header">
+
+body > header.top,
+.title-row .top-right,
+.title-row > .btns,
+#btnLBLogin {
+    display: none !important;
+}
+
+</style>
+
+
+<style id="lb-simple-final">
+
+/* 구성도 간소화 */
+
+#topoDesc,
+.topo-card .map-tools,
+#mapHint,
+#btnFit,
+#btnZoom {
+    display: none !important;
+}
+
+.topo-card .card-head {
+    align-items: center;
+    margin-bottom: 12px;
+}
+
+/* 장애 제어 카드 간소화 */
+
+#faultPanel label[for="faultSel"],
+#faultPanel #faultSel,
+#faultPanel #faultDesc,
+#faultPanel #controlHint,
+#faultPanel p:has(#controlHint) {
+    display: none !important;
+}
+
+#faultPanel .card-head {
+    margin-bottom: 12px;
+}
+
+#faultPanel .two {
+    margin: 0;
+    gap: 8px;
+}
+
+#btnInject,
+#btnRecover {
+    min-height: 42px;
+    border-radius: 8px;
+    font-weight: 700;
+}
+
+#controlMode {
+    background: transparent;
+    border: none;
+    color: var(--muted);
+    font-size: 12px;
+    padding: 0;
+}
+
+/* 중복 헤더 및 로그인 버튼 숨김 */
+
+body > header.top,
+.title-row .top-right,
+.title-row > .btns,
+#btnLBLogin {
+    display: none !important;
+}
+
+</style>
+
 </head>
 <body>
 <header class="top">
@@ -634,12 +908,53 @@ button.ok {
     });
   }
   function renderMetrics() {
-    const ms = shownMetrics();
-    $('kpis').innerHTML = ms.map((m) => {
-      const v = S.val[m.id] != null ? S.val[m.id] : (S.liveMode?null:m.base), bad = Number.isFinite(v) && m.bad && m.bad(v);
-      return `<div class="kpi${bad ? ' bad' : ''}"><div class="muted small">${esc(m.label)}</div>
-        <div class="v">${fmt(m, v)}<small>${esc(m.unit || '')}</small></div><div class="muted small">${esc(m.note || '')}</div></div>`;
-    }).join('');
+    const ms=allMetrics().filter(m=>['latency','s4_http'].includes(m.id));
+    const snapshot=S.lbSnapshot;
+
+    const a=snapshot?.observed?.lb?.vip;
+    const b=snapshot?.observed?.['lb-b']?.vip;
+
+    const duplicate=a===1&&b===1;
+
+    const owner=duplicate?'중복 감지':a===1?'LB A':b===1?'LB B':a===0&&b===0?'없음':'미확인';
+
+    const ownerTone=duplicate||(a===0&&b===0)?'bad':owner==='미확인'?'pending':'';
+
+    const ownerNote=a===1&&b==null?'B VIP 미수집':b===1&&a==null?'A VIP 미수집':'VIP 10.10.1.200';
+
+    const role=(id,az)=>{
+      const st=snapshot?S.nodeOv[id]:null;
+      const tone=!st||st.state==='unknown'?'pending':['fault','impact'].includes(st.state)?'bad':st.state==='standby'?'pending':'';
+
+      return [
+        id==='lb'?'LB Primary':'LB Secondary',
+        st?.label||'미수집',
+        'AZ-'+az,
+        tone,
+        ''
+      ];
+    };
+
+    const probe=snapshot?.probes?.vip_tcp;
+    const latency=snapshot?S.val.latency:null;
+    const rate=snapshot?S.val.s4_http:null;
+
+    const cards=[
+      ['VIP 보유 서버',owner,ownerNote,ownerTone,''],
+      role('lb','A'),
+      role('lb-b','B'),
+      ['VIP TCP Probe',probe===1?'성공':probe===0?'실패':'미수집','TCP 443',probe===0?'bad':probe===1?'':'pending',''],
+      ['서비스 응답 시간',Number.isFinite(latency)?Math.round(latency):'—','HTTPS Probe',!Number.isFinite(latency)?'pending':latency>200?'bad':'','ms'],
+      ['서비스 Probe 성공률',Number.isFinite(rate)?Math.round(rate*100)/100:'—','최근 5분',!Number.isFinite(rate)?'pending':rate<99?'bad':'','%']
+    ];
+
+    $('kpis').innerHTML=cards.map(([label,val,note,tone,unit])=>
+      `<div class="kpi ${tone}">
+        <div class="muted small">${esc(label)}</div>
+        <div class="v">${esc(val)}${unit?`<small>${esc(unit)}</small>`:''}</div>
+        <div class="muted small">${esc(note)}</div>
+      </div>`
+    ).join('');
     $('charts').innerHTML = ms.filter((m) => m.chart).map((m) => {
       const hgt = 120, w = 400, hs = S.hist[m.id] || [], top = Math.max(m.chartMax || 0, ...hs, 0.001) * 1.15;
       const pts = hs.map((v, i) => `${(i / 59) * w},${hgt - (v / top) * (hgt - 8)}`).join(' ');
@@ -730,6 +1045,14 @@ button.ok {
     $('btnRecover').textContent=(f?.recoverLabel)||'복구 실행';
     $('runChip').textContent=!r?'대기 중':outside?'다른 탭 진행 중':belongs?({inject:'장애 진행 중',wait:r.fault.waitLabel||'조치 승인 대기',recover:'복구 진행 중',done:r.fault.doneLabel||'복구 완료',error:'실패 · 실제 상태 확인'}[r.phase]):'대기 중';
     const auth=window.cncFaultAuth;
+    $('controlMode').textContent='LB · 관리자 제어';
+    $('controlMode').title=!auth?.authorized
+      ?'관리자 로그인 필요'
+      :!S.liveOn
+        ?'연동 대기'
+        :S.liveControl?.enabled
+          ?'제어 활성화'
+          :'읽기 전용';
     $('btnLBLogin').hidden=!auth?.canSignIn;
     $('btnLBLogin').onclick=()=>auth?.signIn();
     if(S.liveMode&&!auth?.authorized){
@@ -752,7 +1075,7 @@ button.ok {
     $('tabs').hidden=Object.keys(AIM.views).length===1; $('tabs').innerHTML=[['all','전체 통합 구성도'],['it','IT 인프라'],['mlops','DevOps / MLOps'],['cnc','CNC 공정 모니터링']].filter(([id])=>AIM.views[id]).map(([id,label])=>`<button data-t="${id}" class="${S.tab===id?'on':''}">${label}</button>`).join('');
     const v=view(),info=$('scInfo');info.hidden=S.tab==='all';
     if(!info.hidden)info.innerHTML=`<div><b>${esc(v.title)}</b><p class="muted small">${esc(v.desc)}</p></div>`;
-    $('topoTitle').textContent=v.title;$('topoDesc').textContent=v.subtitle;
+    $('topoTitle').textContent='LB 고가용성 구성도';$('topoDesc').textContent=v.subtitle;
     if(!layout().nodes.some(n=>n.id===S.selectedNode))S.selectedNode=null;
     renderFaultSel();renderTopo();renderMetrics();
   }
@@ -782,6 +1105,7 @@ button.ok {
     if(!st||typeof st!=='object'||!st.nodes||!st.edges||!st.metrics)throw new Error('Invalid snapshot');
     const nodeIds=new Set(AIM.config.nodes.map(n=>n.id)),edgeIds=new Set(AIM.config.edges.map(edgeId)),metricIds=new Set(allMetrics().map(m=>m.id));
     S.liveControl=st.control||{};
+    S.lbSnapshot={observed:st.observed||{},probes:st.probes||{}};
     const validNode=new Set(['ok','standby','fault','impact','recover','unknown']),validEdge=new Set(['active','standby','fault','impact','recover','hidden','unknown']);
     S.nodeOv={};S.edgeOv={};S.metricOv={};S.podOv={};S.liveIds.clear();
     for(const [id,names] of Object.entries(st.podPlacements||{}))if(workerIds.includes(id)&&Array.isArray(names))S.podOv[id]=names.map(String);
@@ -830,6 +1154,9 @@ button.ok {
   }
   function setLive(on){
     S.liveOn=on;
+    if(!on)S.lbSnapshot=null;
+    $('feedState').classList.toggle('is-offline',S.liveMode&&!on);
+    if(!on)renderMetrics();
     $('modeBadge').textContent=!S.liveMode?'시뮬레이션 환경':on?'LB 실시간 연동':'연동 대기 / 끊김';
     $('modeBadge').style.color=!S.liveMode?'':on?'var(--teal)':'var(--red)';
     $('feedState').innerHTML='<i></i>'+(!S.liveMode?'DEMO':on?'LIVE':'OFFLINE');
@@ -868,6 +1195,10 @@ button.ok {
   document.addEventListener('DOMContentLoaded', () => {
     const c = AIM.config;
     if (!c) { document.body.innerHTML = '<p style="padding:40px">js/shared.js 를 불러오지 못했습니다.</p>'; return; }
+    if(window.self!==window.top){
+      document.body.classList.add('lb-embedded');
+      document.querySelector('.title-row .btns').prepend(document.querySelector('.top-right'));
+    }
     S.tab=AIM.page||'all';document.title = view().title+' · AIM'; $('pageTitle').textContent = view().title; $('pageDesc').textContent = c.desc || '';
     $('brandTitle').textContent = c.brand || 'AIM'; $('brandSub').textContent = c.brandSub || '';
     S.liveMode=Boolean(c.live?.stateUrl);
