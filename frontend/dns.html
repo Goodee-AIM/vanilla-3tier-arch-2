@@ -129,6 +129,10 @@ body[data-view="all"] .grid aside .log{max-height:150px}
 .title-row{margin-bottom:16px}
 #topo:not(.zoom) svg{min-width:800px}
 @media(min-width:1500px){#topo:not(.zoom) svg{min-width:0}}
+/* DNS 실제 연동: 제목과 버튼만 있는 작은 카드로 줄이고, 좁은 화면에서도 장애 대응 현황 위에 둔다. */
+#faultPanel.brief .card-head{margin-bottom:8px}#faultPanel.brief .two{margin:0}#faultPanel.brief .two>*{min-height:40px}
+#faultPanel.brief p{display:none}#faultPanel.brief #controlMode.sub{border:0;padding:0;font-size:12px}
+#faultPanel.brief,#faultPanel.brief+#responsePanel{grid-column:1/-1}
 </style>
 </head>
 <body>
@@ -893,7 +897,7 @@ AIM.registerScenario({
 });
 /* ---------- DNS 실제 연동 (이 시나리오에만 적용) ----------
  * 관제 서버에서 열면 /api/state, 팀 사이트에서 열면 백엔드가 전달하는 /api/dns/state 를 읽는다. 둘 다 없으면 위의 Mock 시연 그대로다.
- * /api/dns/state 는 조회 전용(read_only)이다. 장애 생성은 보내지 않고, 다른 곳에서 시작한 실제 장애를 화면이 따라간다.
+ * 팀 사이트는 관리자(aim-admin)로 로그인한 사람만 장애를 만들 수 있고, 나머지는 조회만 한다. 실제 장애는 모든 화면이 따라간다.
  * 공통 코드와 다른 시나리오는 바꾸지 않는다. 'Primary DNS 응답 중단'를 골랐을 때만 실제 명령을 보낸다.
  */
 (function(){
@@ -903,7 +907,7 @@ AIM.registerScenario({
   if(!/^https?:$/.test(location.protocol))return;
   const sc=AIM.scenarios.find(s=>s.id==='s1'),F=sc.faults.find(f=>f.id==='down'),END={t:Infinity};
   let link='check',raw=null,fails=0,phase='',seen=false,startedAt=0,busy=false,pass=false,idle='',last={},hint=null,src='/api/state';
-  const TEAM='/api/dns/state',ro=()=>!!(raw&&raw.read_only);
+  const TEAM='/api/dns/state',team=()=>!!(raw&&raw.read_only),auth=()=>window.cncFaultAuth,ro=()=>team()&&!(auth()&&auth().authorized);
 
   /* 시연 단계는 정해진 시간이 아니라 관제가 알려 준 실제 상태에 맞춰 한 칸씩 넣는다. */
   const add=(list,ev,end)=>list.splice(list.length-1,end?1:0,{t:0,...ev});
@@ -914,7 +918,7 @@ AIM.registerScenario({
   function goLive(){
     link='live';arm();
     Object.assign(F,{auto:false,serviceRestoredOnWait:true,waitLabel:'예비 DNS로 서비스 유지',recoverLabel:'바로 복구',doneLabel:'정상 복귀 확인',doneLog:'주 DNS 정상 복귀 확인',
-      desc:ro()?'실제 상태: 주 DNS가 응답을 멈추면 예비 DNS가 이어받고, 다시 답하면 정상 복귀를 확인합니다.'
+      desc:team()?'실제 상태: 주 DNS가 응답을 멈추면 예비 DNS가 이어받고, 다시 답하면 정상 복귀를 확인합니다.'
         :'실제 연동: 주 DNS의 응답을 잠시 멈춥니다(운영에 영향). 예비 DNS가 이어받고, 시간이 지나면 차단이 자동으로 풀립니다.'});
     sc.metrics.forEach(m=>{m.note='관제 실측';m.jitter=0;});
     sc.metrics.find(m=>m.id==='s1_latency').digits=1;
@@ -953,12 +957,15 @@ AIM.registerScenario({
     node('vpn',imp?{state:'impact',label:`이름 조회 ${v.any}/${v.tot}`}:null);
     node('coredns',imp?{state:'impact',label:'이름 조회 영향'}:null);
     const bad=!off&&v.down?'fault':null,alt=!off&&v.down&&v.sbOk?'recover':null;
-    edge('vpn>dns-a',bad);edge('coredns>dns-a',bad);edge('vpn>dns-b',alt);edge('coredns>dns-b',alt);edge('dns-a>dns-b',!off&&!v.sbOk?'fault':null);
+    /* DNS 경로만 흐르는 초록 선으로 보여 준다 (경로 표시이며 실제 질의량은 아니다). DNS와 관계없는 서비스 경로는 회색으로 둔다. */
+    ['user>lb','lb>envoy','envoy>front','front>backend','backend>serving'].forEach(id=>edge(id,'standby'));
+    const use=!off&&v.ok?'active':null;
+    edge('vpn>dns-a',bad);edge('coredns>dns-a',bad||use);edge('backend>coredns',imp?'impact':null);edge('vpn>dns-b',alt);edge('coredns>dns-b',alt);edge('dns-a>dns-b',!off&&!v.sbOk?'fault':null);
     if(off)return;
     api().setMetric('s1_ok',Math.round(v.any/v.tot*100));
     const ms=v.down?v.SB.probe_ms:v.L.probe_ms;if(Number.isFinite(ms))api().setMetric('s1_latency',ms);
   }
-  /* 조회 전용 화면: 다른 곳에서 시작한 실제 장애를 같은 단계로 보여 준다. 명령은 보내지 않는다. */
+  /* 팀 사이트: 누가 시작했든 실제 장애를 관제 값으로 확인한 뒤 같은 단계로 보여 준다. */
   function follow(v){
     if(!v.cut||['inject','wait','recover'].includes(phase))return;
     arm();last.hit=false;seen=true;startedAt=Date.now();
@@ -1000,15 +1007,41 @@ AIM.registerScenario({
     idle=bad||(v.ok===v.tot&&sb===all?'DNS 실제 연동 중 · 주 DNS와 예비 DNS 모두 정상':`DNS 실제 연동 중 · 주 DNS 조회 ${v.ok}/${v.tot} · 예비 DNS 조회 ${sb}`);
     if(now!==idle)api().setBanner(idle);
   }
+  /* 관리자로 로그인하기 전에는 두 버튼 자리에 로그인 버튼과 진행 상태를 보여 주고, 로그인하면 같은 자리에 장애 생성·복구 실행이 나온다.
+   * 원래 버튼은 숨기기만 하고, 화면이 실제 장애를 따라갈 때 그대로 쓴다. */
+  let gate=null;
+  function access(on){
+    const lock=on&&ro(),a=auth(),can=!!(a&&a.canSignIn);
+    if(!gate){
+      gate=[document.createElement('button'),document.createElement('div')];
+      gate[0].className='danger';gate[0].addEventListener('click',()=>auth().signIn());
+      gate[1].setAttribute('role','status');
+      gate[1].style.cssText='align-items:center;justify-content:center;text-align:center;border:1px solid var(--line);border-radius:6px;background:#13203a;color:var(--muted);font-size:13px';
+      $('btnRecover').after(...gate);
+    }
+    ['btnInject','btnRecover'].forEach(id=>{$(id).style.display=lock?'none':'';});
+    gate[0].style.display=lock?'':'none';gate[1].style.display=lock?'flex':'none';
+    gate[0].textContent=can?'관리자 로그인':'장애 생성';gate[0].disabled=!can;
+    gate[1].textContent=!a?'로그인 확인 중':can?$('runChip').textContent:'관리자 권한 필요';
+  }
   function panel(){
-    hint=hint||[$('controlMode').textContent,$('controlHint').textContent];
+    hint=hint||[$('controlMode').textContent];
     const on=link!=='mock'&&link!=='check'&&$('faultSel').value===KEY;
-    $('controlMode').textContent=on?(link==='live'?'LIVE':'OFFLINE'):hint[0];
-    $('controlHint').textContent=on&&ro()?'실제 상태 조회 전용 · 장애 생성은 관리자 권한 연결 후 사용합니다.':on?`실제 연동 · 누르면 주 DNS가 실제로 ${(raw&&raw.outage&&raw.outage.cut_sec)||15}초 동안 답하지 않습니다.`:hint[1];
+    $('faultPanel').classList.toggle('brief',on);
+    $('controlMode').classList.toggle('sub',on&&link==='live');
+    $('controlMode').textContent=on?(link==='live'?'Primary DNS · 관리자 제어':'OFFLINE'):hint[0];
+    access(on);
   }
 
   function press(id){if($('faultSel').value!==KEY){$('faultSel').value=KEY;$('faultSel').dispatchEvent(new Event('change'));}if($(id).disabled)return false;pass=true;$(id).click();pass=false;return true;}
+  /* 팀 사이트: 로그인 정보와 함께 백엔드에 보낸다. 관리자인지는 백엔드가 다시 확인한다. */
+  function ask(name){
+    return auth().request(name==='outage_test'?'/api/dns/outage':'/api/dns/outage/stop',{method:'POST'})
+      .then(async r=>{const s=await r.json();return r.ok?s:{ok:false,error:r.status===401?'로그인이 만료되었습니다. 새로고침한 뒤 다시 로그인해 주세요.':typeof s.detail==='string'?s.detail:'이유 미확인'};})
+      .catch(()=>({ok:false,error:'관제의 답을 받지 못했습니다. DNS 상태를 확인하세요.'}));
+  }
   function act(name){
+    if(team())return ask(name);
     let op=localStorage.getItem('aim_op');if(!op){op='web-'+Math.random().toString(36).slice(2,6);localStorage.setItem('aim_op',op);}
     return fetch('/api/'+name,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({operator:op,code:(raw||{}).approve_code||''}),signal:AbortSignal.timeout(15000)})
       .then(r=>r.json()).catch(()=>({ok:false,error:'관제의 답을 받지 못했습니다. DNS 상태를 확인하세요.'}));
@@ -1017,14 +1050,15 @@ AIM.registerScenario({
     const b=e.target.closest&&e.target.closest('#btnInject,#btnRecover,#btnReset');
     if(!b||b.disabled||pass||link==='mock')return;
     if(b.id==='btnReset'){phase='';return;}
-    if(ro()){e.stopImmediatePropagation();alert('이 화면은 실제 DNS 상태를 조회만 합니다. 장애 생성과 복구는 할 수 없습니다.');return;}
+    if(ro()){e.stopImmediatePropagation();return;}         // 관리자가 아니면 버튼은 동작하지 않는다
     if(b.id==='btnInject'){
       if($('faultSel').value!==KEY){phase='';return;}       // 다른 장애는 원래 Mock 시연 그대로
       e.stopImmediatePropagation();if(busy)return;
       const no=link==='check'?'DNS 관제 연결을 확인하는 중입니다. 잠시 뒤 다시 눌러 주세요.':link==='lost'?'DNS 관제와 연결이 끊겨 시작할 수 없습니다.':why(read(raw));
-      if(no){alert(no);return;}
+      if(no){api().log({title:'DNS 장애 생성 안 됨',detail:no,level:'warn'});return;}
       busy=true;const r=await act('outage_test');busy=false;
       if(!r.ok){api().log({title:'DNS 장애 생성 안 됨',detail:String(r.error||'이유 미확인'),level:'err'});return;}
+      if(team())return;                                    // 화면은 follow()가 실제로 멈춘 것을 확인하고 시작한다
       arm();last.hit=false;seen=false;startedAt=Date.now();press('btnInject');
     }else if(phase==='wait'){
       e.stopImmediatePropagation();if(busy)return;
@@ -1048,13 +1082,14 @@ AIM.registerScenario({
     }
     if(raw){
       const v=read(raw);paint(v);
-      if(link==='live'&&!fails){if(ro())follow(v);flow(v);}
+      if(link==='live'&&!fails){if(team())follow(v);flow(v);}
       else if(link==='lost'&&['inject','wait','recover'].includes(phase))api().setBanner('DNS 관제 연결 끊김 · 차단은 시간이 지나면 주 DNS에서 스스로 풀립니다.');
       watch(v);panel();
     }
     setTimeout(poll,1000);
   }
   document.addEventListener('DOMContentLoaded',()=>{$('faultSel').addEventListener('change',()=>{if(raw){panel();watch(read(raw));}});
+    addEventListener('cnc-fault-auth-ready',()=>{if(raw)panel();});
     setInterval(()=>{if(raw&&link!=='mock')paint(read(raw));},200);   // 다른 시연이 칸을 초기화해도 실제 값으로 바로 돌아온다
     poll();});
 })();
@@ -1135,5 +1170,6 @@ AIM.views={
   }
 };
 </script>
+<script type="module" src="/src/processFaultAuth.js"></script>
 </body>
 </html>

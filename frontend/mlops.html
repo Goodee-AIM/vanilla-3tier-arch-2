@@ -4,179 +4,425 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>AIM 통합 운영 모니터링</title>
-<meta name="claude:search" content="AIM 통합 운영 모니터링 대시보드. 인프라 구성도 위에서 장애 시나리오를 선택해 장애 생성과 복구 실행을 누르면 노드와 연결선, 지표, 대응 4단계, 이벤트 로그가 함께 바뀌는 시뮬레이션 화면이다. 어두운 배경의 관제 화면 형식이며 실시간 토폴로지, 운영 관제 데모라고도 부른다.">
+
 <style>
-:root{--bg:#0a111e;--card:#0f1929;--line:#1d2b43;--text:#dbe5f3;--muted:#7f8ea6;
---teal:#2dd4bf;--amber:#fbbf24;--red:#f87171;--blue:#60a5fa;--grey:#5b6b84;}
-*{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--text);font:14px/1.5 "Pretendard","Noto Sans KR","Malgun Gothic",system-ui,sans-serif}
-.mono{font-family:ui-monospace,Consolas,monospace}
-.muted{color:var(--muted)}.small{font-size:12px}
-.top{display:flex;justify-content:space-between;align-items:center;padding:10px 24px;border-bottom:1px solid var(--line)}
-.brand{display:flex;gap:10px;align-items:center}.brand small{display:block;color:var(--muted);font-size:11px}
-.logo{background:#11302f;color:var(--teal);border:1px solid #1d5a55;border-radius:6px;padding:4px 7px;font-weight:700;font-size:12px}
-.top-right{display:flex;gap:12px;align-items:center;font-size:12px}
-.badge{border:1px solid var(--line);border-radius:4px;padding:2px 8px;font-size:11px;color:var(--muted);white-space:nowrap}
-.live{color:var(--teal);font-weight:700}.live i{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--teal);margin-right:5px}
-main{max-width:1920px;margin:0 auto;padding:24px}
-.title-row{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap}
-h1{margin:0;font-size:24px}h2{margin:0;font-size:15px}p{margin:4px 0}
-button{background:#13203a;color:var(--text);border:1px solid var(--line);border-radius:6px;padding:8px 14px;font:inherit;font-size:13px;cursor:pointer}
-button:hover:not(:disabled){border-color:#3a527c}button:disabled{opacity:.4;cursor:default}
-button.danger{background:#7f2d35;border-color:#a23b45}button.ok{background:#134e4a;border-color:#1d6d66}
-button.mini{padding:2px 8px;font-size:11px}
-.btns{display:flex;gap:8px}
-.tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);margin:20px 0 16px;flex-wrap:wrap}
-.tabs button{background:none;border:0;border-bottom:2px solid transparent;border-radius:0;color:var(--muted);padding:10px 14px}
-.tabs button.on{color:var(--teal);border-bottom-color:var(--teal);font-weight:700}
-.sc-info{border:1px solid var(--line);border-left:3px solid var(--teal);background:var(--card);border-radius:8px;padding:12px 16px;margin-bottom:16px;display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
-.sc-info[hidden]{display:none}
-.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin-bottom:16px}
-.kpi{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:12px 16px}
-.kpi .v{font:700 26px ui-monospace,Consolas,monospace;color:var(--teal)}.kpi .v small{font-size:12px;margin-left:4px}
-.kpi.bad .v{color:var(--red)}
-.grid{display:grid;grid-template-columns:minmax(0,1fr) 318px;gap:16px;align-items:start}
-@media(max-width:980px){.grid{grid-template-columns:1fr}}
-.card{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:14px 16px;margin-bottom:16px}
-.card-head{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:10px;flex-wrap:wrap}
-.legend{display:flex;gap:12px;font-size:11px;color:var(--muted);flex-wrap:wrap}
-.legend i{display:inline-block;width:16px;height:0;border-top:2px solid;vertical-align:middle;margin-right:4px}
-.l-active{border-color:var(--teal)!important}.l-standby{border-color:var(--grey)!important;border-top-style:dashed!important}
-.l-fault{border-color:var(--red)!important}.l-impact{border-color:var(--amber)!important}.l-recover{border-color:var(--blue)!important}
-#topo{border:1px solid var(--line);border-radius:6px;background:#0b1422;padding:6px;overflow:auto}#topo.zoom svg{width:1360px;max-width:none}.map-tools{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:4px 0 8px}.node-inspect{background:#142238;border:1px solid var(--line);padding:8px 12px;border-radius:6px;margin-top:8px;font-size:12px}.node-inspect[hidden]{display:none}.node{cursor:pointer}.node:hover rect{stroke:#c5d9f3}.node.unknown .l,.node.unknown circle{fill:var(--muted)}.node.unknown rect{stroke:var(--grey);stroke-dasharray:3 3}.edge.unknown{stroke:var(--grey);stroke-dasharray:2 6;opacity:.5}.st.unknown{color:var(--muted)}.edge.recover{stroke-width:2.3}.edge.active{stroke-width:1.9}.zone rect{fill:#0c192b;fill-opacity:.55}.node .t{font-size:15px}.node .s{font-size:12px}.node .l{font-size:12px}.steps li{padding-top:8px;padding-bottom:8px}.log{max-height:390px}.log p{margin:0;overflow-wrap:anywhere}.kpi .v{font-size:24px}@media(max-width:640px){main{padding:12px}.top{padding:10px 12px}.top-right{gap:5px}.card{padding:12px}.chart{min-width:0}.charts{grid-template-columns:1fr}}
-#topo svg{display:block;width:100%;height:auto}
-.banner{margin-top:10px;font-size:13px;color:var(--teal)}.banner.fault{color:var(--red)}.banner.recover{color:var(--blue)}
-select{width:100%;background:#0b1422;color:var(--text);border:1px solid var(--line);border-radius:6px;padding:8px;font:inherit;margin:4px 0}
-.two{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0}
-.steps{list-style:none;margin:0;padding:0;counter-reset:s}
-.steps li{counter-increment:s;position:relative;padding:6px 0 6px 30px;color:var(--muted)}
-.steps li:before{content:counter(s);position:absolute;left:0;top:7px;width:20px;height:20px;border:1px solid var(--line);border-radius:50%;font-size:11px;text-align:center;line-height:18px}
-.steps li b{display:block;color:var(--text);font-size:13px}.steps li span{font-size:11px}
-.steps li.active:before{border-color:var(--amber);color:var(--amber)}.steps li.active b{color:var(--amber)}
-.steps li.done:before{content:"✓";border-color:var(--teal);color:var(--teal)}
-.log{max-height:260px;overflow:auto;font-size:12px}
-.log div{display:grid;grid-template-columns:62px 1fr;gap:6px;padding:6px 0;border-bottom:1px solid var(--line)}
-.log time{color:var(--muted);font-family:ui-monospace,Consolas,monospace;font-size:11px}
-.log b{color:var(--blue);display:block}.log .warn b{color:var(--amber)}.log .err b{color:var(--red)}.log .ok b{color:var(--teal)}
-.log span{color:var(--muted);font-size:11px}
-.charts{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:12px}
-.chart{border:1px solid var(--line);border-radius:6px;padding:10px 12px;background:#0b1422}
-.chart .h{display:flex;justify-content:space-between;font-size:12px;color:var(--muted)}.chart .h b{color:var(--text);font-size:14px}
-.chart svg{width:100%;height:130px;display:block}
-table{width:100%;border-collapse:collapse;font-size:13px}
-th{text-align:left;color:var(--muted);font-weight:400;font-size:12px;padding:6px 8px;border-bottom:1px solid var(--line)}
-td{padding:9px 8px;border-bottom:1px solid var(--line)}
-.st:before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:currentColor;margin-right:6px}
-.st.ok{color:var(--teal)}.st.fault{color:var(--red)}.st.impact{color:var(--amber)}.st.recover{color:var(--blue)}.st.standby{color:var(--grey)}
-footer{margin-top:8px}
+/* AIM light theme · dashboard layout and state styles */
+* { box-sizing:border-box; }
+body { margin:0; }
+.muted { color:var(--muted); }
+.small { font-size:12px; }
+.badge { border:1px solid var(--line); padding:2px 8px; font-size:11px; color:var(--muted); white-space:nowrap; }
+.title-row { display:flex; justify-content:space-between; align-items:flex-end; gap:16px; flex-wrap:wrap; }
+h1 { margin:0; }
+h2 { margin:0; }
+p { margin:4px 0; }
+button { background:#13203a; color:var(--text); border:1px solid var(--line); border-radius:6px; padding:8px 14px; font:inherit; font-size:13px; cursor:pointer; }
+button:hover:not(:disabled) { border-color:#3a527c; }
+.btns { display:flex; gap:8px; }
+.tabs { display:flex; gap:4px; border-bottom:1px solid var(--line); margin:20px 0 16px; flex-wrap:wrap; }
+.tabs button { background:none; border:0; border-bottom:2px solid transparent; border-radius:0; color:var(--muted); padding:10px 14px; }
+.tabs button.on { font-weight:700; }
+.kpis { display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); }
+.kpi { background:var(--card); border:1px solid var(--line); border-radius:8px; }
+.kpi .v { font:700 26px ui-monospace,Consolas,monospace; }
+.kpi .v small { margin-left:4px; }
+.grid { display:grid; align-items:start; }
+@media(max-width:980px) { .grid{grid-template-columns:1fr} }
+.card { background:var(--card); border:1px solid var(--line); border-radius:8px; }
+.card-head { display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; }
+.legend { display:flex; gap:12px; font-size:11px; color:var(--muted); flex-wrap:wrap; }
+.legend i { display:inline-block; width:16px; height:0; border-top:2px solid; vertical-align:middle; margin-right:4px; }
+.l-active { border-color:var(--teal)!important; }
+.l-standby { border-color:var(--grey)!important; border-top-style:dashed!important; }
+.l-fault { border-color:var(--red)!important; }
+.l-impact { border-color:var(--amber)!important; }
+.l-recover { border-color:var(--blue)!important; }
+#topo { background:var(--inset); padding:6px; overflow:auto; }
+.map-tools { display:flex; align-items:center; justify-content:space-between; gap:10px; margin:4px 0 8px; }
+.node-inspect { border:1px solid var(--line); padding:8px 12px; margin-top:8px; font-size:12px; }
+.node-inspect[hidden] { display:none; }
+.node { cursor:pointer; }
+.node.unknown .l,.node.unknown circle { fill:var(--muted); }
+.edge.unknown { stroke:var(--grey); stroke-dasharray:2 6; opacity:.5; }
+.st.unknown { color:var(--muted); }
+.edge.recover { stroke-width:2.3; }
+.edge.active { stroke-width:1.9; }
+.log p { margin:0; }
+@media(max-width:640px) { main{padding:12px}.card{padding:12px}.chart{min-width:0}.charts{grid-template-columns:1fr} }
+#topo svg { display:block; width:100%; height:auto; }
+.banner { margin-top:10px; font-size:13px; color:var(--teal); }
+.banner.fault { color:var(--red); }
+.banner.recover { color:var(--blue); }
+select { width:100%; background:var(--inset); color:var(--text); border:1px solid var(--line); border-radius:6px; padding:8px; font:inherit; margin:4px 0; }
+.two { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin:8px 0; }
+.steps { list-style:none; margin:0; padding:0; counter-reset:s; }
+.steps li { counter-increment:s; position:relative; padding:6px 0 6px 30px; color:var(--muted); }
+.steps li:before { content:counter(s); position:absolute; left:0; top:7px; width:20px; height:20px; border:1px solid var(--line); border-radius:50%; font-size:11px; text-align:center; line-height:18px; }
+.steps li b { display:block; color:var(--text); font-size:13px; }
+.steps li span { font-size:11px; }
+.steps li.active:before { border-color:var(--amber); color:var(--amber); }
+.steps li.active b { color:var(--amber); }
+.steps li.done:before { content:"✓"; border-color:var(--teal); color:var(--teal); }
+.log { font-size:12px; }
+.log div { display:grid; grid-template-columns:62px 1fr; gap:6px; padding:6px 0; border-bottom:1px solid var(--line); }
+.log time { font-family:ui-monospace,Consolas,monospace; }
+.log b { color:var(--blue); display:block; }
+.log .warn b { color:var(--amber); }
+.log .err b { color:var(--red); }
+.log .ok b { color:var(--teal); }
+.log span { color:var(--muted); font-size:11px; }
+.charts { display:grid; grid-template-columns:repeat(auto-fit,minmax(320px,1fr)); gap:12px; }
+.chart { border:1px solid var(--line); padding:10px 12px; }
+.chart .h { display:flex; justify-content:space-between; font-size:12px; color:var(--muted); }
+.chart .h b { color:var(--text); font-size:14px; }
+.chart svg { width:100%; height:130px; display:block; }
+table { width:100%; border-collapse:collapse; font-size:13px; }
+th { text-align:left; color:var(--muted); font-size:12px; padding:6px 8px; border-bottom:1px solid var(--line); }
+td { padding:9px 8px; border-bottom:1px solid var(--line); }
+.st:before { content:""; display:inline-block; width:7px; height:7px; border-radius:50%; background:currentColor; margin-right:6px; }
+.st.ok { color:var(--teal); }
+.st.fault { color:var(--red); }
+.st.impact { color:var(--amber); }
+.st.recover { color:var(--blue); }
+.st.standby { color:var(--grey); }
+footer { margin-top:8px; }
+.recovery-status { display: flex; align-items: center; justify-content: center; padding: 10px; border: 1px solid; border-radius: 6px; font-size: 13px; font-weight: 600; }
+.recovery-status[hidden] { display: none; }
+.recovery-status.standby { color: var(--muted); background: #eff3fa; border-color: #c4d2e4; }
+.recovery-status.fault { color: var(--red); background: #fae9ee; border-color: #d39aab; }
+.recovery-status.recover { color: var(--blue); background: #e6f0ff; border-color: #8eafe0; }
+.recovery-status.done { color: var(--teal); background: #e6f5e9; border-color: #8dbda0; }
+.zone rect { rx:6; }
+.node.fault .l,.node.fault circle { fill:var(--red); }
+.node.impact .l,.node.impact circle { fill:var(--amber); }
+.node.recover .l,.node.recover circle { fill:var(--blue); }
+.node.dim { opacity:.32; }
+.edge { fill:none; stroke-width:1.6; }
+.edge.active { stroke:var(--teal); stroke-dasharray:6 4; animation:flow 1s linear infinite; }
+.edge.standby { stroke:var(--grey); stroke-dasharray:3 5; }
+.edge.fault { stroke:var(--red); stroke-width:2.2; }
+.edge.impact { stroke:var(--amber); stroke-dasharray:6 4; animation:flow .5s linear infinite; }
+.edge.recover { stroke:var(--blue); stroke-dasharray:6 4; animation:flow 1s linear infinite; }
+.edge.dim,.dot.dim { opacity:.25; }
+.dot.active { fill:var(--teal); }
+.dot.impact { fill:var(--amber); }
+.dot.recover { fill:var(--blue); }
+.elabel { fill:var(--muted); paint-order:stroke; }
+.xmark { fill:var(--red); font-size:16px; font-weight:700; paint-order:stroke; stroke:var(--inset); stroke-width:4px; }
+@keyframes flow { to{stroke-dashoffset:-10} }
+.paused .edge { animation-play-state:paused; }
+.node rect,.edge { transition:stroke .4s,fill .4s; }
+body[data-view="all"] .grid { grid-template-columns:minmax(0,1fr); }
+body[data-view="all"] .grid aside .log { max-height:150px; }
+[hidden] { display:none!important; }
+#topo { min-height:100px; }
+#topo.zoom svg { width:1392px; max-width:none; }
+.node .t { font-size:16px; font-weight:750; }
+.node .s { font-size:12px; }
+.node .l { font-size:12.5px; font-weight:650; }
+.zone rect { stroke-width:1.2; stroke-dasharray:7 5; }
+.zone text { font-size:16px; font-weight:750; }
+.zone.focus rect { stroke-width:1.8; }
+.zone-note { font-size:12px; }
+.map-anchor { stroke-width:1.4; }
+.elabel { font-size:11.5px; stroke:#0c1929; stroke-width:4px; }
+#topoDesc { margin:4px 0 0; }
+.tabs button { font-size:14px; min-width:144px; }
+#zoneTable td { vertical-align:top; }
+@media(max-width:1100px) { .grid{grid-template-columns:1fr}.grid aside{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.grid aside .card{margin:0 0 8px}.grid aside .card:last-child{grid-column:1/-1}body[data-view="all"] .grid aside{display:block}#topo:not(.zoom) svg{min-width:760px} }
+@media(max-width:640px) { .grid aside{display:block}.tabs button{min-width:0;padding:10px}.map-tools{align-items:flex-start} }
+#topo:not(.zoom) svg { min-width:800px; }
+@media(min-width:1500px) { #topo:not(.zoom) svg{min-width:0} }
+:root { color-scheme: light; --bg: #edf2fa; --card: #ffffff; --inset: #f5f8fc; --line: #d2ddea; --text: #10213d; --muted: #52647b; --teal: #177043; --blue: #215ec2; --amber: #8a560c; --red: #9a2948; --grey: #73849a; }
+body { background: var(--bg); color: var(--text); font: 14px/1.45 "Pretendard", "Noto Sans KR",
+          "Malgun Gothic", system-ui, sans-serif; }
+main { max-width: 1600px; margin: auto; padding: 25px clamp(16px, 3vw, 45px) 22px; }
+h1 { font-size: clamp(25px, 3vw, 36px); letter-spacing: -0.045em; }
+h2 { font-size: 18px; }
+.title-row { margin-bottom: 18px; }
+.title-row p { margin-top: 5px; }
+.card,
+.kpi { background: var(--card); border-color: var(--line); border-radius: 13px; box-shadow: none; min-width: 0; }
+.card { padding: 16px; margin-bottom: 14px; }
+.card-head { margin-bottom: 12px; }
+.grid { grid-template-columns: minmax(0, 3.15fr) minmax(280px, 1fr); gap: 14px; }
+.kpis { gap: 12px; margin-bottom: 14px; }
+.kpi { padding: 12px 15px; }
+.kpi .v { font-size: 24px; font-weight: 800; color: var(--teal); font-variant-numeric: tabular-nums; }
+.kpi .v small { font-size: 12px; }
+.kpi.bad .v { color: var(--red); }
+.kpi .muted:first-child { font-weight: 700; }
+button,
+select { background: #ffffff; color: var(--text); border: 1px solid #c4d2e4; border-radius: 8px; min-height: 37px; padding: 8px 10px; }
+button:hover:not(:disabled),
+select:hover { background: #edf4ff; border-color: #8eafe0; }
+button:focus-visible,
+select:focus-visible { outline: 2px solid var(--blue); outline-offset: 3px; }
+button:disabled { cursor: default; opacity: 0.5; }
+button.mini { font-size: 11px; min-height: 27px; padding: 4px 8px; }
+.btns { flex-wrap: wrap; }
+.two > * { min-height: 42px; border-radius: 8px; font-weight: 700; }
+button.danger { background: #f7dce5; border-color: #d39aab; color: #762341; }
+button.danger:hover:not(:disabled) { background: #efcad7; }
+button.ok { background: #e6f5e9; border-color: #8dbda0; color: var(--teal); }
+button.ok:hover:not(:disabled) { background: #d9efdf; }
+.badge { background: #f2f6fb; border-color: var(--line); border-radius: 6px; }
+.tabs button.on { color: var(--blue); border-bottom-color: var(--blue); }
+#topo { background-color: var(--inset); background-image:
+        linear-gradient(#dbe6f460 1px, transparent 1px),
+        linear-gradient(90deg, #dbe6f460 1px, transparent 1px); background-size: 32px 32px; border: 1px solid var(--line); border-radius: 9px; }
+.zone rect { fill: #e7effa; fill-opacity: 0.6; stroke: #aebfd7; }
+.zone text { fill: #344c6e; }
+.zone.focus rect { fill: #e6f0ff; stroke: #8eafe0; }
+.zone-note { fill: var(--muted); }
+.node rect { fill: #ffffff; stroke: #a9bdd8; stroke-width: 1.45; }
+.node .t { fill: var(--text); }
+.node .s { fill: var(--muted); }
+.node.ok rect { fill: #e6f5ec; stroke: #83b79a; }
+.node.ok .l,
+.node.ok circle { fill: var(--teal); }
+.node.standby rect { fill: #f2f6fb; stroke: #a2b2c9; stroke-dasharray: 5 4; }
+.node.standby .l,
+.node.standby circle { fill: var(--grey); }
+.node.unknown rect { fill: #f2f6fb; stroke: #a2b2c9; stroke-dasharray: 3 3; }
+.node.fault rect { fill: #fae9ee; stroke: #bf7086; }
+.node.impact rect { fill: #fff4dc; stroke: #d7b57f; }
+.node.recover rect { fill: #e6f0ff; stroke: #8eafe0; }
+.node:hover rect { stroke: var(--blue); stroke-width: 2; }
+#topo marker#arr-active path { fill: var(--teal); }
+#topo marker#arr-fault path { fill: var(--red); }
+#topo marker#arr-impact path { fill: var(--amber); }
+#topo marker#arr-recover path { fill: var(--blue); }
+#topo marker#arr-standby path,
+#topo marker#arr-unknown path { fill: var(--grey); }
+.elabel,
+.xmark { stroke: var(--inset); }
+.map-anchor { fill: #dce6f4; stroke: #879eb9; }
+.node-inspect { background: var(--inset); border-color: var(--line); border-radius: 8px; }
+.steps li { padding-top: 9px; padding-bottom: 9px; }
+.steps li::before { background: #f2f6fb; }
+.steps li.done::before { background: #e6f5e9; border-color: #8dbda0; color: var(--teal); }
+.steps li.done b { color: var(--teal); }
+.steps li.active::before { background: #fff4dc; border-color: #d7b57f; color: var(--amber); }
+.log { max-height: 395px; overflow: auto; scrollbar-gutter: stable; }
+.log > div { display: grid; grid-template-columns: 65px minmax(0, 1fr); gap: 8px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.log time { color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; font-size: 11px; }
+.log p { min-width: 0; overflow-wrap: anywhere; }
+.log b { font-size: 13px; }
+.chart { background: var(--inset); border-color: var(--line); border-radius: 9px; }
+.chart svg line { stroke: #cedbed; }
+.chart svg [stroke="#2dd4bf"] { stroke: var(--teal); }
+.chart svg [fill="#2dd4bf"] { fill: var(--teal); }
+.chart svg [stroke="#f87171"] { stroke: var(--red); }
+.chart svg [fill="#f87171"] { fill: var(--red); }
+.chart svg [stroke="#fbbf24"] { stroke: var(--amber); }
+.chart svg [fill="#fbbf24"] { fill: var(--amber); }
+.chart svg [stroke="#60a5fa"] { stroke: var(--blue); }
+.chart svg [fill="#60a5fa"] { fill: var(--blue); }
+th { background: var(--inset); font-weight: 700; }
+td,
+th { border-bottom-color: var(--line); }
+footer { color: var(--muted); }
+@media (max-width: 1100px) { .grid {
+        grid-template-columns: minmax(0, 1fr);
+    } }
+@media (max-width: 650px) { main {
+        padding: 16px;
+    }
 
-.recovery-status {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 10px;
-  border: 1px solid;
-  border-radius: 6px;
-  font-size: 13px;
-  font-weight: 600;
+    .kpis {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .card {
+        padding: 12px;
+    }
+
+    .grid aside {
+        display: block;
+    }
+
+    .kpi .v {
+        font-size: 20px;
+    } }
+@media (min-width: 1101px) { body[data-view="mlops"] .grid {
+        align-items: stretch;
+        margin-bottom: 14px;
+    }
+
+    body[data-view="mlops"] .grid > .topo-card {
+        margin-bottom: 0;
+    }
+
+    body[data-view="mlops"] .grid > aside {
+        display: flex;
+        flex-direction: column;
+        gap: 14px;
+        min-height: 0;
+        contain: size;
+    }
+
+    body[data-view="mlops"] .grid > aside > .card {
+        margin-bottom: 0;
+        flex-shrink: 0;
+    }
+
+    
+    body[data-view="mlops"] .grid > aside > .card:last-child {
+        display: flex;
+        flex-direction: column;
+        flex: 1 1 0;
+        min-height: 0;
+        overflow: hidden;
+    }
+
+    body[data-view="mlops"] .grid > aside > .card:last-child .card-head {
+        flex-shrink: 0;
+    }
+
+    
+    body[data-view="mlops"] #log {
+        flex: 1;
+        min-height: 0;
+        max-height: none;
+        overflow-y: auto;
+    } }
+
+/* 영역별 종합 상태 - 동그라미 제거 */
+#zoneTable .st::before {
+    display: none;
 }
 
-.recovery-status[hidden] {
-  display: none;
+/* 상태 열 줄바꿈 방지 */
+#zoneTable th:nth-child(3),
+#zoneTable td:nth-child(3) {
+    white-space: nowrap;
+    min-width: 64px;
 }
 
-.recovery-status.standby {
-  color: #94a3b8;
-  background: #1e293b;
-  border-color: #475569;
+/* =========================================
+   장애 시연 제어 카드
+   ========================================= */
+
+#faultPanel,
+#responsePanel {
+    padding: 16px;
+    border-radius: 13px;
 }
 
-.recovery-status.fault {
-  color: #f87171;
-  background: rgba(239, 68, 68, 0.12);
-  border-color: #ef4444;
+#faultPanel .card-head,
+#responsePanel .card-head {
+    margin-bottom: 12px;
 }
 
-.recovery-status.recover {
-  color: #60a5fa;
-  background: rgba(59, 130, 246, 0.12);
-  border-color: #3b82f6;
+/* 관리자 제어 표시 */
+#controlMode {
+    background: transparent;
+    border: none;
+    padding: 0;
+    font-size: 12px;
+    font-weight: 400;
+    color: var(--muted);
 }
 
-.recovery-status.done {
-  color: #34d399;
-  background: rgba(16, 185, 129, 0.15);
-  border-color: #10b981;
+/* 장애 대상이 하나인 경우 선택 메뉴 숨김 */
+#faultPanel:not(:has(#faultSel option:nth-child(2)))
+label[for="faultSel"],
+#faultPanel:not(:has(#faultSel option:nth-child(2)))
+#faultSel {
+    display: none;
 }
 
-/* 구성도(SVG) */
-.zone rect{fill:#0c192b;fill-opacity:.6;stroke:#1f6f69;stroke-dasharray:5 4;rx:6}
-.zone text{fill:var(--text);font-size:16px;font-weight:700}
-.node rect{fill:#13203a;stroke:#2a3d5e;stroke-width:1.2}
-.node .t{fill:var(--text);font-size:14.5px;font-weight:700}
-.node .s{fill:var(--muted);font-size:12px}
-.node .l{font-size:12px}
-.node.ok .l,.node.ok circle{fill:var(--teal)}
-.node.standby rect{stroke-dasharray:4 3}.node.standby .l,.node.standby circle{fill:var(--grey)}
-.node.fault rect{stroke:var(--red);fill:#3a1a22}.node.fault .l,.node.fault circle{fill:var(--red)}
-.node.impact rect{stroke:var(--amber)}.node.impact .l,.node.impact circle{fill:var(--amber)}
-.node.recover rect{stroke:var(--blue)}.node.recover .l,.node.recover circle{fill:var(--blue)}
-.node.dim{opacity:.32}
-.edge{fill:none;stroke-width:1.6}
-.edge.active{stroke:var(--teal);stroke-dasharray:6 4;animation:flow 1s linear infinite}
-.edge.standby{stroke:var(--grey);stroke-dasharray:3 5}
-.edge.fault{stroke:var(--red);stroke-width:2.2}
-.edge.impact{stroke:var(--amber);stroke-dasharray:6 4;animation:flow .5s linear infinite}
-.edge.recover{stroke:var(--blue);stroke-dasharray:6 4;animation:flow 1s linear infinite}
-.edge.dim,.dot.dim{opacity:.25}
-.dot.active{fill:var(--teal)}.dot.impact{fill:var(--amber)}.dot.recover{fill:var(--blue)}
-.elabel{fill:var(--muted);font-size:11.5px;paint-order:stroke;stroke:#0b1422;stroke-width:4px}
-.xmark{fill:var(--red);font-size:16px;font-weight:700;paint-order:stroke;stroke:#0b1422;stroke-width:4px}
-@keyframes flow{to{stroke-dashoffset:-10}}
-.paused .edge{animation-play-state:paused}
+/* 부가 설명 숨김 */
+#faultDesc,
+#controlHint,
+#runChip {
+    display: none;
+}
 
-.node rect,.edge{transition:stroke .4s,fill .4s}
+#faultPanel p:has(#controlHint) {
+    display: none;
+}
 
-/* Three independent maps, shared live state. */
-body[data-view="all"] .grid{grid-template-columns:minmax(0,1fr)}
-body[data-view="all"] .grid aside .log{max-height:150px}
-[hidden]{display:none!important}
-#topo{background-color:#0b1422;background-image:linear-gradient(#23334935 1px,transparent 1px),linear-gradient(90deg,#23334935 1px,transparent 1px);background-size:32px 32px;min-height:100px}
-#topo.zoom svg{width:1392px;max-width:none}
-.node rect{fill:#16283b;stroke:#466378;stroke-width:1.45}
-.node.ok rect{stroke:#416a70}
-.node.fault rect{fill:#3a1a22;stroke:var(--red)}
-.node.impact rect{fill:#302b24;stroke:var(--amber)}
-.node.recover rect{fill:#1a2b46;stroke:var(--blue)}
-.node.standby rect{stroke:#687c92;stroke-dasharray:5 4}
-.node .t{font-size:16px;font-weight:750}.node .s{font-size:12px}.node .l{font-size:12.5px;font-weight:650}
-.node.standby .l,.node.standby circle{fill:#a4b1c5}
-.zone rect{fill:#101e30;fill-opacity:.72;stroke:#35516b;stroke-width:1.2;stroke-dasharray:7 5}
-.zone text{fill:#a9c2d8;font-size:16px;font-weight:750}
-.zone.focus rect{stroke:#59bdb0;stroke-width:1.8}
-.zone-note{fill:#839ab1;font-size:12px}
-.map-anchor{fill:#263e50;stroke:#7892a8;stroke-width:1.4}
-.elabel{font-size:11.5px;stroke:#0c1929;stroke-width:4px}
-.sc-info{padding:11px 16px}
-#topoDesc{margin:4px 0 0}
-.tabs button{font-size:14px;min-width:144px}
-#zoneTable td{vertical-align:top}
-@media(max-width:1100px){.grid{grid-template-columns:1fr}.grid aside{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.grid aside .card{margin:0 0 8px}.grid aside .card:last-child{grid-column:1/-1}body[data-view="all"] .grid aside{display:block}#topo:not(.zoom) svg{min-width:760px}}
-@media(max-width:640px){.grid aside{display:block}.tabs button{min-width:0;padding:10px}.map-tools{align-items:flex-start}}
+/* 장애 발생 및 복구 상태 버튼 */
+#faultPanel .two {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    margin: 0;
+}
 
-/* Standalone tabs: full-width topology keeps diagrams readable; controls remain adjacent on wide displays. */
-.title-row{margin-bottom:16px}
-#topo:not(.zoom) svg{min-width:800px}
-@media(min-width:1500px){#topo:not(.zoom) svg{min-width:0}}
+#btnInject,
+#autoRecoveryStatus {
+    min-height: 42px;
+    border-radius: 8px;
+    font-size: 13px;
+    font-weight: 700;
+}
+
+/* =========================================
+   장애 대응 현황 - 세로 타임라인
+   ========================================= */
+
+#responsePanel .steps {
+    list-style: none;
+    counter-reset: none;
+    padding: 0;
+    margin: 10px 0 0;
+}
+
+#responsePanel .steps li {
+    position: relative;
+    margin-left: 4px;
+    padding: 7px 4px 10px 17px;
+    border-left: 1px solid #bdcbe0;
+    color: var(--muted);
+}
+
+/* 기존 숫자 및 체크 표시를 동그라미로 변경 */
+#responsePanel .steps li::before {
+    content: "";
+    position: absolute;
+    left: -4px;
+    top: 13px;
+    width: 7px;
+    height: 7px;
+    border: none;
+    border-radius: 50%;
+    background: currentColor;
+}
+
+#responsePanel .steps li b {
+    display: block;
+    color: inherit;
+    font-size: 14px;
+    font-weight: 700;
+}
+
+#responsePanel .steps li span {
+    display: block;
+    color: var(--muted);
+    font-size: 12px;
+    margin-top: 3px;
+}
+
+/* 완료 상태 */
+#responsePanel .steps li.done {
+    color: var(--teal);
+}
+
+/* 진행 중 상태 */
+#responsePanel .steps li.active {
+    color: var(--amber);
+}
+
+/* 장애 상태 */
+#responsePanel .steps li.failure {
+    color: var(--red);
+}
 </style>
 </head>
 <body>
-<header class="top">
-  <div class="brand"><span class="logo">AIM</span>
-    <div><b id="brandTitle">AIM</b><small id="brandSub">통합 운영 관제</small></div></div>
-  <div class="top-right"><span id="authStatus" class="badge">인증 확인 중</span><button id="authLogin" class="mini" hidden>관리자 로그인</button><span id="modeBadge" class="badge">시뮬레이션 환경</span><span id="feedState" class="live"><i></i>DEMO</span><span id="clock" class="mono"></span></div>
-</header>
-
 <main>
   <div class="title-row">
     <div><h1 id="pageTitle">통합 운영 모니터링</h1><p id="pageDesc" class="muted"></p></div>
@@ -188,7 +434,6 @@ body[data-view="all"] .grid aside .log{max-height:150px}
   </div>
 
   <nav id="tabs" class="tabs"></nav>
-  <section id="scInfo" class="sc-info" hidden></section>
   <section id="kpis" class="kpis"></section>
 
   <div class="grid">
@@ -204,7 +449,7 @@ body[data-view="all"] .grid aside .log{max-height:150px}
 
     <aside>
       <section id="faultPanel" class="card">
-        <div class="card-head"><h2>장애 시나리오 제어</h2><span id="controlMode" class="badge">DEMO</span></div>
+        <div class="card-head"><h2>장애 시연 제어</h2><span id="controlMode" class="badge">DEMO</span></div>
         <label class="muted small" for="faultSel">장애 대상 선택</label>
         <select id="faultSel"></select>
         <p id="faultDesc" class="muted small"></p><button id="jumpRun" class="mini" hidden style="margin:5px 0">진행 중인 장애 탭으로 이동</button>
@@ -296,9 +541,24 @@ body[data-view="all"] .grid aside .log{max-height:150px}
     if (S.logs.length > 200) S.logs.pop();
     renderLog();
   }
+  function formatLogTime(value) {
+    const date = new Date(value);
+
+    if (Number.isNaN(date.getTime())) {
+      return value;
+    }
+
+    return date.toLocaleTimeString("ko-KR", {
+      timeZone: "Asia/Seoul",
+      hour: "2-digit",
+      minute: "2-digit",
+      second: "2-digit",
+      hour12: false
+    });
+  }
   function renderLog() {
     $('log').innerHTML = S.logs.map((l) =>
-      `<div class="${l.level}"><time>${esc(l.time)}</time><p><b>${esc(l.title)}</b><span>${esc(l.detail)}</span></p></div>`).join('');
+      `<div class="${l.level}"><time title="${esc(l.time)}">${esc(formatLogTime(l.time))}</time><p><b>${esc(l.title)}</b><span>${esc(l.detail)}</span></p></div>`).join('');
   }
 
   /* ---------- 구성도 ---------- */
@@ -602,7 +862,7 @@ body[data-view="all"] .grid aside .log{max-height:150px}
     $('jumpRun').hidden=!outside;
     $('faultDesc').textContent=(f?.desc||'')+(outside?' · 다른 탭에서 장애 대응 중입니다.':'');
     const signIn=S.liveMode&&window.cncFaultAuth?.canSignIn;
-    $('btnInject').textContent=signIn?'관리자 로그인':'장애 생성';
+    $('btnInject').textContent=signIn?'관리자 로그인':'장애 발생';
     $('btnInject').disabled=!signIn&&(!f||!!busy||S.pending||!!S.commandPending||(S.liveMode&&(S.paused||!window.cncFaultAuth?.authorized||!S.liveOn||!f.injectUrl||!S.canInject)));
     $('faultSel').disabled=!!busy&&belongs||S.pending;
     $('btnRecover').disabled=!(belongs&&r.phase==='wait')||S.pending||!!S.commandPending||(S.liveMode&&(!S.liveOn||!r.fault.recoverUrl));
@@ -642,8 +902,7 @@ body[data-view="all"] .grid aside .log{max-height:150px}
   function renderTabs(){
     document.body.dataset.view=S.tab;
     $('tabs').hidden=Object.keys(AIM.views).length===1; $('tabs').innerHTML=[['all','전체 통합 구성도'],['it','IT 인프라'],['mlops','DevOps / MLOps'],['cnc','CNC 공정 모니터링']].filter(([id])=>AIM.views[id]).map(([id,label])=>`<button data-t="${id}" class="${S.tab===id?'on':''}">${label}</button>`).join('');
-    const v=view(),info=$('scInfo');info.hidden=S.tab==='all';
-    if(!info.hidden)info.innerHTML=`<div><b>${esc(v.title)}</b><p class="muted small">${esc(v.desc)}</p></div>`;
+    const v=view();
     $('topoTitle').textContent=v.title;$('topoDesc').textContent=v.subtitle;
     if(!layout().nodes.some(n=>n.id===S.selectedNode))S.selectedNode=null;
     renderFaultSel();renderTopo();renderMetrics();
@@ -741,10 +1000,7 @@ body[data-view="all"] .grid aside .log{max-height:150px}
   }
   function setLive(on){
     S.liveOn=on;
-    $('modeBadge').textContent=!S.liveMode?'시뮬레이션 환경':on?'실제 서버 연동 중':'연동 대기 / 끊김';
-    $('modeBadge').style.color=!S.liveMode?'':on?'var(--teal)':'var(--red)';
-    $('feedState').innerHTML='<i></i>'+(!S.liveMode?'DEMO':on?'LIVE':'OFFLINE');
-    $('controlMode').textContent=S.liveMode?'LIVE':'DEMO';
+    $('controlMode').textContent = S.liveMode?'Model Serving · 관리자 제어': '시뮬레이션 · Mock';
     $('controlHint').textContent=S.liveMode?'관리자 전용 API · 명령 수락과 실제 복구 완료는 별도 상태':'Mock · 실제 서버를 조작하지 않습니다. 실제 동작 시간과 다를 수 있습니다.';
     $('footer').textContent=S.liveMode?'AIM · 실제 상태 스냅샷 기반 / 미수집 상태 별도 표시':'AIM · Mock 데이터 / 브라우저 시뮬레이션 · 실제 서비스 미연동';
     $('btnReset').disabled=S.liveMode;
@@ -752,7 +1008,7 @@ body[data-view="all"] .grid aside .log{max-height:150px}
     renderControl();
   }
   async function sendCommand(url,label,sc,fault){
-    if(!confirm(label+' 명령을 테스트 대상에 전송할까요?'))return;
+    if(label !== '장애 생성' && !confirm(label+' 명령을 테스트 대상에 전송할까요?'))return;
     S.generation=(S.generation||0)+1;S.pending=true;renderControl();
     try{
       const res=await window.cncFaultAuth.request(url,{method:'POST'});
@@ -768,7 +1024,6 @@ body[data-view="all"] .grid aside .log{max-height:150px}
 
   /* ---------- 시작 ---------- */
   function tick() {
-    $('clock').textContent = now();
     if (S.paused) return;
     stepMetrics(); renderMetrics(); advance();
     const amb = AIM.config.ambient || [];
@@ -778,7 +1033,6 @@ body[data-view="all"] .grid aside .log{max-height:150px}
     const c = AIM.config;
     if (!c) { document.body.innerHTML = '<p style="padding:40px">js/shared.js 를 불러오지 못했습니다.</p>'; return; }
     S.tab=AIM.page||'all';document.title = view().title+' · AIM'; $('pageTitle').textContent = view().title; $('pageDesc').textContent = c.desc || '';
-    $('brandTitle').textContent = c.brand || 'AIM'; $('brandSub').textContent = c.brandSub || '';
     S.liveMode=Boolean(c.live?.stateUrl);
     if(!S.liveMode)for (let i = 0; i < 60; i++) stepMetrics();
     $('btnZoom').onclick=()=>$('topo').classList.add('zoom');$('btnFit').onclick=()=>$('topo').classList.remove('zoom');
@@ -787,14 +1041,7 @@ body[data-view="all"] .grid aside .log{max-height:150px}
     $('tabs').addEventListener('click', (e) => { const t = e.target.dataset.t; if (t&&AIM.views[t]) { S.tab = t; S.selectedNode=null; renderTabs(); } });
     $('faultSel').addEventListener('change',()=>{if(S.tab!=='all')S.selection[S.tab]=$('faultSel').value;renderControl();renderTopo();renderMetrics();});
     $('jumpRun').onclick=()=>{if(S.run&&AIM.views[categoryOf(S.run.sc)]){S.tab=categoryOf(S.run.sc);S.selectedNode=null;renderTabs();}};
-    function renderAuth(){
-      const auth=window.cncFaultAuth;
-      $('authStatus').textContent=auth?.authorized?'관리자 인증 완료':auth?.canSignIn?'로그인 필요':auth?'관리자 권한 없음':'인증 미확인 (Mock 가능)';
-      $('authLogin').hidden=!auth?.canSignIn;
-    }
-    $('authLogin').onclick=()=>window.cncFaultAuth?.signIn();
-    window.addEventListener('cnc-fault-auth-ready',renderAuth);
-    renderAuth();
+    window.addEventListener('cnc-fault-auth-ready', renderControl);
     $('btnInject').addEventListener('click', inject);
     $('btnRecover').addEventListener('click', recover);
     $('btnReset').addEventListener('click', resetAll);
@@ -824,7 +1071,6 @@ body[data-view="all"] .grid aside .log{max-height:150px}
  * 실제 VM 배치·이중화 전환 방법·평가기는 팀 검증 후 확정. 모든 초기 상태/수치는 Mock.
  */
 AIM.setConfig({
-  brand:'AIM',brandSub:'CNC WearPoint · 통합 운영 관제',
   title:'AIM 통합 운영 모니터링',desc:'NHN Cloud · Kubernetes · CI/CD · MLOps · 장애 복구',
   topoTitle:'AIM 전체 인프라 토폴로지',
   live: {
@@ -1025,7 +1271,7 @@ AIM.page='mlops';
 AIM.views={
   mlops:{
     title:'DevOps / MLOps · 서비스 품질 및 배포',subtitle:'온라인 추론 · 코드 Quality Gate · 모델 검증 및 롤백 · GitOps',
-    desc:'모델 등록 · 서비스 배포 · Golden Dataset 검증 · 자동 롤백. 화면은 Mock이며 실제 Backend 연동 전 단계입니다.',
+    desc:'모델 등록 · 서비스 배포 · Golden Dataset 검증 · 자동 롤백.',
     W:1432,H:960,
     zones:[
       ['serving','ONLINE SERVING · 사용자 요청 및 진단 결과 저장',16,16,1360,264,['user','envoy','front','backend','serving','mysql','object']],
