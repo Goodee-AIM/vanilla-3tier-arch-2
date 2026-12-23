@@ -5,16 +5,16 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>AIM 통합 운영 모니터링</title>
   <style>
-    :root { color-scheme:dark; --bg:#0c1420; --panel:#111c2a; --tile:#192a39; --line:#304757; --text:#e5eef7; --muted:#a0b3c7; --mint:#4cdbc8; }
+    :root { color-scheme:light; --bg:#edf2fa; --panel:#ffffff; --tile:#ffffff; --line:#c2cede; --text:#10213d; --muted:#52647b; --mint:#16704c; }
     * { box-sizing:border-box; }
     body { margin:0; background:var(--bg); color:var(--text); font:14px/1.5 "Pretendard","Noto Sans KR",system-ui,sans-serif; }
     [hidden] { display:none !important; }
     button,a { font:inherit; }
-    button { color:inherit; background:#19273b; border:1px solid #2b3b4e; border-radius:6px; padding:7px 11px; cursor:pointer; }
+    button { color:inherit; background:#ffffff; border:1px solid #c6d3e5; border-radius:6px; padding:7px 11px; cursor:pointer; }
     button:hover { border-color:var(--mint); }
     button:disabled { cursor:default; color:var(--muted); }
     :focus-visible { outline:2px solid var(--mint); outline-offset:2px; }
-    .brand { min-height:51px; display:flex; align-items:center; justify-content:space-between; gap:16px; padding:8px 20px; border-bottom:1px solid #1e2b39; }
+    .brand { min-height:51px; display:flex; align-items:center; justify-content:space-between; gap:16px; padding:8px 20px; border-bottom:1px solid #dce4ef; }
     .brand strong { color:var(--mint); }
     .brand span { margin-left:9px; color:var(--muted); }
     .brand .mode { color:var(--mint); font-size:.82rem; }
@@ -32,35 +32,35 @@
     .heading { align-items:flex-start; }
     .heading-controls { display:grid; justify-items:end; gap:8px; max-width:100%; margin-inline-start:auto; }
     .heading-controls .actions { justify-content:flex-end; }
-    nav { display:flex; overflow-x:auto; gap:3px; border-bottom:1px solid #263648; margin:21px 0 0; }
+    nav { display:flex; overflow-x:auto; gap:3px; border-bottom:1px solid #d1dbe8; margin:21px 0 0; }
     nav > * { flex:none; padding:10px 17px; border:0; border-radius:0; border-bottom:2px solid transparent; color:var(--muted); text-decoration:none; background:transparent; }
     nav [aria-current] { border-color:var(--mint); color:var(--mint); font-weight:700; }
     nav a:hover { color:var(--text); }
     .metrics { display:grid; grid-template-columns:repeat(4,1fr); gap:10px; margin-bottom:12px; }
-    .metric,.panel { background:var(--panel); border:1px solid #263748; border-radius:8px; }
+    .metric,.panel { background:var(--panel); border:1px solid #d7e0ed; border-radius:8px; }
     .metric { display:grid; gap:3px; padding:11px 14px; }
     .metric strong { color:var(--mint); font-size:1.35rem; }
     .panel { padding:13px; }
     .legend { justify-content:flex-end; color:var(--muted); font-size:.83rem; }
     .legend i { display:inline-block; width:20px; margin-right:5px; vertical-align:middle; border-top:2px solid var(--mint); }
-    .legend .standby { border-top:2px dashed #8196aa; }
+    .legend .standby { border-top:2px dashed #78869a; }
     #node-detail { margin:8px 0; min-height:22px; font-size:.86rem; }
-    .viewport { overflow:auto; border:1px solid #263748; border-radius:6px; background-color:#0d1825; background-image:linear-gradient(#23334566 1px,transparent 1px),linear-gradient(90deg,#23334566 1px,transparent 1px); background-size:38px 38px; }
+    .viewport { overflow:auto; border:1px solid #d7e0ed; border-radius:6px; background-color:#f9fbfe; background-image:linear-gradient(#dfe7f180 1px,transparent 1px),linear-gradient(90deg,#dfe7f180 1px,transparent 1px); background-size:38px 38px; }
     #extent { position:relative; width:1200px; height:562px; }
     #diagram { position:absolute; top:0; left:0; width:1200px; height:562px; transform-origin:0 0; }
     .zone,.node,.routes { position:absolute; }
-    .zone { border:1px dashed #405768; border-radius:9px; background:#142332b0; padding:9px 12px; color:#aec6d9; font-weight:700; }
+    .zone { border:1px dashed #bac9dc; border-radius:9px; background:#eef3fae6; padding:9px 12px; color:#25344b; font-weight:700; }
     .routes { inset:0; width:100%; height:100%; pointer-events:none; }
     .route { fill:none; stroke:var(--mint); stroke-width:1.6; stroke-dasharray:4 4; animation:flow 1s linear infinite; }
-    .route[data-standby] { stroke:#8196aa; animation:none; }
+    .route[data-standby] { stroke:#78869a; animation:none; }
     @keyframes flow { to { stroke-dashoffset:-16; } }
     .paused .route { animation-play-state:paused; }
-    .node { display:grid; align-content:center; gap:1px; text-align:left; border:1px solid #486474; border-radius:7px; background:var(--tile); padding:5px 9px; line-height:1.3; }
+    .node { display:grid; align-content:center; gap:1px; text-align:left; border:1px solid #ccd7e7; border-radius:7px; background:var(--tile); padding:5px 9px; line-height:1.3; }
     .node[data-standby] { border-style:dashed; }
     .node[aria-pressed="true"] { border-color:var(--mint); box-shadow:0 0 0 1px var(--mint); }
     .node span { font-size:11px; color:var(--muted); }
     .node small { color:var(--mint); font-size:11px; }
-    .node[data-standby] small { color:#a4b4c9; }
+    .node[data-standby] small { color:#68778c; }
     .scenario-choice { display:grid; gap:4px; width:min(330px,calc(100vw - 36px)); color:var(--muted); font-size:.86rem; }
     .scenario-choice select { width:100%; padding:8px 10px; color:var(--text); background:var(--bg); border:1px solid var(--line); border-radius:6px; font:inherit; }
     .scenario-message { padding:13px 16px; color:var(--muted); }
@@ -69,6 +69,16 @@
     .scenario-frame { display:block; width:100%; height:max(350px,calc(100dvh - var(--header-height,178px) - 60px)); border:0; }
     @media(max-width:650px) { .metrics { grid-template-columns:repeat(2,1fr); } nav > * { padding-inline:11px; } }
     @media(prefers-reduced-motion:reduce) { .route { animation:none; } }
+      :root { --accent:#215db6; --accent-soft:#eaf2ff; }
+    .brand { background:var(--panel); }
+    .brand strong,.metric strong { color:var(--accent); }
+    nav [aria-current] { border-color:var(--accent); color:var(--accent); }
+    button:not(:disabled):hover,.node[aria-pressed="true"] { border-color:var(--accent); }
+    button:disabled { background:#f3f6fa; color:#77849a; }
+    .node[aria-pressed="true"] { background:var(--accent-soft); box-shadow:0 0 0 1px var(--accent); }
+    :focus-visible { outline-color:var(--accent); }
+    .scenario-choice select { background:var(--panel); }
+    .scenario-direct { color:var(--accent); }
   </style>
 </head>
 <body>
@@ -131,7 +141,7 @@
       ],
       mlops: [
         { name:"SonarQube Quality Gate 실패", path:"/mlops/SonarQube.html" },
-        { name:"저성능 모델 배포", path:"/mlops.html" },
+        { name:"저성능 모델 배포", path:"/mlops/LowPerformanceModel.html" },
       ],
     };
     const iotLink = byId("iot-link");
@@ -174,7 +184,7 @@
         styles.textContent = "html, body { overflow: hidden !important; }";
         if (page.location.pathname === "/CNC_WearPoint_Process_Live.html") {
           styles.textContent += `
-            :root { --bg: #0c1420; }
+            :root { --bg: #edf2fa; }
             body > header { display: none !important; }
             body > main { max-width: none; margin: 0; padding: 8px 0 18px; }
           `;
