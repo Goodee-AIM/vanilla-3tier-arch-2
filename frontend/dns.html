@@ -520,7 +520,7 @@ th{background:var(--inset);font-weight:700}
     const st=nodeSt(n),outgoing=L.edges.filter(e=>e.from===n.id&&edgeSt(e)!=='hidden').map(e=>edgeName(e.to));
     const incoming=L.edges.filter(e=>e.to===n.id&&edgeSt(e)!=='hidden').map(e=>edgeName(e.from));
     const worker=['c1','c2','c3','c4'].includes(n.id);
-    box.innerHTML=`<b>${esc(n.name)}</b> · <span class="st ${st.state}">${esc(st.label)}</span> <span class="muted">#${esc(n.id)}</span><br><span class="muted">${esc(worker?(S.liveMode?'실제 Pod 배치: ':'임시 시연 Pod 배치: ')+displaySub(n,view()):n.desc||n.sub||'')}${n.plan?' · 배치/연동 확인 예정':''}</span><br>들어오는 연결: ${esc(incoming.join(' · ')||'—')}　나가는 연결: ${esc(outgoing.join(' · ')||'—')}`;
+    box.innerHTML=`<b>${esc(n.name)}</b> · <span class="st ${st.state}">${esc(st.label)}</span> <span class="muted">#${esc(n.id)}</span><br><span class="muted">${esc(worker?(S.liveMode?'실제 Pod 배치: ':'구성 예시 Pod 배치: ')+displaySub(n,view()):n.desc||n.sub||'')}${n.plan?' · 배치/연동 확인 예정':''}</span><br>들어오는 연결: ${esc(incoming.join(' · ')||'—')}　나가는 연결: ${esc(outgoing.join(' · ')||'—')}`;
   }
 
   function renderZones() {
@@ -987,12 +987,12 @@ AIM.registerScenario({
   focus:['vpn','vpn-b','dns-a','dns-b','coredns','gitea'],
   metrics:[
     /* real: 관제가 실제로 잰 값만 보여 준다. 값이 없으면 '—'로 비워 둔다. */
-    {id:'s1_ok',label:'DNS 질의 성공률',unit:'%',real:true,note:'관제 실측',bad:v=>v<99,chart:true,chartMax:100},
-    {id:'s1_pri',label:'주 DNS 조회 성공',unit:'/ 7',real:true,note:'관제 실측',bad(v){return v<this.chartMax;},chart:true,chartMax:7},
-    {id:'s1_sb',label:'예비 DNS 조회 성공',unit:'/ 7',real:true,note:'관제 실측',bad(v){return v<this.chartMax;},chart:true,chartMax:7},
+    {id:'s1_ok',label:'DNS 조회 성공률',unit:'%',real:true,note:'관제 실측',bad:v=>v<99,chart:true,chartMax:100},
+    {id:'s1_pri',label:'주 DNS 조회 성공',unit:'/ 7개',real:true,note:'관제 실측',bad(v){return v<this.chartMax;},chart:true,chartMax:7},
+    {id:'s1_sb',label:'예비 DNS 조회 성공',unit:'/ 7개',real:true,note:'관제 실측',bad(v){return v<this.chartMax;},chart:true,chartMax:7},
     {id:'s1_latency',label:'주 DNS 응답 시간',unit:'ms',digits:1,real:true,note:'관제 실측',bad:v=>v>100,chart:true,chartMax:5,color:'#60a5fa'},
     {id:'s1_sb_ms',label:'예비 DNS 응답 시간',unit:'ms',digits:1,real:true,note:'관제 실측',bad:v=>v>100},
-    {id:'s1_cut',label:'이름 조회 중단 시간',unit:'초',digits:1,real:true,note:'두 DNS가 모두 답하지 못한 시간',bad:v=>v>0}
+    {id:'s1_cut',label:'최근 장애 시 조회 중단',unit:'초',digits:1,real:true,note:'두 DNS가 모두 답하지 못한 시간',bad:v=>v>0}
   ],
   faults:[{id:'down',label:'Primary DNS 응답 중단',desc:'Primary 무응답 → 예비 DNS 정상 질의 → 서비스 유지 → DNS 이중화 복원.',injectUrl:'',recoverUrl:'',waitLabel:'조회 복구 · HA 복원 대기',recoverLabel:'DNS 이중화 복원',
     steps:[['장애 감지','DNS Probe 실패'],['영향 분석','내부 도메인 조회 지연'],['자동 전환','Secondary DNS 조회'],['복구 검증','정상 조회 및 복제 확인']],
@@ -1016,7 +1016,9 @@ AIM.registerScenario({
 (function(){
   const KEY='s1/down',$=id=>document.getElementById(id),api=()=>AIM.api;
   AIM.config.metrics=[];                                  // 카드와 그래프에는 DNS 실측값만 둔다 (파드, 요청량 등 Mock 제외)
-  Object.assign(AIM.config.nodes.find(n=>n.id==='dns-b'),{plan:false,desc:'주 DNS가 답하지 않으면 대신 답하는 예비 DNS'});
+  /* 관제가 재는 것은 두 DNS뿐이다. 나머지 박스는 정상으로 보이지 않게 '미수집'으로 둔다. */
+  AIM.config.nodes.forEach(n=>{if(n.id!=='dns-a'&&n.id!=='dns-b')Object.assign(n,{state:'unknown',label:'미수집'});});
+  Object.assign(AIM.config.nodes.find(n=>n.id==='dns-b'),{plan:false,desc:'주 DNS 장애 시 대신 응답하는 예비 DNS'});
   AIM.config.ambient=[];                                  // 로그에는 DNS 이벤트만 남긴다 (주기적으로 나오던 Mock 줄 제외)
   /* 이 화면은 DNS 시나리오만 보여 준다. 선택 칸은 공통 코드가 쓰므로 숨겨 두고 값만 DNS로 정한다. */
   document.addEventListener('DOMContentLoaded',()=>{$('faultSel').value=KEY;$('faultSel').dispatchEvent(new Event('change'));});
@@ -1028,8 +1030,8 @@ AIM.registerScenario({
   /* 시연 단계는 정해진 시간이 아니라 관제가 알려 준 실제 상태에 맞춰 한 칸씩 넣는다. */
   const add=(list,ev,end)=>list.splice(list.length-1,end?1:0,{t:0,...ev});
   function arm(){
-    F.inject=[{t:0,step:1,level:'err',log:{title:'Primary DNS 장애 생성',detail:'실제 연동 · DNS 질의 차단 시작'},banner:'장애 생성 · 주 DNS 응답 중단 확인 중',fn(){phase='inject';}},END];
-    F.recover=[{t:0,step:4,level:'info',log:{title:'차단 해제',detail:'주 DNS가 다시 답하는지 확인'},banner:'정상 복귀 확인 중 · 주 DNS에 직접 조회합니다.',fn(){phase='recover';}},END];
+    F.inject=[{t:0,step:1,level:'err',log:{title:'주 DNS 장애 생성',detail:'DNS 조회 차단 시작'},banner:'장애 생성 · 주 DNS 응답 중단 확인 중',fn(){phase='inject';}},END];
+    F.recover=[{t:0,step:4,level:'info',log:{title:'차단 해제',detail:'주 DNS 정상 응답 확인 중'},banner:'정상 복귀 확인 중 · 주 DNS에 직접 조회합니다.',fn(){phase='recover';}},END];
   }
   function goLive(){
     link='live';arm();
@@ -1037,7 +1039,7 @@ AIM.registerScenario({
       desc:team()?'실제 상태: 주 DNS가 응답을 멈추면 예비 DNS가 이어받고, 다시 답하면 정상 복귀를 확인합니다.'
         :'실제 연동: 주 DNS의 응답을 잠시 멈춥니다(운영에 영향). 예비 DNS가 이어받고, 시간이 지나면 차단이 자동으로 풀립니다.'});
     $('faultSel').dispatchEvent(new Event('change'));
-    const v=read(raw);api().log({title:'DNS 실제 연동 시작',detail:`주 DNS 조회 ${v.ok}/${v.tot} · 예비 DNS 조회 ${v.SB.probe_ok}`,level:v.stale||v.down||!v.sbOk?'warn':'ok'});
+    const v=read(raw);api().log({title:'DNS 감시 시작',detail:`주 DNS 응답 ${v.ok}/${v.tot}개 · 예비 DNS 응답 ${v.sb}/${v.tot}개`,level:v.stale||v.down||!v.sbOk?'warn':'ok'});
   }
 
   /* 화면에 보이는 값과 다를 때만 바꾼다 (다시 그리기를 줄이고, 다른 시연이 끝난 뒤에도 실제 값으로 돌아오게). */
@@ -1051,6 +1053,7 @@ AIM.registerScenario({
     const e=AIM.config.edges.find(x=>x.from===a&&x.to===b);
     if(!p.classList.contains(want||e.kind||'active'))api().setEdge(id,want);
   }
+  const count=(n,tot)=>`이름 ${tot}개 중 ${n}개 응답`;
   function read(s){
     const P=s.probes||[],tot=P.length||7,L=s.last||{},SB=s.standby||{},O=s.outage||null;
     const ok=P.filter(p=>p.ok).length,sb=P.filter(p=>p.sb_ok).length,any=P.filter(p=>p.ok||p.sb_ok).length;
@@ -1060,16 +1063,16 @@ AIM.registerScenario({
   }
   function why(v){
     return !v.O?'관제에서 DNS 장애 시연이 꺼져 있습니다.':v.stale?'관제 값이 오래되어 지금 상태를 알 수 없습니다.':v.run?'이미 다른 화면에서 DNS 장애 시연이 진행 중입니다.'
-      :!v.sbOk?'예비 DNS가 답하지 않아 시작할 수 없습니다.':v.ok<v.tot?`주 DNS가 정상이 아니라 시작할 수 없습니다. (조회 ${v.ok}/${v.tot})`
+      :!v.sbOk?'예비 DNS가 응답하지 않아 시작할 수 없습니다.':v.ok<v.tot?`주 DNS가 정상이 아니라 시작할 수 없습니다. (응답 ${v.ok}/${v.tot}개)`
       :raw.state!=='NORMAL'||raw.learning?'관제가 다른 작업을 처리 중입니다. 잠시 뒤 다시 눌러 주세요.':'';
   }
   function paint(v){
     const lost=link==='lost',unk={state:'unknown',label:lost?'관제 연결 끊김':'확인 불가'},off=lost||v.stale;
-    node('dns-a',off?unk:v.down?{state:'fault',label:`응답 없음 · 0/${v.tot}`}:v.run&&!v.cut?{state:'recover',label:'정상 복귀 확인 중'}
-      :v.ok<v.tot?{state:'impact',label:`응답 저하 · ${v.ok}/${v.tot}`}:{state:'ok',label:`Primary · 조회 ${v.ok}/${v.tot}`});
-    node('dns-b',off?unk:!v.sbOk?{state:'fault',label:'응답 없음'}:v.down?{state:'recover',label:`대신 응답 · 조회 ${v.SB.probe_ok}`}:{state:'standby',label:`대기 · 조회 ${v.SB.probe_ok}`});
+    node('dns-a',off?unk:v.down?{state:'fault',label:`응답 없음 · 0/${v.tot}개`}:v.run&&!v.cut?{state:'recover',label:'정상 복귀 확인 중'}
+      :v.ok<v.tot?{state:'impact',label:`응답 저하 · ${v.ok}/${v.tot}개`}:{state:'ok',label:`Primary · 응답 ${v.ok}/${v.tot}개`});
+    node('dns-b',off?unk:!v.sbOk?{state:'fault',label:'응답 없음'}:v.down?{state:'recover',label:`대신 응답 · ${v.SB.probe_ok}개`}:{state:'standby',label:`대기 · 응답 ${v.SB.probe_ok}개`});
     const imp=!off&&v.any<v.tot;
-    node('vpn',imp?{state:'impact',label:`이름 조회 ${v.any}/${v.tot}`}:null);
+    node('vpn',imp?{state:'impact',label:`이름 조회 ${v.any}/${v.tot}개`}:null);
     node('coredns',imp?{state:'impact',label:'이름 조회 영향'}:null);
     const bad=!off&&v.down?'fault':null,alt=!off&&v.down&&v.sbOk?'recover':null;
     /* DNS 경로만 흐르는 초록 선으로 보여 준다 (경로 표시이며 실제 질의량은 아니다). DNS와 관계없는 서비스 경로는 회색으로 둔다. */
@@ -1078,27 +1081,27 @@ AIM.registerScenario({
     edge('vpn>dns-a',bad);edge('coredns>dns-a',bad||use);edge('backend>coredns',imp?'impact':null);edge('vpn>dns-b',alt);edge('coredns>dns-b',alt);edge('dns-a>dns-b',!off&&!v.sbOk?'fault':null);
     const val={s1_ok:Math.round(v.any/v.tot*100),s1_pri:v.ok,s1_sb:v.sb,s1_latency:v.ok?v.L.probe_ms:null,s1_sb_ms:v.sb?v.SB.probe_ms:null,s1_cut:((v.O&&v.O.impact)||{}).ha_sec};
     sc.metrics.forEach(m=>{
-      if(m.id==='s1_pri'||m.id==='s1_sb'){m.unit='/ '+v.tot;m.chartMax=v.tot;}
+      if(m.id==='s1_pri'||m.id==='s1_sb'){m.unit=`/ ${v.tot}개`;m.chartMax=v.tot;}
       api().setMetric(m.id,!off&&Number.isFinite(val[m.id])?val[m.id]:null);
     });
   }
   /* 아래쪽 표와 안내 문구. 관제가 잰 값만 쓴다. */
   function table(v){
     const lost=link==='lost',off=lost||v.stale,unk=['unknown','확인 불가'],wait='관제 값을 기다리는 중';
-    const got=(n,ms)=>`이름 조회 ${n}/${v.tot}`+(n&&Number.isFinite(ms)?` · 응답 ${ms.toFixed(1)} ms`:'');
+    const got=(n,ms)=>count(n,v.tot)+(n&&Number.isFinite(ms)?` · 응답 시간 ${ms.toFixed(1)} ms`:'');
     const rows=[
-      ['주 DNS','DNS Primary · 평소에 이름 조회를 맡음',off?unk:v.down?['fault','장애']:v.run&&!v.cut?['recover','복구 확인 중']:v.ok<v.tot?['impact','응답 저하']:['ok','정상'],off?wait:got(v.ok,v.L.probe_ms)],
-      ['예비 DNS','DNS Secondary · 주 DNS가 멈추면 대신 답함',off?unk:!v.sb?['fault','장애']:v.sb<v.tot?['impact','응답 저하']:v.down?['recover','대신 응답 중']:['ok','정상 대기'],off?wait:got(v.sb,v.SB.probe_ms)],
-      ['이름 조회 서비스','두 DNS를 함께 쓰는 곳',off?unk:v.any===v.tot?['ok','정상']:v.any?['impact','일부 실패']:['fault','중단'],
-        off?wait:v.any<v.tot?`이름 조회 ${v.any}/${v.tot}`:v.ok===v.tot&&v.sb===v.tot?'두 DNS 모두 응답 · 이중화 정상':'한쪽 DNS가 답해 이름 조회 계속 가능'],
-      ['DNS 관제','두 DNS에 이름을 물어 확인하는 서버',lost?['fault','연결 끊김']:v.stale?['impact','값 지연']:['ok','연결됨'],lost?'관제 값을 받지 못하고 있음':`마지막 측정 ${v.age}초 전`]
+      ['주 DNS','DNS Primary · 평소 이름 조회 담당',off?unk:v.down?['fault','장애']:v.run&&!v.cut?['recover','복구 확인 중']:v.ok<v.tot?['impact','응답 저하']:['ok','정상'],off?wait:got(v.ok,v.L.probe_ms)],
+      ['예비 DNS','DNS Secondary · 주 DNS 장애 시 대신 응답',off?unk:!v.sb?['fault','장애']:v.sb<v.tot?['impact','응답 저하']:v.down?['recover','대신 응답 중']:['ok','정상 대기'],off?wait:got(v.sb,v.SB.probe_ms)],
+      ['전체 DNS 서비스','주·예비 DNS를 모두 등록한 사용자 기준',off?unk:v.any===v.tot?['ok','정상']:v.any?['impact','일부 실패']:['fault','중단'],
+        off?wait:v.any<v.tot?count(v.any,v.tot):v.ok===v.tot&&v.sb===v.tot?'두 DNS 모두 응답 · 이중화 정상':'한쪽 DNS가 응답해 이름 조회 계속 가능'],
+      ['DNS 관제','두 DNS의 응답을 확인하는 서버',lost?['fault','연결 끊김']:v.stale?['impact','측정 지연']:['ok','연결됨'],lost?'관제 값을 받지 못하고 있음':v.age<3?'방금 측정':`마지막 측정 ${v.age}초 전`]
     ];
     const text=(id,t)=>{if($(id).textContent!==t)$(id).textContent=t;};
     const html=rows.map(([a,b,[c,l],d])=>`<tr><td>${a}</td><td>${b}</td><td><span class="st ${c}">${l}</span></td><td>${d}</td></tr>`).join('');
     if(table.html!==html){table.html=html;$('dnsTable').innerHTML=html;}
-    text('dnsHint',off?'관제 연결 확인 필요':'관제 실측값');
-    text('chartHint','최근 60초 · 관제 실측값');
-    text('footer',off?'AIM · DNS 관제 값이 들어오지 않아 지금 상태를 알 수 없습니다.':'AIM · DNS 지표와 상태는 관제 실측값 · 구성도의 LB와 Kubernetes 상태는 예시(Mock)');
+    text('dnsHint',off?'관제 연결 확인 필요':'관제 서버 측정값');
+    text('chartHint','최근 60초 · 관제 서버 측정값');
+    text('footer',off?'AIM · DNS 관제 값이 들어오지 않아 현재 상태를 알 수 없습니다.':'AIM · DNS 지표와 상태는 관제 서버 측정값 · DNS 외 영역은 구성 예시');
   }
   /* 팀 사이트: 누가 시작했든 실제 장애를 관제 값으로 확인한 뒤 같은 단계로 보여 준다. */
   function follow(v){
@@ -1111,16 +1114,16 @@ AIM.registerScenario({
     if(v.run)seen=true;
     const over=seen?!v.cut:Date.now()-startedAt>8000;      // 명령 직전에 읽은 옛 상태를 '끝남'으로 보지 않는다
     if(phase==='inject'){
-      if(v.down&&!last.hit){last.hit=true;add(F.inject,{step:2,level:'warn',log:{title:'Primary DNS 응답 없음',detail:`내부 이름 조회 0/${v.tot}`},banner:'장애 감지 · 주 DNS가 답하지 않습니다.'});}
-      else if(last.hit&&v.sbOk||over){phase='wait';add(F.inject,last.hit?{step:3,level:'info',log:{title:'예비 DNS 응답 확인',detail:`이름 조회 ${v.SB.probe_ok} · 서비스 유지`}}:{step:3,level:'info'},true);}
+      if(v.down&&!last.hit){last.hit=true;add(F.inject,{step:2,level:'warn',log:{title:'주 DNS 응답 없음',detail:count(0,v.tot)},banner:'장애 감지 · 주 DNS가 응답하지 않습니다.'});}
+      else if(last.hit&&v.sbOk||over){phase='wait';add(F.inject,last.hit?{step:3,level:'info',log:{title:'예비 DNS 응답 확인',detail:`${count(v.sb,v.tot)} · 서비스 유지`}}:{step:3,level:'info'},true);}
     }else if(phase==='wait'){
-      if(!over)api().setBanner(`주 DNS 응답 중단 (자동 해제까지 ${v.O.left_sec}초) · `+(v.sbOk?'예비 DNS가 이어받아 이름 조회가 계속됩니다.':'예비 DNS도 답하지 않습니다.'));
+      if(!over)api().setBanner(`주 DNS 응답 중단 (자동 해제까지 ${v.O.left_sec}초) · `+(v.sbOk?'예비 DNS가 이어받아 이름 조회가 계속됩니다.':'예비 DNS도 응답하지 않습니다.'));
       else press('btnRecover');
     }else if(phase==='recover'){
       if(!v.run&&v.ok===v.tot){
-        const im=(v.O&&v.O.impact)||{},f=im.ha_sec!=null?` · 두 DNS를 쓰는 곳의 조회 실패 ${im.ha_sec}초`:'';
-        F.doneDetail=`주 DNS 조회 ${v.ok}/${v.tot}`+f;F.doneBanner='정상 복귀 확인 · '+F.doneDetail;phase='done';add(F.recover,{},true);
-      }else if(!v.run)api().setBanner(`주 DNS가 아직 전부 답하지 않습니다 (${v.ok}/${v.tot}) · 담당자 확인 필요`);
+        const im=(v.O&&v.O.impact)||{},f=im.ha_sec!=null?` · 조회 중단 ${im.ha_sec}초`:'';
+        F.doneDetail=`주 DNS 응답 ${v.ok}/${v.tot}개`+f;F.doneBanner='정상 복귀 확인 · '+F.doneDetail;phase='done';add(F.recover,{},true);
+      }else if(!v.run)api().setBanner(`주 DNS가 일부 이름에 응답하지 않습니다 (응답 ${v.ok}/${v.tot}개) · 담당자 확인 필요`);
     }
   }
   /* 시연 중이 아닐 때의 안내. 아래 문구와 로그는 DNS 장애를 고른 화면에만 보인다 (문구 칸은 세 시나리오가 함께 쓴다).
@@ -1128,23 +1131,23 @@ AIM.registerScenario({
   function watch(v){
     const mine=['inject','wait','recover'].includes(phase),on=$('faultSel').value===KEY,now=$('banner').textContent;
     if(on&&last.down!==undefined&&!mine&&!v.stale){
-      if(v.down&&!last.down)api().log({title:'Primary DNS 응답 없음',detail:v.run?'다른 화면에서 시작한 장애 시연':'실제 상태 · 시연 아님',level:'err'});
-      if(!v.down&&last.down)api().log({title:'Primary DNS 응답 회복',detail:`이름 조회 ${v.ok}/${v.tot}`,level:'ok'});
-      if(v.sbOk!==last.sbOk)api().log({title:v.sbOk?'예비 DNS 응답 회복':'예비 DNS 응답 없음',detail:'실제 상태',level:v.sbOk?'ok':'err'});
+      if(v.down&&!last.down)api().log({title:'주 DNS 응답 없음',detail:v.run?'다른 화면에서 시작한 장애 시연':'시연이 아닌 실제 장애',level:'err'});
+      if(!v.down&&last.down)api().log({title:'주 DNS 응답 회복',detail:count(v.ok,v.tot),level:'ok'});
+      if(v.sbOk!==last.sbOk)api().log({title:v.sbOk?'예비 DNS 응답 회복':'예비 DNS 응답 없음',detail:count(v.sb,v.tot),level:v.sbOk?'ok':'err'});
     }
     last.down=v.down;last.sbOk=v.sbOk;
     if(mine||$('faultSel').disabled)return;               // 어느 시연이든 진행 중이면 그 시연의 문구를 둔다
     if(!on){if(now===idle||now===F.doneBanner)api().setBanner(null);return;}
     const all=`${v.tot}/${v.tot}`,sb=v.SB.probe_ok;
-    const bad=link==='lost'?'DNS 관제 연결 끊김 · DNS의 지금 상태를 알 수 없습니다.':v.stale?`DNS 관제 값이 ${v.age}초째 새로 들어오지 않습니다.`
-      :v.down?'주 DNS 응답 없음 · '+(v.sbOk?'예비 DNS가 이어받아 이름 조회가 계속됩니다.':'예비 DNS도 답하지 않습니다.'):!v.sbOk?'예비 DNS 응답 없음 · 이름 조회는 주 DNS가 계속 답합니다.':null;
+    const bad=link==='lost'?'DNS 관제 연결 끊김 · 현재 DNS 상태를 알 수 없습니다.':v.stale?`DNS 관제 값이 ${v.age}초째 새로 들어오지 않습니다.`
+      :v.down?'주 DNS 응답 없음 · '+(v.sbOk?'예비 DNS가 이어받아 이름 조회가 계속됩니다.':'예비 DNS도 응답하지 않습니다.'):!v.sbOk?'예비 DNS 응답 없음 · 주 DNS가 계속 응답해 이름 조회에는 영향이 없습니다.':null;
     if(!bad&&now===F.doneBanner)return;                   // 방금 끝난 시연의 결과는 남겨 둔다
-    idle=bad||(v.ok===v.tot&&sb===all?'DNS 실제 연동 중 · 주 DNS와 예비 DNS 모두 정상':`DNS 실제 연동 중 · 주 DNS 조회 ${v.ok}/${v.tot} · 예비 DNS 조회 ${sb}`);
+    idle=bad||(v.ok===v.tot&&sb===all?'DNS 실시간 감시 중 · 주 DNS와 예비 DNS 모두 정상':`DNS 실시간 감시 중 · 주 DNS 응답 ${v.ok}/${v.tot}개 · 예비 DNS 응답 ${sb}개`);
     if(now!==idle)api().setBanner(idle);
   }
   /* 장애 대응 현황: 시연이든 실제 장애든 관제가 잰 값으로 네 단계를 보여 준다.
    * 시연의 단계 진행은 공통 코드가 하고 여기서는 설명만 실제 값으로 바꾼다. 버튼 없이 생긴 실제 장애는 여기서 단계도 진행한다. */
-  const IDLE=['두 DNS에 이름을 물어 감시 중','이름 조회가 계속 되는지 확인','다른 DNS가 대신 답하는지 확인','다시 정상으로 답하는지 확인'];
+  const IDLE=['두 DNS 응답 상태 감시 중','서비스 영향 여부 확인','예비 DNS 응답 여부 확인','주 DNS 정상 응답 확인'];
   let inc=null;
   function track(v,demo){
     const a=inc.who==='a',name=a?'주 DNS':'예비 DNS',now=a?`${v.ok}/${v.tot}`:v.SB.probe_ok,hurt=a?v.down:!v.sbOk;
@@ -1155,10 +1158,10 @@ AIM.registerScenario({
     inc.end=inc.demo?!demo:!hurt&&(!a||v.ok===v.tot);
     const im=(inc.demo&&inc.end&&v.O&&v.O.impact)||{},sec=Math.round((Date.now()-inc.since)/1000);
     inc.text=[
-      inc.at?`${name} 조회 ${inc.first} · ${inc.at} 감지`:'주 DNS가 답을 멈추는지 확인 중',
-      im.ha_sec!=null?`두 DNS를 쓰는 곳의 조회 실패 ${im.ha_sec}초`:!a?'주 DNS 정상 · 이름 조회 영향 없음':`이름 조회 ${inc.any}/${v.tot} · ${inc.any===v.tot?'계속 가능':'실패 발생'}`,
-      !a?'주 DNS가 계속 답해 전환 필요 없음':inc.alt?`예비 DNS가 대신 응답 · ${inc.sb}`:'예비 DNS도 응답 없음',
-      inc.end?`${name} 조회 ${now}`+(inc.at?` · 감지 후 ${sec}초`:''):hurt?`${name} 응답 대기`:`${name} 조회 ${now} · 확인 중`];
+      inc.at?`${name} 응답 ${inc.first}개 · ${inc.at} 감지`:'주 DNS 응답 중단 확인 중',
+      im.ha_sec!=null?`서비스 조회 중단 ${im.ha_sec}초`:!a?'주 DNS 정상 · 이름 조회 영향 없음':`이름 조회 ${inc.any}/${v.tot}개 · ${inc.any===v.tot?'계속 가능':'실패 발생'}`,
+      !a?'주 DNS가 계속 응답해 전환 불필요':inc.alt?`예비 DNS가 대신 응답 · ${inc.sb}개`:'예비 DNS도 응답 없음',
+      inc.end?`${name} 응답 ${now}개`+(inc.at?` · 감지 ${sec}초 후 복귀`:''):hurt?`${name} 응답 대기`:`${name} 응답 ${now}개 · 확인 중`];
     if(inc.demo)return;
     const third=inc.alt?'done':'failure';
     inc.cls=inc.end?['done','done',third,'done']:!hurt?['done','done',third,'active']
@@ -1211,7 +1214,7 @@ AIM.registerScenario({
     const on=link!=='mock'&&link!=='check'&&$('faultSel').value===KEY;
     $('faultPanel').classList.toggle('brief',on);
     $('controlMode').classList.toggle('sub',on&&link==='live');
-    $('controlMode').textContent=on?(link==='live'?'Primary DNS · 관리자 제어':'OFFLINE'):hint[0];
+    $('controlMode').textContent=on?(link==='live'?'주 DNS · 관리자 제어':'OFFLINE'):hint[0];
     access(on);
   }
 
@@ -1220,13 +1223,13 @@ AIM.registerScenario({
   function ask(name){
     return auth().request(name==='outage_test'?'/api/dns/outage':'/api/dns/outage/stop',{method:'POST'})
       .then(async r=>{const s=await r.json();return r.ok?s:{ok:false,error:r.status===401?'로그인이 만료되었습니다. 새로고침한 뒤 다시 로그인해 주세요.':typeof s.detail==='string'?s.detail:'이유 미확인'};})
-      .catch(()=>({ok:false,error:'관제의 답을 받지 못했습니다. DNS 상태를 확인하세요.'}));
+      .catch(()=>({ok:false,error:'관제 서버의 응답을 받지 못했습니다. DNS 상태를 확인하세요.'}));
   }
   function act(name){
     if(team())return ask(name);
     let op=localStorage.getItem('aim_op');if(!op){op='web-'+Math.random().toString(36).slice(2,6);localStorage.setItem('aim_op',op);}
     return fetch('/api/'+name,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({operator:op,code:(raw||{}).approve_code||''}),signal:AbortSignal.timeout(15000)})
-      .then(r=>r.json()).catch(()=>({ok:false,error:'관제의 답을 받지 못했습니다. DNS 상태를 확인하세요.'}));
+      .then(r=>r.json()).catch(()=>({ok:false,error:'관제 서버의 응답을 받지 못했습니다. DNS 상태를 확인하세요.'}));
   }
   document.addEventListener('click',async e=>{
     const b=e.target.closest&&e.target.closest('#btnInject,#btnRecover,#btnReset');
@@ -1237,15 +1240,15 @@ AIM.registerScenario({
       if($('faultSel').value!==KEY){phase='';return;}       // 다른 장애는 원래 Mock 시연 그대로
       e.stopImmediatePropagation();if(busy)return;
       const no=link==='check'?'DNS 관제 연결을 확인하는 중입니다. 잠시 뒤 다시 눌러 주세요.':link==='lost'?'DNS 관제와 연결이 끊겨 시작할 수 없습니다.':why(read(raw));
-      if(no){api().log({title:'DNS 장애 생성 안 됨',detail:no,level:'warn'});return;}
+      if(no){api().log({title:'DNS 장애 생성 불가',detail:no,level:'warn'});return;}
       busy=true;const r=await act('outage_test');busy=false;
-      if(!r.ok){api().log({title:'DNS 장애 생성 안 됨',detail:String(r.error||'이유 미확인'),level:'err'});return;}
+      if(!r.ok){api().log({title:'DNS 장애 생성 불가',detail:String(r.error||'이유 미확인'),level:'err'});return;}
       if(team())return;                                    // 화면은 follow()가 실제로 멈춘 것을 확인하고 시작한다
       arm();last.hit=false;seen=false;startedAt=Date.now();press('btnInject');
     }else if(phase==='wait'){
       e.stopImmediatePropagation();if(busy)return;
       busy=true;const r=await act('outage_stop');busy=false;
-      if(!r.ok)api().log({title:'바로 복구 안 됨',detail:String(r.error||'이유 미확인')+' · 시간이 지나면 자동으로 풀립니다.',level:'warn'});
+      if(!r.ok)api().log({title:'바로 복구 실패',detail:String(r.error||'이유 미확인')+' · 시간이 지나면 자동으로 풀립니다.',level:'warn'});
     }
   },true);
 
@@ -1271,6 +1274,8 @@ AIM.registerScenario({
     setTimeout(poll,1000);
   }
   document.addEventListener('DOMContentLoaded',()=>{$('faultSel').addEventListener('change',()=>{if(raw){panel();watch(read(raw));}});
+    $('topoTitle').textContent='DNS 고가용성 구성도';
+    $('chartHint').textContent='관제 서버 연결 중';$('footer').textContent='AIM · DNS 관제 서버 연결 중';api().setBanner('DNS 관제 서버에 연결하고 있습니다.');
     const redraw=new MutationObserver(show);['steps','runChip'].forEach(id=>redraw.observe($(id),{childList:true}));
     addEventListener('cnc-fault-auth-ready',()=>{if(raw)panel();});
     setInterval(()=>{if(raw&&link!=='mock')paint(read(raw));},200);   // 다른 시연이 칸을 초기화해도 실제 값으로 바로 돌아온다
@@ -1319,7 +1324,7 @@ AIM.views={
     zones:[
       ['access','NETWORK · LB 이중화',16,16,344,352,['user','lb','lb-b']],
       ['dns','NETWORK · DNS 이중화',16,392,344,352,['vpn','vpn-b','dns-a','dns-b']],
-      ['compute','KUBERNETES · 서비스 워크로드 및 Node 관리',400,16,976,728,['envoy','front','backend','serving','coredns','cp','c1','c2','c3','c4'],'Pod 배치는 Mock · 이름 조회 및 워크로드 관리 연결은 논리 경로']
+      ['compute','KUBERNETES · 서비스 워크로드 및 Node 관리',400,16,976,728,['envoy','front','backend','serving','coredns','cp','c1','c2','c3','c4'],'DNS 외 영역은 구성 예시 · 연결선은 논리 경로']
     ],
     nodes:[
       ['user',80,64,208],['lb',80,168,208],['lb-b',80,264,208],
