@@ -1,0 +1,1125 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AIM 통합 운영 모니터링</title>
+<meta name="claude:search" content="AIM 통합 운영 모니터링 대시보드. 인프라 구성도 위에서 장애 시나리오를 선택해 장애 생성과 복구 실행을 누르면 노드와 연결선, 지표, 대응 4단계, 이벤트 로그가 함께 바뀌는 시뮬레이션 화면이다. 어두운 배경의 관제 화면 형식이며 실시간 토폴로지, 운영 관제 데모라고도 부른다.">
+<style>
+:root{--bg:#0a111e;--card:#0f1929;--line:#1d2b43;--text:#dbe5f3;--muted:#7f8ea6;
+--teal:#2dd4bf;--amber:#fbbf24;--red:#f87171;--blue:#60a5fa;--grey:#5b6b84;}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:14px/1.5 "Pretendard","Noto Sans KR","Malgun Gothic",system-ui,sans-serif}
+.mono{font-family:ui-monospace,Consolas,monospace}
+.muted{color:var(--muted)}.small{font-size:12px}
+.top{display:flex;justify-content:space-between;align-items:center;padding:10px 24px;border-bottom:1px solid var(--line)}
+.brand{display:flex;gap:10px;align-items:center}.brand small{display:block;color:var(--muted);font-size:11px}
+.logo{background:#11302f;color:var(--teal);border:1px solid #1d5a55;border-radius:6px;padding:4px 7px;font-weight:700;font-size:12px}
+.top-right{display:flex;gap:12px;align-items:center;font-size:12px}
+.badge{border:1px solid var(--line);border-radius:4px;padding:2px 8px;font-size:11px;color:var(--muted);white-space:nowrap}
+.live{color:var(--teal);font-weight:700}.live i{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--teal);margin-right:5px}
+main{max-width:1920px;margin:0 auto;padding:24px}
+.title-row{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap}
+h1{margin:0;font-size:24px}h2{margin:0;font-size:15px}p{margin:4px 0}
+button{background:#13203a;color:var(--text);border:1px solid var(--line);border-radius:6px;padding:8px 14px;font:inherit;font-size:13px;cursor:pointer}
+button:hover:not(:disabled){border-color:#3a527c}button:disabled{opacity:.4;cursor:default}
+button.danger{background:#7f2d35;border-color:#a23b45}button.ok{background:#134e4a;border-color:#1d6d66}
+button.mini{padding:2px 8px;font-size:11px}
+.btns{display:flex;gap:8px}
+.tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);margin:20px 0 16px;flex-wrap:wrap}
+.tabs button{background:none;border:0;border-bottom:2px solid transparent;border-radius:0;color:var(--muted);padding:10px 14px}
+.tabs button.on{color:var(--teal);border-bottom-color:var(--teal);font-weight:700}
+.sc-info{border:1px solid var(--line);border-left:3px solid var(--teal);background:var(--card);border-radius:8px;padding:12px 16px;margin-bottom:16px;display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
+.sc-info[hidden]{display:none}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin-bottom:16px}
+.kpi{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:12px 16px}
+.kpi .v{font:700 26px ui-monospace,Consolas,monospace;color:var(--teal)}.kpi .v small{font-size:12px;margin-left:4px}
+.kpi.bad .v{color:var(--red)}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) 318px;gap:16px;align-items:start}
+@media(max-width:980px){.grid{grid-template-columns:1fr}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:14px 16px;margin-bottom:16px}
+.card-head{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:10px;flex-wrap:wrap}
+.legend{display:flex;gap:12px;font-size:11px;color:var(--muted);flex-wrap:wrap}
+.legend i{display:inline-block;width:16px;height:0;border-top:2px solid;vertical-align:middle;margin-right:4px}
+.l-active{border-color:var(--teal)!important}.l-standby{border-color:var(--grey)!important;border-top-style:dashed!important}
+.l-fault{border-color:var(--red)!important}.l-impact{border-color:var(--amber)!important}.l-recover{border-color:var(--blue)!important}
+#topo{border:1px solid var(--line);border-radius:6px;background:#0b1422;padding:6px;overflow:auto}#topo.zoom svg{width:1360px;max-width:none}.map-tools{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:4px 0 8px}.node-inspect{background:#142238;border:1px solid var(--line);padding:8px 12px;border-radius:6px;margin-top:8px;font-size:12px}.node-inspect[hidden]{display:none}.node{cursor:pointer}.node:hover rect{stroke:#c5d9f3}.node.unknown .l,.node.unknown circle{fill:var(--muted)}.node.unknown rect{stroke:var(--grey);stroke-dasharray:3 3}.edge.unknown{stroke:var(--grey);stroke-dasharray:2 6;opacity:.5}.st.unknown{color:var(--muted)}.edge.recover{stroke-width:2.3}.edge.active{stroke-width:1.9}.zone rect{fill:#0c192b;fill-opacity:.55}.node .t{font-size:15px}.node .s{font-size:12px}.node .l{font-size:12px}.steps li{padding-top:8px;padding-bottom:8px}.log{max-height:390px}.log p{margin:0;overflow-wrap:anywhere}.kpi .v{font-size:24px}@media(max-width:640px){main{padding:12px}.top{padding:10px 12px}.top-right{gap:5px}.card{padding:12px}.chart{min-width:0}.charts{grid-template-columns:1fr}}
+#topo svg{display:block;width:100%;height:auto}
+.banner{margin-top:10px;font-size:13px;color:var(--teal)}.banner.fault{color:var(--red)}.banner.recover{color:var(--blue)}
+select{width:100%;background:#0b1422;color:var(--text);border:1px solid var(--line);border-radius:6px;padding:8px;font:inherit;margin:4px 0}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0}
+.steps{list-style:none;margin:0;padding:0;counter-reset:s}
+.steps li{counter-increment:s;position:relative;padding:6px 0 6px 30px;color:var(--muted)}
+.steps li:before{content:counter(s);position:absolute;left:0;top:7px;width:20px;height:20px;border:1px solid var(--line);border-radius:50%;font-size:11px;text-align:center;line-height:18px}
+.steps li b{display:block;color:var(--text);font-size:13px}.steps li span{font-size:11px}
+.steps li.active:before{border-color:var(--amber);color:var(--amber)}.steps li.active b{color:var(--amber)}
+.steps li.done:before{content:"✓";border-color:var(--teal);color:var(--teal)}
+.log{max-height:260px;overflow:auto;font-size:12px}
+.log div{display:grid;grid-template-columns:62px 1fr;gap:6px;padding:6px 0;border-bottom:1px solid var(--line)}
+.log time{color:var(--muted);font-family:ui-monospace,Consolas,monospace;font-size:11px}
+.log b{color:var(--blue);display:block}.log .warn b{color:var(--amber)}.log .err b{color:var(--red)}.log .ok b{color:var(--teal)}
+.log span{color:var(--muted);font-size:11px}
+.charts{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:12px}
+.chart{border:1px solid var(--line);border-radius:6px;padding:10px 12px;background:#0b1422}
+.chart .h{display:flex;justify-content:space-between;font-size:12px;color:var(--muted)}.chart .h b{color:var(--text);font-size:14px}
+.chart svg{width:100%;height:130px;display:block}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th{text-align:left;color:var(--muted);font-weight:400;font-size:12px;padding:6px 8px;border-bottom:1px solid var(--line)}
+td{padding:9px 8px;border-bottom:1px solid var(--line)}
+.st:before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:currentColor;margin-right:6px}
+.st.ok{color:var(--teal)}.st.fault{color:var(--red)}.st.impact{color:var(--amber)}.st.recover{color:var(--blue)}.st.standby{color:var(--grey)}
+footer{margin-top:8px}
+
+/* 구성도(SVG) */
+.zone rect{fill:#0c192b;fill-opacity:.6;stroke:#1f6f69;stroke-dasharray:5 4;rx:6}
+.zone text{fill:var(--text);font-size:16px;font-weight:700}
+.node rect{fill:#13203a;stroke:#2a3d5e;stroke-width:1.2}
+.node .t{fill:var(--text);font-size:14.5px;font-weight:700}
+.node .s{fill:var(--muted);font-size:12px}
+.node .l{font-size:12px}
+.node.ok .l,.node.ok circle{fill:var(--teal)}
+.node.standby rect{stroke-dasharray:4 3}.node.standby .l,.node.standby circle{fill:var(--grey)}
+.node.fault rect{stroke:var(--red);fill:#3a1a22}.node.fault .l,.node.fault circle{fill:var(--red)}
+.node.impact rect{stroke:var(--amber)}.node.impact .l,.node.impact circle{fill:var(--amber)}
+.node.recover rect{stroke:var(--blue)}.node.recover .l,.node.recover circle{fill:var(--blue)}
+.node.dim{opacity:.32}
+.edge{fill:none;stroke-width:1.6}
+.edge.active{stroke:var(--teal);stroke-dasharray:6 4;animation:flow 1s linear infinite}
+.edge.standby{stroke:var(--grey);stroke-dasharray:3 5}
+.edge.fault{stroke:var(--red);stroke-width:2.2}
+.edge.impact{stroke:var(--amber);stroke-dasharray:6 4;animation:flow .5s linear infinite}
+.edge.recover{stroke:var(--blue);stroke-dasharray:6 4;animation:flow 1s linear infinite}
+.edge.dim,.dot.dim{opacity:.25}
+.dot.active{fill:var(--teal)}.dot.impact{fill:var(--amber)}.dot.recover{fill:var(--blue)}
+.elabel{fill:var(--muted);font-size:11.5px;paint-order:stroke;stroke:#0b1422;stroke-width:4px}
+.xmark{fill:var(--red);font-size:16px;font-weight:700;paint-order:stroke;stroke:#0b1422;stroke-width:4px}
+@keyframes flow{to{stroke-dashoffset:-10}}
+.paused .edge{animation-play-state:paused}
+
+.node rect,.edge{transition:stroke .4s,fill .4s}
+body.live-mode .edge{animation:none!important}
+.health-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:8px;margin-top:8px}
+.health-item{border:1px solid #3c546a;border-left:3px solid var(--grey);background:#152538;border-radius:7px;padding:10px;min-width:0}
+.health-item.ok{border-left-color:var(--teal)}.health-item.impact{border-left-color:var(--amber)}.health-item.fault{border-left-color:var(--red)}.health-item.unknown{border-left-color:var(--grey)}
+.health-item b,.health-item span{display:block;overflow-wrap:anywhere}
+.health-item .small{margin-top:4px}
+.pod-list{max-height:300px;overflow:auto;margin-top:8px}
+.pod-list table{width:100%;table-layout:fixed}
+.pod-list td{overflow-wrap:anywhere}
+.pod-list th:nth-child(1){width:23%}.pod-list th:nth-child(2){width:48%}
+#workloadHealth{margin:12px 0 0}
+#workloadHealth h3{margin:0 0 5px;font-size:14px}
+
+
+/* Three independent maps, shared live state. */
+body[data-view="all"] .grid{grid-template-columns:minmax(0,1fr)}
+body[data-view="all"] .grid aside .log{max-height:150px}
+[hidden]{display:none!important}
+#topo{background-color:#0b1422;background-image:linear-gradient(#23334935 1px,transparent 1px),linear-gradient(90deg,#23334935 1px,transparent 1px);background-size:32px 32px;min-height:100px}
+#topo.zoom svg{width:1392px;max-width:none}
+.node rect{fill:#16283b;stroke:#466378;stroke-width:1.45}
+.node.ok rect{stroke:#416a70}
+.node.fault rect{fill:#3a1a22;stroke:var(--red)}
+.node.impact rect{fill:#302b24;stroke:var(--amber)}
+.node.recover rect{fill:#1a2b46;stroke:var(--blue)}
+.node.standby rect{stroke:#687c92;stroke-dasharray:5 4}
+.node .t{font-size:16px;font-weight:750}.node .s{font-size:12px}.node .l{font-size:12.5px;font-weight:650}
+.node.standby .l,.node.standby circle{fill:#a4b1c5}
+.zone rect{fill:#101e30;fill-opacity:.72;stroke:#35516b;stroke-width:1.2;stroke-dasharray:7 5}
+.zone text{fill:#a9c2d8;font-size:16px;font-weight:750}
+.zone.focus rect{stroke:#59bdb0;stroke-width:1.8}
+.zone-note{fill:#839ab1;font-size:12px}
+.map-anchor{fill:#263e50;stroke:#7892a8;stroke-width:1.4}
+.elabel{font-size:11.5px;stroke:#0c1929;stroke-width:4px}
+.sc-info{padding:11px 16px}
+#topoDesc{margin:4px 0 0}
+.tabs button{font-size:14px;min-width:144px}
+#zoneTable td{vertical-align:top}
+@media(max-width:1100px){.grid{grid-template-columns:1fr}.grid aside{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.grid aside .card{margin:0 0 8px}.grid aside .card:last-child{grid-column:1/-1}body[data-view="all"] .grid aside{display:block}#topo:not(.zoom) svg{min-width:760px}}
+@media(max-width:640px){.grid aside{display:block}.tabs button{min-width:0;padding:10px}.map-tools{align-items:flex-start}}
+
+/* Standalone tabs: full-width topology keeps diagrams readable; controls remain adjacent on wide displays. */
+.title-row{margin-bottom:16px}
+#topo:not(.zoom) svg{min-width:800px}
+@media(min-width:1500px){#topo:not(.zoom) svg{min-width:0}}
+#topo .node.target-selected:not(.fault) rect{stroke:#fbbf24;stroke-width:3}
+#workerTarget{margin:8px 0 5px}
+#trackingPanel table{min-width:790px}
+#trackingPanel .table-wrap{overflow-x:auto}
+#trackingPanel td{overflow-wrap:anywhere;word-break:break-word}
+#trackingPanel td:nth-child(2),#trackingPanel td:nth-child(4){max-width:320px}
+#trackingPanel .pod-ns{display:block;font-size:11px;color:var(--muted)}
+#workloadHealth { display: none !important; }</style>
+
+<style id="clean-dashboard">
+/* 불필요한 영역 및 안내 문구 숨김 */
+section.card:has(#zoneTable),
+#workloadHealth,
+#controlMode,
+#faultDesc,
+#vmStatus,
+p:has(> #controlHint),
+#controlHint,
+#topoDesc,
+.map-tools,
+#runChip {
+    display: none !important;
+}
+</style>
+
+<style>#scInfo { display: none !important; }</style></head>
+<body>
+<header class="top">
+  <div class="brand"><span class="logo">AIM</span>
+    <div><b id="brandTitle">AIM</b><small id="brandSub">통합 운영 관제</small></div></div>
+  <div class="top-right"><button id="nodeSignIn" class="mini" hidden>로그인</button><span id="modeBadge" class="badge">시뮬레이션 환경</span><span id="feedState" class="live"><i></i>DEMO</span><span id="clock" class="mono"></span></div>
+</header>
+
+<main>
+  <div class="title-row">
+    <div><h1 id="pageTitle">통합 운영 모니터링</h1><p id="pageDesc" class="muted"></p></div>
+    <div class="btns">
+      <button id="btnPause">Ⅱ 일시정지</button>
+      <button id="btnReset">↻ 시연 초기화</button>
+    </div>
+  </div>
+
+  <nav id="tabs" class="tabs"></nav>
+  <section id="scInfo" class="sc-info" hidden></section>
+  <section id="kpis" class="kpis"></section>
+
+  <div class="grid">
+    <section class="card topo-card">
+      <div class="card-head"><div><h2 id="topoTitle">통합 구성도</h2><p id="topoDesc" class="muted small"></p></div>
+        <div class="legend">
+          <span><i class="l-active"></i>정상 구성 연결</span><span><i class="l-standby"></i>예비 / 대기 경로</span>
+          <span><i class="l-fault"></i>장애</span><span><i class="l-impact"></i>영향</span><span><i class="l-recover"></i>전환 / 복구</span>
+        </div></div>
+      <div class="map-tools"><span id="mapHint" class="muted small">노드 선택 시 연결 및 상태 정보 확인</span><div class="btns"><button id="btnFit" class="mini">화면 맞춤</button><button id="btnZoom" class="mini">확대</button></div></div><div id="topo"></div><div id="nodeInfo" class="node-inspect" hidden></div>
+      <section id="workloadHealth" hidden><h3>주요 서비스 및 운영 구성 요소</h3><span class="small muted">실제 Pod Ready / MySQL Operator 관측 기준 · HTTP·추론 검증은 별도</span><div id="healthGrid" class="health-grid"></div><p id="unassignedPods" class="muted small"></p></section>
+      <div id="banner" class="banner"></div>
+    </section>
+
+    <aside>
+      <section id="faultPanel" class="card">
+        <div class="card-head"><h2>장애 시나리오 제어</h2><span id="controlMode" class="badge">DEMO</span></div>
+        <label class="muted small" for="faultSel">장애 대상 선택</label>
+        <select id="faultSel"></select>
+        <div id="workerTarget">
+          <label class="muted small" for="nodeSel">장애 대상 Node</label>
+          <select id="nodeSel">
+            <option value="">Worker 선택</option>
+            <option value="k8s-worker1">Compute-1</option>
+            <option value="k8s-worker2">Compute-2</option>
+            <option value="k8s-worker3">Compute-3</option>
+            <option value="k8s-worker4">Compute-4</option>
+          </select>
+
+        </div>
+        <p id="faultDesc" class="muted small"></p><button id="jumpRun" class="mini" hidden style="margin:5px 0">진행 중인 장애 탭으로 이동</button>
+        <div class="two">
+          <button id="btnInject" class="danger" disabled>장애 생성</button>
+          <button id="btnRecover" class="ok" disabled>복구 실행</button>
+        </div>
+        <p class="muted small"><span id="controlHint">관제 서버 상태 수집 중</span></p>
+        <p id="vmStatus" class="small muted"></p>
+        <details id="preflightDetail" class="small muted" hidden><summary id="preflightSummary">사전 검증</summary><ul id="preflightReasons" style="padding-left:18px;line-height:1.7"></ul></details>
+      </section>
+
+      <section id="responsePanel" class="card">
+        <div class="card-head"><h2>장애 대응 현황</h2><span id="runChip" class="badge">대기 중</span></div>
+        <ol id="steps" class="steps"></ol>
+      </section>
+
+      <section class="card">
+        <div class="card-head"><h2>통합 이벤트 로그</h2><button id="btnCsv" class="mini">CSV 내보내기</button></div>
+        <div id="log" class="log"></div>
+      </section>
+    </aside>
+  </div>
+
+  <section id="trackingPanel" class="card">
+    <div class="card-head"><div><h2>장애 대상 Pod 및 재배치 현황</h2><p id="trackingCaption" class="muted small">Worker를 선택하여 장애 영향 범위를 확인하세요.</p></div><span id="trackingCount" class="badge">대기</span></div>
+    <div class="table-wrap"><table><thead><tr><th>관리 유형</th><th>장애 전 Pod</th><th>기존 Node</th><th>대체 Pod / Node</th><th>관측 결과</th></tr></thead><tbody id="trackingRows"></tbody></table></div>
+  </section>
+
+  <section class="card">
+    <div class="card-head"><h2>실시간 지표 추이</h2><span id="chartHint" class="muted small">최근 60개 샘플 · 1초 간격 (Mock)</span></div>
+    <div id="charts" class="charts"></div>
+  </section>
+
+  <section class="card">
+    <div class="card-head"><h2>영역별 종합 상태</h2><span id="zoneCount" class="muted small"></span></div>
+    <table id="zoneTable"><thead><tr><th>영역</th><th>주요 구성</th><th>상태</th><th>영향 / 조치</th></tr></thead><tbody></tbody></table>
+  </section>
+  <footer id="footer" class="muted small">AIM · Mock 데이터 / 브라우저 시뮬레이션 · 실제 서비스 미연동</footer>
+</main>
+
+<!-- 단독 실행 HTML. 공통 엔진/공통 ID, 담당자 시나리오, 해당 페이지 View 순서. -->
+<script>
+/* =========================================================
+ * core.js — 공통 엔진 (통합 담당자만 수정)
+ * 화면 그리기, 탭, 장애 진행(타임라인), 지표, 로그를 맡는다.
+ * 시나리오 담당자는 이 파일을 고치지 않고 scenarios/scenarioN.js 만 고친다.
+ * ========================================================= */
+(function () {
+  const AIM = (window.AIM = {
+    config: null,
+    scenarios: [],
+    setConfig(c) { this.config = c; },
+    registerScenario(s) { this.scenarios.push(s); },
+  });
+
+  const DEFAULT_STEPS = [
+    ['장애 탐지', '상태 및 헬스체크 감시'],
+    ['영향 분석', '관련 서비스 영향 확인'],
+    ['장애 조치', '예비 자원 전환 / 롤백'],
+    ['복구 검증', '헬스체크 및 핵심 지표 확인'],
+  ];
+  const RANK = { ok: 0, standby: 0, unknown: 0.5, recover: 1, impact: 2, fault: 3 };
+  const ST_LABEL = { ok: '정상', standby: '대기', recover: '전환 / 복구', impact: '영향', fault: '장애', unknown: '미수집' };
+
+  const S = {
+    tab: 'all', paused: false, selectedTarget:'', vms:{}, podDetails:{}, pendingPods:[], selection:{it:'s6/node-down',mlops:'s5/gate-fail',cnc:'s2/iot-down'},
+    nodeOv: {}, edgeOv: {}, metricOv: {}, podOv: {},   // 장애 중 덮어쓴 상태
+    val: {}, hist: {}, logs: [],
+    run: null,                               // {sc, fault, phase, t, i}
+    stepState: [0, 0, 0, 0],                 // 0 대기, 1 진행, 2 완료
+    banner: null, ambient: 0,
+    liveIds: new Set(), liveOn: false, liveMode: false, pending: false, eventIds: new Set(), selectedNode: null,       // 실제 서버 값으로 채워진 지표 / 연동 여부
+  };
+  const $ = (id) => document.getElementById(id);
+  const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const now = () => new Date().toTimeString().slice(0, 8);
+  const categoryOf = sc => ({s1:'it',s2:'cnc',s3:'mlops',s4:'it',s5:'mlops',s6:'it'}[sc?.id]||'all');
+  const scopedScenarios = tab => AIM.scenarios.filter(sc=>categoryOf(sc)===tab);
+  const curSc = () => AIM.scenarios.find(sc=>sc.id===(S.selection[S.tab]||'').split('/')[0]);
+  const allMetrics = () => AIM.config.metrics.concat(...AIM.scenarios.map((s) => s.metrics || []));
+  const shownMetrics = () => S.tab==='mlops' ? ((curSc()?.metrics)||[]).concat(AIM.config.metrics) : AIM.config.metrics.concat(curSc()?.metrics||[]);
+
+  /* ---------- 로그 ---------- */
+  function log(entry, level) {
+    const e = typeof entry === 'string' ? { title: entry } : entry;
+    S.logs.unshift({ time: e.time || now(), title: e.title, detail: e.detail || '', level: e.level || level || 'info' });
+    if (S.logs.length > 200) S.logs.pop();
+    renderLog();
+  }
+  function renderLog() {
+    $('log').innerHTML = S.logs.map((l) =>
+      `<div class="${l.level}"><time>${esc(l.time)}</time><p><b>${esc(l.title)}</b><span>${esc(l.detail)}</span></p></div>`).join('');
+  }
+
+  /* ---------- 구성도 ---------- */
+  const GRID=8;
+  const geometry=new Map();
+  const view=()=>AIM.views[S.tab]||AIM.views.all;
+  const currentGroup=()=>({'s2':'iot','s4':'access','s1':'dns','s3':'pipeline','s5':'ci','s6':'compute'}[curSc()?.id]||null);
+  function layout(){
+    const v=view(),cached=geometry.get(S.tab);if(cached)return cached;
+    const pos={};
+    for(const item of v.nodes){const [id,x,y,w=184,h=80]=item;pos[id]={x,y,w,h,cx:x+w/2,cy:y+h/2};}
+    for(const [id,x,y,dir] of (v.anchors||[]))pos[id]={x,y,w:0,h:0,anchor:true,dir,cx:x,cy:y};
+    const zones=v.zones.map(z=>({id:z[0],title:z[1],x:z[2],y:z[3],w:z[4],h:z[5],members:z[6],note:z[7]||''}));
+    const edges=v.edges.map(e=>typeof e==='string'?AIM.config.edges.find(q=>edgeId(q)===e):e);
+    if(edges.some(e=>!e))throw new Error('Unknown view edge: '+S.tab);
+    const L={zones,pos,W:v.W,H:v.H,edges,nodes:v.nodes.map(r=>AIM.config.nodes.find(n=>n.id===r[0]))};
+    geometry.set(S.tab,L);return L;
+  }
+  // All lines use a Manhattan grid. Card rectangles (with clearance) are
+  // forbidden, including unrelated cards. Each edge ends at a real card port.
+  function routeAll(L, edges) {
+    const g=GRID, cols=Math.floor(L.W/g)+1, rows=Math.floor(L.H/g)+1;
+    const blocked=new Uint8Array(cols*rows), used=new Map();
+    const idx=(x,y)=>y*cols+x, steps=[[1,0],[0,1],[-1,0],[0,-1]];
+    for(let y=0;y<rows;y++)for(let x=0;x<cols;x++){
+      const px=x*g,py=y*g;
+      if(px<8||px>L.W-8||py<48||py>L.H-8||Object.values(L.pos).some(p=>!p.anchor&&px>=p.x-4&&px<=p.x+p.w+4&&py>=p.y-4&&py<=p.y+p.h+4)||L.zones.some(z=>px>=z.x+8&&px<=Math.min(z.x+z.w-8,z.x+24+z.title.length*13)&&py>=z.y+8&&py<=z.y+32)) blocked[idx(x,y)]=1;
+    }
+    function ports(p){
+      const list=[];
+      if(p.anchor){const [dx,dy]=steps[p.dir],x=p.x/g+dx,y=p.y/g+dy;return [{x,y,bx:p.x,by:p.y,dir:p.dir,off:0}];}
+      // Variable card sizes, grid-aligned connection ports on each side.
+      const mx=Math.round((p.x+p.w/2)/g)*g,my=Math.round((p.y+p.h/2)/g)*g;
+      for(const off of [-16,0,16]){
+        for(const [bx,by,dir] of [[p.x+p.w,my+off,0],[mx+off,p.y+p.h,1],[p.x,my+off,2],[mx+off,p.y,3]]){
+          const [dx,dy]=steps[dir], x=bx/g+dx, y=by/g+dy;
+          if(x>=0&&x<cols&&y>=0&&y<rows&&!blocked[idx(x,y)])list.push({x,y,bx,by,dir,off});
+        }
+      }return list;
+    }
+    class Heap{
+      constructor(){this.a=[]}
+      push(o){const a=this.a;let i=a.length;a.push(o);while(i){let p=(i-1)>>1;if(a[p].f<=o.f)break;a[i]=a[p];i=p;}a[i]=o}
+      pop(){const a=this.a,top=a[0],last=a.pop();if(a.length){let i=0;while(i*2+1<a.length){let j=i*2+1;if(j+1<a.length&&a[j+1].f<a[j].f)j++;if(a[j].f>=last.f)break;a[i]=a[j];i=j;}a[i]=last;}return top}
+    }
+    function pathFor(e){
+      if(e.route){
+        const pts=e.route;
+        return {d:pts.map((p,i)=>(i?'L':'M')+p.join(',')).join(' '),pts};
+      }
+      const starts=ports(L.pos[e.from]),ends=ports(L.pos[e.to]);const goals=new Map(ends.map(p=>[idx(p.x,p.y),p]));
+      const heur=(x,y)=>Math.min(...ends.map(p=>Math.abs(x-p.x)+Math.abs(y-p.y)));
+      const heap=new Heap(), best=new Float64Array(cols*rows*4).fill(Infinity), prev=new Int32Array(best.length).fill(-2), origins=new Map();
+      for(const p of starts){let k=idx(p.x,p.y)*4+p.dir, cost=Math.abs(p.off)*.025; if(cost<best[k]){best[k]=cost;prev[k]=-1;origins.set(k,p);heap.push({k,cost,f:cost+heur(p.x,p.y)});}}
+      let final=-1;
+      while(heap.a.length){
+        const {k,cost}=heap.pop();if(cost!==best[k])continue;
+        const cell=k>>2, dir=k%4,x=cell%cols,y=Math.floor(cell/cols);
+        if(goals.has(cell)){final=k;break}
+        for(let d=0;d<4;d++){
+          const [dx,dy]=steps[d],nx=x+dx,ny=y+dy;if(nx<0||ny<0||nx>=cols||ny>=rows)continue;
+          const ni=idx(nx,ny);if(blocked[ni]||(e.avoidTop||[]).some(id=>{const z=L.zones.find(q=>q.id===id);return z&&nx*g>=z.x-8&&nx*g<=z.x+z.w+8&&ny*g>=z.y-8;}))continue;
+          const nk=ni*4+d, seg=cell<ni?cell+':'+ni:ni+':'+cell;
+          const nc=cost+1+(d===dir?0:2.8)+(used.get(seg)||0)*3.2;
+          if(nc<best[nk]){best[nk]=nc;prev[nk]=k;heap.push({k:nk,cost:nc,f:nc+heur(nx,ny)});}
+        }
+      }
+      if(final<0)throw new Error('No card-safe route: '+e.from+'>'+e.to);
+      const goal=goals.get(final>>2), keys=[];let k=final;while(k>=0){keys.push(k);k=prev[k];}keys.reverse();
+      const start=origins.get(keys[0]), pts=[[start.bx,start.by]];
+      for(let i=0;i<keys.length;i++){
+        const c=keys[i]>>2;pts.push([(c%cols)*g,Math.floor(c/cols)*g]);
+        if(i){const a=keys[i-1]>>2,b=c,seg=a<b?a+':'+b:b+':'+a;used.set(seg,(used.get(seg)||0)+1);}
+      }
+      pts.push([goal.bx,goal.by]);
+      const compact=[];for(const pt of pts){const n=compact.length;if(n>1){const a=compact[n-2],b=compact[n-1];if((a[0]===b[0]&&b[0]===pt[0])||(a[1]===b[1]&&b[1]===pt[1])){compact[n-1]=pt;continue;}}compact.push(pt);}
+      return {d:compact.map((p,i)=>(i?'L':'M')+p.join(',')).join(' '),pts:compact};
+    }
+    return edges.map(pathFor);
+  }
+  const nodeSt = (n) => {
+    const o = S.nodeOv[n.id];
+    if (!o) return S.liveMode ? {state:'unknown',label:'미수집'} : { state: n.state || 'ok', label: n.label || ST_LABEL[n.state || 'ok'] };
+    return typeof o === 'string' ? { state: o, label: ST_LABEL[o] } : { state: o.state, label: o.label || ST_LABEL[o.state] };
+  };
+  const workerIds=['c1','c2','c3','c4'];
+  const workerPods=id=>Object.hasOwn(S.podOv,id)?S.podOv[id]:S.liveMode?null:AIM.config.mockPodPlacements[id];
+  const livePods=id=>{
+    const rows=S.podDetails[id];
+    if(!Array.isArray(rows))return ['Pod 상태 미수집'];
+    const priority=['Frontend','Backend','Model Serving','MySQL Router','Keycloak','Envoy','CoreDNS','Prometheus','Alertmanager','MLflow','IoT Recovery'];
+    const rank=n=>n.startsWith('mysql-ha-secure-')?3:priority.includes(n)?priority.indexOf(n):100;
+    const counts=new Map();
+    for(const p of rows){
+      const item=counts.get(p.workload)||{total:0,ready:0};
+      item.total++;if(p.ready)item.ready++;counts.set(p.workload,item);
+    }
+    const ordered=[...counts].sort((a,b)=>rank(a[0])-rank(b[0])||a[0].localeCompare(b[0]));
+    const show=([name,c])=>{const n=name.length>22?name.slice(0,21)+'…':name;return n+(c.total>1?' ×'+c.total:'')+(c.ready<c.total?' !':'');};
+    const hidden=ordered.slice(4).reduce((n,x)=>n+x[1].total,0);
+    return [ordered.slice(0,2).map(show).join(' · '),ordered.slice(2,4).map(show).join(' · ')+(hidden?' +'+hidden:'')].filter(Boolean);
+  };
+  const cardLabel=(n,st)=>{
+    if(S.liveMode&&workerIds.includes(n.id)&&Array.isArray(S.podDetails[n.id])){
+      const rows=S.podDetails[n.id];
+      return st.label+' · Pod '+rows.filter(p=>p.ready).length+'/'+rows.length+' Ready';
+    }
+    return st.label;
+  };
+  const displaySub=(n,v)=>workerIds.includes(n.id)?(workerPods(n.id)===null?'Pod 배치 미수집':workerPods(n.id).length?workerPods(n.id).join(' · '):'배치된 Pod 없음'):(v.subs?.[n.id]||n.sub||'');
+  const edgeId = (e) => e.id || `${e.from}>${e.to}`;
+  const rawEdgeSt=e=>S.edgeOv[edgeId(e)] || (S.liveMode ? (e.kind==='hidden'?'hidden':'unknown') : e.kind || 'active');
+  function edgeSt(e){
+    const read=id=>{const q=AIM.config.edges.find(x=>edgeId(x)===id);return q?rawEdgeSt(q):'unknown';};
+    if(e.ref){const st=read(e.ref);return st==="hidden"&&e.showIdle&&!S.liveMode?"standby":st;}
+    if(e.paths){
+      const ss=e.paths.map(path=>{const states=path.map(read);return states.includes('fault')?'fault':states.includes('impact')?'impact':states.includes('recover')?'recover':states.every(x=>x==='active')?'active':states.includes('unknown')?'unknown':'standby';});
+      // Red only if no healthy/rolling alternate route; aggregate entry not a new physical link.
+      return ['active','recover','impact','unknown','standby','fault'].find(st=>ss.includes(st))||'unknown';
+    }
+    return rawEdgeSt(e);
+  }
+
+  function renderTopo() {
+    const L=layout(),v=view(),routes=L.routes||(L.routes=routeAll(L,L.edges)),focused=currentGroup();
+    const colors={active:'#2dd4bf',standby:'#8294aa',fault:'#f87171',impact:'#fbbf24',recover:'#60a5fa',unknown:'#5b6b84'};
+    let h=`<svg viewBox="0 0 ${L.W} ${L.H}" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="${esc(v.title)}"><defs>${Object.entries(colors).map(([k,c])=>`<marker id="arr-${k}" markerWidth="6" markerHeight="6" refX="5.6" refY="3" orient="auto"><path d="M0 0 L6 3 L0 6 Z" fill="${c}"/></marker>`).join('')}</defs>`;
+    L.zones.forEach(z=>{
+      h+=`<g class="zone ${z.id===focused?'focus':''}"><rect x="${z.x}" y="${z.y}" width="${z.w}" height="${z.h}"/><text x="${z.x+16}" y="${z.y+26}">${esc(z.title)}</text></g>`;
+      if(z.note)h+=`<text class="zone-note" x="${z.x+16}" y="${z.y+z.h-12}">${esc(z.note)}</text>`;
+    });
+    L.edges.forEach((e,i)=>{
+      const st=edgeSt(e);if(st==='hidden')return;
+      const d=routes[i].d;
+      h+=`<path id="ep${i}" data-from="${esc(e.from)}" data-to="${esc(e.to)}" class="edge ${st}" d="${d}" marker-end="url(#arr-${st})"><title>${esc(edgeName(e.from)+' → '+edgeName(e.to)+(e.text?' · '+e.text:''))}</title></path>`;
+      if(!S.liveMode&&['active','impact','recover'].includes(st)){
+        const dur=st==='impact'?2:3.8;
+        h+=`<circle class="dot ${st}" r="3"><animateMotion dur="${dur}s" repeatCount="indefinite" path="${d}"/></circle>`;
+      }
+    });
+    for(const [id,x,y] of (v.anchors||[]))h+=`<circle class="map-anchor" data-anchor="${esc(id)}" cx="${x}" cy="${y}" r="3.6"><title>${esc(edgeName(id))}</title></circle>`;
+    L.nodes.forEach(n=>{
+      const p=L.pos[n.id],st=nodeSt(n),sub=S.liveMode&&st.locations?.length?st.locations.join(' · '):displaySub(n,v);
+      h+=`<g class="node ${st.state}${S.liveMode&&S.selectedTarget&&n.id===targetCard(S.selectedTarget)?' target-selected':''}" data-id="${esc(n.id)}" tabindex="0" role="button" aria-label="${esc(n.name+' · '+st.label)}"><title>${esc(n.name+' · '+sub+' · '+st.label+(n.plan?' · 실제 구성 확인 예정':''))}</title>
+        <rect x="${p.x}" y="${p.y}" width="${p.w}" height="${p.h}" rx="8"/>
+        <text class="t" x="${p.x+12}" y="${p.y+24}">${esc(n.name)}</text>
+        ${S.liveMode&&workerIds.includes(n.id)&&Array.isArray(S.podDetails[n.id])&&S.podDetails[n.id].length?
+          livePods(n.id).map((line,i)=>`<text class="s" x="${p.x+12}" y="${p.y+43+i*14}">${esc(line)}</text>`).join(''):
+          workerIds.includes(n.id)&&Array.isArray(workerPods(n.id))&&workerPods(n.id).length>2?
+          [workerPods(n.id).slice(0,2).join(' · '),workerPods(n.id).slice(2,5).join(' · ')+(workerPods(n.id).length>5?' +'+(workerPods(n.id).length-5):'')].map((line,i)=>`<text class="s" x="${p.x+12}" y="${p.y+43+i*14}">${esc(line)}</text>`).join(''):
+          `<text class="s" x="${p.x+12}" y="${p.y+43}">${esc(sub)}</text>`}
+        <circle cx="${p.x+15}" cy="${p.y+(workerIds.includes(n.id)?73:63)}" r="4"/><text class="l" x="${p.x+26}" y="${p.y+(workerIds.includes(n.id)?77:67)}">${esc(cardLabel(n,st))}</text></g>`;
+    });
+    h+='</svg>';$('topo').innerHTML=h;
+    const svg=$('topo').firstChild;
+    // Fit long labels to the actual card width on every state update.
+    for(const group of svg.querySelectorAll('.node')){
+      const p=L.pos[group.dataset.id];
+      for(const t of group.querySelectorAll('text')){
+        const limit=p.w-(t.classList.contains('l')?38:24),length=t.getComputedTextLength();
+        if(length>limit)t.style.fontSize=Math.max(9,(t.classList.contains('t')?16:t.classList.contains('l')?12.5:12)*limit/length)+'px';
+      }
+    }
+    // Labels occupy a free horizontal segment without covering a card or group heading.
+    const taken=L.zones.map(z=>({l:z.x+8,r:Math.min(z.x+z.w-8,z.x+28+z.title.length*13),t:z.y+6,b:z.y+35}));
+    L.edges.forEach((e,i)=>{
+      const el=svg.querySelector('#ep'+i);if(!el)return;const st=edgeSt(e);
+      const label=st==='fault'?'✕':(e.text||'');if(!label)return;
+      const t=document.createElementNS('http://www.w3.org/2000/svg','text');
+      t.setAttribute('text-anchor','middle');t.setAttribute('class',st==='fault'?'xmark':'elabel');t.textContent=label;svg.appendChild(t);
+      const width=t.getComputedTextLength()+8,pts=routes[i].pts;
+      const segments=pts.slice(1).map((p,j)=>[pts[j],p]).filter(([a,b])=>a[1]===b[1]&&Math.abs(a[0]-b[0])>=width+8).sort((a,b)=>Math.abs(b[1][0]-b[0][0])-Math.abs(a[1][0]-a[0][0]));
+      let placed=false;
+      if(e.labelAt&&st!=='fault'){
+        const [x,y]=e.labelAt,box={l:x-width/2,r:x+width/2,t:y-13,b:y+3};
+        if(!Object.values(L.pos).some(p=>!p.anchor&&box.l<p.x+p.w+3&&box.r>p.x-3&&box.t<p.y+p.h+3&&box.b>p.y-3)&&!taken.some(q=>box.l<q.r&&box.r>q.l&&box.t<q.b&&box.b>q.t)){
+          t.setAttribute('x',x);t.setAttribute('y',y);taken.push(box);placed=true;
+        }
+      }
+      if(!placed)for(const [a,b] of segments){
+        const x=(a[0]+b[0])/2,y=a[1]-5,box={l:x-width/2,r:x+width/2,t:y-13,b:y+3};
+        if(box.t<48||Object.values(L.pos).some(p=>!p.anchor&&box.l<p.x+p.w+3&&box.r>p.x-3&&box.t<p.y+p.h+3&&box.b>p.y-3)||taken.some(q=>box.l<q.r&&box.r>q.l&&box.t<q.b&&box.b>q.t))continue;
+        t.setAttribute('x',x);t.setAttribute('y',y);taken.push(box);placed=true;break;
+      }
+      if(!placed)t.remove();
+    });
+    if(S.paused)svg.pauseAnimations();
+    renderZones();renderNodeInfo();renderHealth();
+  }
+  const edgeName=id=>AIM.config.nodes.find(n=>n.id===id)?.name||view().anchorNames?.[id]||id;
+  function renderNodeInfo(){
+    const L=layout(),n=L.nodes.find(x=>x.id===S.selectedNode),box=$('nodeInfo');box.hidden=!n;
+    if(!n)return;
+    const st=nodeSt(n),outgoing=L.edges.filter(e=>e.from===n.id&&edgeSt(e)!=='hidden').map(e=>edgeName(e.to));
+    const incoming=L.edges.filter(e=>e.to===n.id&&edgeSt(e)!=='hidden').map(e=>edgeName(e.from));
+    const worker=['c1','c2','c3','c4'].includes(n.id);
+    const rows=S.podDetails[n.id], previousScroll=box.querySelector('.pod-list')?.scrollTop||0;
+    const head='<b>'+esc(n.name)+'</b> · <span class="st '+st.state+'">'+esc(cardLabel(n,st))+'</span>';
+    const list=worker&&S.liveMode?(Array.isArray(rows)?'<p class="muted small">현재 배치 '+rows.length+'개 · Ready '+rows.filter(p=>p.ready).length+'개 · 장애/미준비 '+rows.filter(p=>!p.ready).length+'개</p><div class="pod-list"><table><thead><tr><th>Namespace</th><th>Pod 이름</th><th>상태</th></tr></thead><tbody>'+ (rows.map(p=>'<tr><td>'+esc(p.namespace)+'</td><td>'+esc(p.name)+'</td><td><span class="st '+(['ok','fault','impact'].includes(p.state)?p.state:'unknown')+'">'+esc(p.label)+'</span></td></tr>').join('')||'<tr><td colspan="3">현재 배치된 Pod 없음</td></tr>')+'</tbody></table></div>':'<p>Pod 상태 미수집</p>'):'<p class="muted">'+esc(n.desc||n.sub||'')+(st.locations?.length?' · '+esc(st.locations.join(', ')):'')+'</p>';
+    box.innerHTML=head+list+'<div class="muted small">들어오는 연결: '+esc(incoming.join(' · ')||'—')+'　나가는 연결: '+esc(outgoing.join(' · ')||'—')+'</div>';
+    if(box.querySelector('.pod-list'))box.querySelector('.pod-list').scrollTop=previousScroll;
+
+  }
+
+  function renderHealth(){
+    $('workloadHealth').hidden=!S.liveMode||S.tab!=='it';
+    if(!S.liveMode||S.tab!=='it')return;
+    const cards=[['envoy','Envoy Gateway'],['front','Frontend'],['backend','Backend'],['serving','Model Serving'],['coredns','CoreDNS'],['keycloak','Keycloak'],['mysql','MySQL HA'],['mysql-router','MySQL Router'],['argocd','ArgoCD'],['monitor','Prometheus'],['alertmanager','Alertmanager'],['grafana','Grafana'],['mlflow','MLflow'],['iotrc','IoT Recovery'],['evaluator','Model Validator'],['modelrollback','Model Rollback']];
+    $('healthGrid').innerHTML=cards.map(([id,title])=>{
+      const st=S.nodeOv[id]||{state:'unknown',label:'미수집'};
+      return '<div class="health-item '+st.state+'"><b>'+esc(title)+'</b><span class="st '+st.state+' small">'+esc(st.label)+'</span><span class="muted small">'+esc(st.locations?.join(' · ')||'—')+'</span></div>';
+    }).join('');
+    $('unassignedPods').textContent=S.pendingPods.length?'미배치 Pod '+S.pendingPods.length+'개: '+S.pendingPods.map(p=>p.namespace+'/'+p.name).join(' · '):'';
+  }
+
+  function renderZones() {
+    const L=layout();
+    $('zoneCount').textContent=`${L.zones.length}개 영역 · ${L.nodes.length}개 표시 리소스`;
+    $('zoneTable').tBodies[0].innerHTML=L.zones.map(z=>{
+      const ns=L.nodes.filter(n=>z.members.includes(n.id));
+      let worst='ok';const notes=[];
+      ns.forEach(n=>{
+        const st=nodeSt(n);if(RANK[st.state]>RANK[worst])worst=st.state;
+        if(S.nodeOv[n.id])notes.push(n.name+': '+st.label);
+      });
+      // Workload status on the overview is deliberately separate from worker health.
+      if(S.tab==='all'&&z.id==='cluster'){
+        const hidden=AIM.config.nodes.filter(n=>n.zone==='k8s'&&!z.members.includes(n.id));
+        const w=hidden.map(n=>nodeSt(n).state).reduce((a,b)=>RANK[b]>RANK[a]?b:a,'ok');
+        notes.push('별도 워크로드 상태: '+ST_LABEL[w]+' · IT/DevOps·MLOps/CNC 상세');
+      }
+      return `<tr><td>${esc(z.title)}</td><td>${esc(ns.map(n=>n.name).join(' · '))}</td><td><span class="st ${worst}">${ST_LABEL[worst]}</span></td><td>${esc(notes.join(' / ')||(S.liveMode?'수집 상태 확인':'정상 운영 (Mock)'))}</td></tr>`;
+    }).join('');
+  }
+
+  /* ---------- 지표 ---------- */
+  const fmt = (m,v) => Number.isFinite(v)?(m.digits?v.toFixed(m.digits):Math.round(v)):'—';
+  function stepMetrics() {
+    allMetrics().forEach((m) => {
+      if(S.liveMode&&!S.liveIds.has(m.id)){delete S.val[m.id];return;}
+      const target = S.metricOv[m.id] != null ? S.metricOv[m.id] : m.base;
+      const cur = S.val[m.id] != null ? S.val[m.id] : m.base;
+      let v = S.liveIds.has(m.id) ? target : cur + (target - cur) * 0.55 + (Math.random() - 0.5) * 2 * (m.jitter || 0);
+      if (!S.liveMode && m.min != null) v = Math.max(m.min, v);
+      if (!S.liveMode && m.max != null) v = Math.min(m.max, v);
+      S.val[m.id] = v;
+      (S.hist[m.id] = S.hist[m.id] || []).push(v);
+      if (S.hist[m.id].length > 60) S.hist[m.id].shift();
+    });
+  }
+  function renderMetrics() {
+    const ms = shownMetrics();
+    $('kpis').innerHTML = ms.map((m) => {
+      const v = S.val[m.id] != null ? S.val[m.id] : (S.liveMode?null:m.base), bad = Number.isFinite(v) && m.bad && m.bad(v);
+      return `<div class="kpi${bad ? ' bad' : ''}"><div class="muted small">${esc(m.label)}</div>
+        <div class="v">${fmt(m, v)}<small>${esc(m.unit || '')}</small></div><div class="muted small">${esc(S.liveMode?(S.liveIds.has(m.id)?(m.id==='nodes'?'실제 Node Ready 수':'실측값'):'실측 미연동'):(m.note || ''))}</div></div>`;
+    }).join('');
+    $('charts').innerHTML = ms.filter((m) => m.chart).map((m) => {
+      const hgt = 120, w = 400, hs = S.hist[m.id] || [], top = Math.max(m.chartMax || 0, ...hs, 0.001) * 1.15;
+      const pts = hs.map((v, i) => `${(i / 59) * w},${hgt - (v / top) * (hgt - 8)}`).join(' ');
+      const bad = Number.isFinite(S.val[m.id]) && m.bad && m.bad(S.val[m.id]), col = bad ? '#f87171' : (m.color || '#2dd4bf');
+      const grid = [0.25, 0.5, 0.75].map((g) => `<line x1="0" x2="${w}" y1="${hgt * g}" y2="${hgt * g}" stroke="#1d2b43"/>`).join('');
+      return `<div class="chart"><div class="h"><span>${esc(m.label)}</span><b>${fmt(m, S.val[m.id])} ${esc(m.unit || '')}</b></div>
+        <svg viewBox="0 0 ${w} ${hgt}" preserveAspectRatio="none">${grid}
+        <polygon points="0,${hgt} ${pts} ${(Math.max(hs.length - 1, 0) / 59) * w},${hgt}" fill="${col}" opacity=".15"/>
+        <polyline points="${pts}" fill="none" stroke="${col}" stroke-width="1.6" vector-effect="non-scaling-stroke"/></svg></div>`;
+    }).join('');
+  }
+
+  /* ---------- 장애 진행 ---------- */
+  function setOv(map, obj) {
+    Object.entries(obj || {}).forEach(([k, v]) => { if (v == null) delete map[k]; else map[k] = v; });
+  }
+  function applyEvent(ev) {
+    setOv(S.nodeOv, ev.nodes); setOv(S.edgeOv, ev.edges); setOv(S.metricOv, ev.metrics); setOv(S.podOv, ev.placements);
+    if (ev.step) S.stepState = S.stepState.map((_, i) => (i < ev.step - 1 ? 2 : i === ev.step - 1 ? 1 : 0));
+    if (ev.stepDone) S.stepState = S.stepState.map((_, i) => i < ev.stepDone ? 2 : 0);
+    if (ev.banner) S.banner = ev.banner;
+    if (ev.log) log(ev.log, ev.level);
+    if (ev.fn) ev.fn(AIM.api);
+  }
+  function advance() {
+    const r=S.run;if(S.liveMode||!r||!['inject','recover'].includes(r.phase))return;
+    const list=r.fault[r.phase]||[];let changed=false;
+    while(r.i<list.length&&list[r.i].t<=r.t){applyEvent(list[r.i++]);changed=true;}r.t++;
+    if(r.i>=list.length){
+      if(r.phase==='inject'){
+        if(r.fault.auto){r.phase='recover';r.t=0;r.i=0;advance();return;}
+        r.phase='wait';
+      }else{
+        r.phase='done';S.nodeOv={...(r.fault.finalNodes||{})};S.edgeOv={...(r.fault.finalEdges||{})};S.metricOv={...(r.fault.finalMetrics||{})};S.podOv={...(r.fault.finalPlacements||{})};S.stepState=[2,2,2,2];
+        S.banner=r.fault.doneBanner||'복구 완료 · 검증 정상 · Mock 시연';
+        log({title:r.fault.doneLog||'복구 검증 완료',detail:r.fault.label+' · Mock',level:'ok'});
+      }changed=true;
+    }
+    if(changed){renderTopo();renderControl();}
+  }
+  function selectedFault(){
+    if(S.tab==='all')return {};
+    const [sid,fid]=($('faultSel').value||'/').split('/');
+    const sc=scopedScenarios(S.tab).find(s=>s.id===sid),fault=sc?.faults.find(f=>f.id===fid);
+    return {sc,fault};
+  }
+  const targetCard=t=>({'k8s-worker1':'c1','k8s-worker2':'c2','k8s-worker3':'c3','k8s-worker4':'c4'}[t]||'');
+  const targetLabel=t=>targetCard(t)?'Compute-'+targetCard(t).slice(1):(t||'—');
+  const selectedPreflight=()=>S.control?.targets?.[S.selectedTarget]||{};
+  function renderTracking(){
+    const pf=selectedPreflight(), run=S.run?.target===S.selectedTarget?S.run:null;
+    $('trackingPanel').hidden=selectedFault().fault?.id!=='node-down';
+    if(!S.liveOn||!S.selectedTarget){
+      $('trackingCaption').textContent=!S.liveOn?'실시간 상태 미수집':'Worker를 선택하여 장애 영향 범위를 확인하세요.';
+      $('trackingCount').textContent='대기';
+      $('trackingRows').innerHTML='<tr><td colspan="5" class="muted">확인 가능한 데이터 없음</td></tr>';return;
+    }
+    const rows=run?(run.rows||[]):(pf.pods||[]).map(p=>({...p,status:'planned',label:p.track?'재배치 추적 대상':p.kind==='DaemonSet'?'Node 귀속 · 이동 대상 아님':'별도 검증 대상'}));
+    $('trackingCaption').textContent=run?targetLabel(run.target)+' · 최초 Pod UID와 실제 대체 Pod 비교 (E2E 별도 검증)':targetLabel(S.selectedTarget)+' · 현재 배치 및 관리 방식';
+    $('trackingCount').textContent=run?'대체 Ready '+(run.movedReady??'—')+'/'+run.trackable:'관리형 '+(pf.trackable??0)+'개';
+    $('trackingRows').innerHTML=rows.length?rows.map(p=>{
+      const cls=p.status==='moved'?'ok':p.status==='starting'||p.status==='pending'?'impact':p.status==='original_ready'||p.status==='node_ready'?'recover':'standby';
+      return '<tr><td>'+esc(p.kind)+'</td><td><span class="pod-ns">'+esc(p.namespace)+'</span>'+esc(p.name)+'</td><td>'+esc(targetLabel(p.source))+'</td><td>'+esc(p.newPod||'—')+(p.destination?'<span class="pod-ns">'+esc(targetLabel(p.destination))+'</span>':'')+'</td><td><span class="st '+cls+'">'+esc(p.label)+'</span></td></tr>';
+    }).join(''):'<tr><td colspan="5" class="muted">현재 대상 Pod 미수집</td></tr>';
+  }
+  async function inject(){
+    const {sc,fault}=selectedFault();if(!fault||S.pending||S.commandPending||(S.run&&S.run.phase!=='done'))return;
+    if(S.liveMode){
+      if(!window.cncNodeAuth?.authorized||S.paused||!S.liveOn||!fault.injectUrl||!S.control?.canInject||!selectedPreflight().allowed||!S.control?.oneClick)return;
+      await sendCommand(fault.injectUrl,'장애 생성',sc,fault);return;
+    }
+    S.nodeOv={};S.edgeOv={};S.metricOv={};S.podOv={};S.banner=null;S.stepState=[0,0,0,0];
+    S.run={sc,fault,phase:'inject',t:0,i:0};advance();
+  }
+  async function recover(){
+    const r=S.run;if(!r||categoryOf(r.sc)!==S.tab||S.pending||S.commandPending)return;
+    if(S.liveMode){if(window.cncNodeAuth?.authorized&&!S.paused&&S.liveOn&&r.fault.recoverUrl&&S.control?.canRecover)await sendCommand(r.fault.recoverUrl,'복구 실행',r.sc,r.fault);return;}
+    if(r.phase!=='wait')return;
+    r.phase='recover';r.t=0;r.i=0;advance();
+  }
+  function resetAll(){
+    if(S.liveMode)return;
+    S.run=null;S.nodeOv={};S.edgeOv={};S.metricOv={};S.podOv={};S.stepState=[0,0,0,0];S.banner=null;S.logs=[];S.val={};S.hist={};S.ambient=0;
+    for(let i=0;i<60;i++)stepMetrics();
+    log({title:'Mock 초기화',detail:'가상 상태 및 지표를 초기화했습니다.'});renderTopo();renderControl();renderMetrics();
+  }
+
+  /* ---------- 오른쪽 제어판 ---------- */
+  function renderFaultSel(){
+    const list=scopedScenarios(S.tab);
+    $('faultSel').innerHTML=list.map(sc=>sc.faults.map(f=>`<option value="${esc(sc.id+'/'+f.id)}">${esc(f.label)}</option>`).join('')).join('');
+    const r=S.run,busy=r&&r.phase!=='done';
+    const value=busy&&categoryOf(r.sc)===S.tab?r.sc.id+'/'+r.fault.id:S.selection[S.tab];
+    if([...$('faultSel').options].some(o=>o.value===value))$('faultSel').value=value;
+    if(list.length)S.selection[S.tab]=$('faultSel').value;
+    renderControl();
+  }
+  function renderControl(){
+    const r=S.run,busy=r&&r.phase!=='done',belongs=!!r&&categoryOf(r.sc)===S.tab;
+    const {sc,fault:f}=selectedFault();
+    if(busy&&r?.target)S.selectedTarget=r.target;
+    $('nodeSel').value=S.selectedTarget;
+    $('nodeSel').disabled=!!busy||S.pending||!!S.commandPending;
+    $('workerTarget').hidden=f?.id!=='node-down';
+    const pf=selectedPreflight();
+    $('mapHint').textContent=S.selectedTarget?'노란 테두리: '+targetLabel(S.selectedTarget)+' 선택 · 카드 클릭 시 전체 Pod 확인':'노드 선택 시 연결 및 상태 정보 확인';
+    $('faultPanel').hidden=S.tab==='all';$('responsePanel').hidden=S.tab==='all';
+    const outside=!!busy&&!belongs;
+    $('jumpRun').hidden=!outside;
+    $('faultDesc').textContent=(f?.desc||'')+(outside?' · 다른 탭에서 장애 대응 중입니다.':'');
+    $('btnInject').disabled=!f||!!busy||S.pending||!!S.commandPending||(S.liveMode&&(!window.cncNodeAuth?.authorized||S.paused||!S.liveOn||!f.injectUrl||!S.control?.canInject||!pf.allowed||!S.control?.oneClick));
+    $('faultSel').disabled=!!busy&&belongs||S.pending;
+    $('btnRecover').disabled=S.pending||!!S.commandPending||!belongs||(S.liveMode?(!window.cncNodeAuth?.authorized||S.paused||!S.liveOn||!r?.fault.recoverUrl||!S.control?.canRecover):r?.phase!=='wait');
+    $('btnInject').textContent=S.liveMode&&S.selectedTarget?targetLabel(S.selectedTarget)+' 장애 생성':'장애 생성';
+    $('btnRecover').textContent=(belongs&&r.fault.recoverLabel)||'복구 실행';
+    $('runChip').textContent=S.liveMode&&r?({inject:'장애 감시',wait:'Pod Ready',recover:'VM 복구 중',done:r.failoverVerified?'재배치 확인':'VM 복귀'}[r.phase]):!r?'대기 중':outside?'다른 탭 진행 중':belongs?({inject:'장애 진행 중',wait:r.fault.waitLabel||'조치 승인 대기',recover:'복구 진행 중',done:r.fault.doneLabel||'복구 완료'}[r.phase]):'대기 중';
+    if(S.liveMode){
+      const ctl=S.control||{}, isCompute=f?.id==='node-down', reasons=[...(ctl.reasons||[]),...(pf.reasons||[])], warnings=pf.warnings||[];
+      $('controlMode').textContent=ctl.armed&&ctl.oneClick?'ARMED':'LOCKED';
+      $('controlHint').textContent=!S.liveOn?'서버 연결 끊김 · NHN 콘솔 상태 확인':isCompute?(ctl.canInject&&pf.allowed&&ctl.oneClick?'클릭 시 실제 VM 중지 요청':ctl.canRecover?'VM 복구 요청 가능 · 응급 복구 포함':'핵심 서비스 HA 사전 검증 / 운영자 승인 필요'):'이 시나리오는 아직 제어 API 미연동';
+      $('vmStatus').textContent=isCompute?'대상: '+targetLabel(S.selectedTarget)+' · NHN '+(S.vms?.[S.selectedTarget]?.status||'미수집'):'';
+      $('preflightDetail').hidden=!isCompute||!(reasons.length||warnings.length);
+      $('preflightSummary').textContent='차단 '+reasons.length+'건 · 위험 사항 '+warnings.length+'건';
+      $('preflightReasons').innerHTML=reasons.map(r=>'<li>'+esc(r)+'</li>').join('')+warnings.map(w=>'<li style="color:var(--amber)">'+esc(w)+'</li>').join('');
+      renderTracking();
+    }
+    const currentRun=belongs&&(busy||r.fault.id===f?.id);
+    const names=currentRun?r.fault.steps||DEFAULT_STEPS:f?.steps||DEFAULT_STEPS;
+    const states=currentRun?S.stepState:[0,0,0,0];
+    $('steps').innerHTML=names.map((s,i)=>`<li class="${['','active','done'][states[i]]}"><b>${esc(s[0])}</b><span>${esc(s[1]||'')}</span></li>`).join('');
+    const b=$('banner');
+    b.className='banner'+(r&&r.phase==='wait'&&r.fault.serviceRestoredOnWait?' recover':r&&(r.phase==='inject'||r.phase==='wait')?' fault':r&&r.phase==='recover'?' recover':'');
+    b.textContent=S.banner||(S.liveMode?'실제 상태 수집 중 · 미수집 값은 정상으로 간주하지 않습니다.':'Mock 정상 상태 · 활성 경로와 예비 경로를 표시합니다.');
+  }
+
+  /* ---------- Three main tabs ---------- */
+  function renderTabs(){
+    document.body.dataset.view=S.tab;
+    $('tabs').hidden=Object.keys(AIM.views).length===1; $('tabs').innerHTML=[['all','전체 통합 구성도'],['it','IT 인프라'],['mlops','DevOps / MLOps'],['cnc','CNC 공정 모니터링']].filter(([id])=>AIM.views[id]).map(([id,label])=>`<button data-t="${id}" class="${S.tab===id?'on':''}">${label}</button>`).join('');
+    const v=view(),info=$('scInfo');info.hidden=S.tab==='all';
+    if(!info.hidden)info.innerHTML=`<div><b>${esc(v.title)}</b><p class="muted small">${esc(v.desc)}</p></div>`;
+    $('topoTitle').textContent=v.title;$('topoDesc').textContent=v.subtitle;
+    if(!layout().nodes.some(n=>n.id===S.selectedNode))S.selectedNode=null;
+    renderFaultSel();renderTopo();renderMetrics();
+  }
+
+  /* ---------- 외부(실제 서버 연결)에서 쓰는 함수 ---------- */
+  AIM.api = {
+    log,
+    setNode(id, st) { setOv(S.nodeOv, { [id]: st }); renderTopo(); },
+    setEdge(id, st) { setOv(S.edgeOv, { [id]: st }); renderTopo(); },
+    setMetric(id, v) { setOv(S.metricOv, { [id]: v }); },
+    setPodPlacements(id, names) { if(workerIds.includes(id)&&Array.isArray(names)) {S.podOv[id]=names.map(String);renderTopo();} },
+    setBanner(t) { S.banner = t; renderControl(); },
+  };
+
+  /* ---------- 실시간 연동 (명시적으로 설정할 때만) ----------
+   * AIM.config.live.stateUrl 를 동일 출처 관제 API 로 지정하고, 각 장애의
+   * injectUrl/recoverUrl 을 지정한다. 기본값은 모두 빈 문자열: 실제 조작 없음.
+   * 응답은 전체 snapshot:
+   * {nodes:{id:{state:"ok|standby|fault|impact|recover|unknown",label:"..."}},
+   *  edges:{"a>b":"active|standby|fault|impact|recover|hidden|unknown"},
+   *  metrics:{id:number}, run:null|{scenarioId:"s2",faultId:"iot-down",phase:"inject|wait|recover|done",step:1..4},
+   *  banner:"...", events:[{id:"unique",time:"...",title:"...",detail:"...",level:"info|warn|err|ok"}]}
+   * SLO/실측값, 인증, 장애 제어 권한 및 허용된 테스트 대상은 Backend 책임.
+   * Mock 타임라인/가상 값은 실제 모드에서 실행하지 않는다.
+   */
+  AIM.applyState=function(st){
+    if(!st||typeof st!=='object'||!st.nodes||!st.edges||!st.metrics)throw new Error('Invalid snapshot');
+    const nodeIds=new Set([...AIM.config.nodes.map(n=>n.id),'mysql-router','modelrollback']),edgeIds=new Set(AIM.config.edges.map(edgeId)),metricIds=new Set(allMetrics().map(m=>m.id));
+    const validNode=new Set(['ok','standby','fault','impact','recover','unknown']),validEdge=new Set(['active','standby','fault','impact','recover','hidden','unknown']);
+    S.nodeOv={};S.edgeOv={};S.metricOv={};S.podOv={};S.podDetails=st.podDetails||{};S.pendingPods=Array.isArray(st.pendingPods)?st.pendingPods:[];S.liveIds.clear();
+    for(const [id,names] of Object.entries(st.podPlacements||{}))if(workerIds.includes(id)&&Array.isArray(names))S.podOv[id]=names.map(String);
+    for(const [id,val] of Object.entries(st.nodes)){const state=typeof val==='string'?val:val?.state;if(nodeIds.has(id)&&validNode.has(state))S.nodeOv[id]={state,label:String(val?.label||ST_LABEL[state]),locations:Array.isArray(val?.locations)?val.locations:[],ready:val?.ready,required:val?.required};}
+    for(const [id,val] of Object.entries(st.edges))if(edgeIds.has(id)&&validEdge.has(val))S.edgeOv[id]=val;
+    for(const [id,val] of Object.entries(st.metrics))if(metricIds.has(id)&&typeof val==='number'&&Number.isFinite(val)){S.metricOv[id]=val;S.liveIds.add(id);S.val[id]=val;}
+    allMetrics().forEach(m=>{if(!S.liveIds.has(m.id)){delete S.val[m.id];delete S.hist[m.id];}});
+    S.control=st.control||{};S.vms=st.vms||{};S.run=null;S.stepState=[0,0,0,0];
+    if(st.run){
+      const sc=AIM.scenarios.find(s=>s.id===st.run.scenarioId),fault=sc?.faults.find(f=>f.id===st.run.faultId),phase=st.run.phase;
+      if(sc&&fault&&['inject','wait','recover','done'].includes(phase)){
+        S.run={sc,fault,phase,id:st.run.id,target:st.run.target,rows:st.run.rows,trackable:st.run.trackable,movedReady:st.run.movedReady,status:st.run.status,failoverVerified:st.run.failoverVerified};if(phase!=='done')S.selectedTarget=st.run.target;const step=Math.max(0,Math.min(4,Number(st.run.step)||0));
+        S.stepState=Array.isArray(st.run.stepStates)&&st.run.stepStates.length===4?st.run.stepStates.map(v=>[0,1,2].includes(v)?v:0):S.stepState.map((_,i)=>phase==='done'?2:i<step-1?2:i===step-1?1:0);
+      }
+    }
+    if(S.commandPending){
+      const cmd=S.commandPending, r=S.run;
+      if(r&&r.sc.id===cmd.scenarioId&&r.fault.id===cmd.faultId&&r.target===cmd.target&&(cmd.label==='장애 생성'?r.id!==cmd.previousRunId:r.phase==='recover'||r.phase==='done'))S.commandPending=null;
+      else if(Date.now()>=cmd.until){S.commandPending=null;log({title:'명령 이후 상태 미확인',detail:'서버 상태를 확인한 뒤 다시 요청하세요.',level:'warn'});}
+    }
+    S.banner=typeof st.banner==='string'?st.banner:null;
+    for(const e of (Array.isArray(st.events)?st.events:[])){
+      if(!e||e.id==null||S.eventIds.has(String(e.id)))continue;
+      S.eventIds.add(String(e.id));log({title:String(e.title||'이벤트'),detail:String(e.detail||''),level:['info','warn','err','ok'].includes(e.level)?e.level:'info',time:e.time});
+    }
+    renderFaultSel();renderTopo();renderControl();renderMetrics();
+  };
+  function startLive(){
+    if(!S.liveMode){setLive(false);return;}
+    const cfg=AIM.config.live;
+    async function poll(){
+      try{
+        const auth=window.cncNodeAuth;
+        if(!auth)throw new Error('인증 연결 중');
+        const res=await auth.request(cfg.stateUrl,{cache:'no-store'});
+        if(res.status===401||res.status===403)throw new Error('인증 또는 관제 운영자 권한 확인 필요');
+        if(!res.ok)throw new Error('HTTP '+res.status);const raw=await res.json();
+        if(!S.paused){AIM.applyState(cfg.mapState?cfg.mapState(raw):raw);setLive(true);}
+      }catch(e){
+        setLive(false);
+        S.nodeOv={};S.edgeOv={};S.metricOv={};S.podOv={};S.podDetails={};S.pendingPods=[];S.control={};S.vms={};S.liveIds.clear();S.val={};S.hist={};
+        S.banner=(window.cncNodeAuth?.message||String(e.message||e))+' · 최신 상태를 알 수 없습니다.';renderTopo();renderMetrics();renderControl();
+      }finally{setTimeout(poll,cfg.intervalMs||2000);}
+    }poll();
+  }
+  function setLive(on){
+    S.liveOn=on;
+    document.body.classList.toggle('live-mode',S.liveMode);
+    $('modeBadge').textContent=!S.liveMode?'시뮬레이션 환경':on?'실제 관제 서버 연결':'연동 대기 / 끊김';
+    $('modeBadge').style.color=!S.liveMode?'':on?'var(--teal)':'var(--red)';
+    $('feedState').innerHTML='<i></i>'+(!S.liveMode?'DEMO':on?'LIVE':'OFFLINE');
+    $('controlMode').textContent=S.liveMode?(S.control?.armed&&S.control?.oneClick?'ARMED':'LOCKED'):'DEMO';
+    $('controlHint').textContent=S.liveMode?'실제 제어 · 사전 검증 필요':'시뮬레이션 · 실제 서버를 조작하지 않습니다.';
+    $('footer').textContent=S.liveMode?'AIM · 실제 Kubernetes/NHN 상태 · 사전 검증 및 승인 기반 제어':'AIM · Mock 데이터 / 브라우저 시뮬레이션 · 실제 서비스 미연동';
+    $('btnReset').disabled=S.liveMode;
+    $('chartHint').textContent=S.liveMode?'최근 60개 샘플 · 실제 수집값':'최근 60개 샘플 · 1초 간격 (Mock)';
+    renderControl();
+  }
+  async function sendCommand(url,label,sc,fault){
+    const isInject=label==='장애 생성',target=isInject?S.selectedTarget:S.run?.target,pf=selectedPreflight();
+    if(!window.cncNodeAuth?.authorized||!target||!targetCard(target))return;
+    if(isInject&&(!S.control?.oneClick||!S.control?.canInject||!pf.allowed))return;
+    if(!isInject&&!S.control?.canRecover)return;
+    S.pending=true;renderControl();
+    try{
+      const res=await window.cncNodeAuth.request(url,{method:'POST',headers:{'Content-Type':'application/json','X-AIM-Control':S.control?.nonce||''},body:JSON.stringify({scenarioId:sc.id,faultId:fault.id,target,revision:pf.revision||'',intent:isInject?'stop-worker':'start-worker',runId:S.run?.id||''})});
+      if(!res.ok){const result=await res.json().catch(()=>({}));throw new Error('HTTP '+res.status+' '+(result.detail||''));}
+      S.commandPending={scenarioId:sc.id,faultId:fault.id,target,previousRunId:S.run?.id,label,until:Date.now()+30000};
+      log({title:label+' 명령 수락',detail:'실제 장애/복구 상태는 다음 스냅샷에서 확인',level:'info'});
+    }catch(e){log({title:'명령 전송 결과 미확인',detail:String(e.message||e),level:'err'});}
+    finally{S.pending=false;renderControl();}
+  }
+
+  /* ---------- 시작 ---------- */
+  function tick() {
+    $('clock').textContent = now();
+    if (S.paused) return;
+    stepMetrics(); renderMetrics(); advance();
+    const amb = AIM.config.ambient || [];
+    if (!S.liveMode && !(S.run && S.run.phase !== 'done') && amb.length && ++S.ambient % 4 === 0) log(amb[(S.ambient / 4) % amb.length | 0]);
+  }
+  document.addEventListener('DOMContentLoaded', () => {
+    const c = AIM.config;
+    if (!c) { document.body.innerHTML = '<p style="padding:40px">js/shared.js 를 불러오지 못했습니다.</p>'; return; }
+    S.tab=AIM.page||'all';document.title = view().title+' · AIM'; $('pageTitle').textContent = view().title; $('pageDesc').textContent = c.desc || '';
+    $('brandTitle').textContent = c.brand || 'AIM'; $('brandSub').textContent = c.brandSub || '';
+    S.liveMode=Boolean(c.live?.stateUrl);
+    if(!S.liveMode)for (let i = 0; i < 60; i++) stepMetrics();
+    $('btnZoom').onclick=()=>$('topo').classList.add('zoom');$('btnFit').onclick=()=>$('topo').classList.remove('zoom');
+    function inspect(e){const n=e.target.closest?.('.node');if(n){S.selectedNode=n.dataset.id;renderNodeInfo();}}
+    $('topo').addEventListener('click',inspect);$('topo').addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();inspect(e);}});
+    $('tabs').addEventListener('click', (e) => { const t = e.target.dataset.t; if (t&&AIM.views[t]) { S.tab = t; S.selectedNode=null; renderTabs(); } });
+    $('nodeSel').addEventListener('change',()=>{S.selectedTarget=$('nodeSel').value;renderControl();renderTopo();renderMetrics();});
+    $('faultSel').addEventListener('change',()=>{if(S.tab!=='all')S.selection[S.tab]=$('faultSel').value;renderControl();renderTopo();renderMetrics();});
+    $('jumpRun').onclick=()=>{if(S.run&&AIM.views[categoryOf(S.run.sc)]){S.tab=categoryOf(S.run.sc);S.selectedNode=null;renderTabs();}};
+    $('btnInject').addEventListener('click', inject);
+    $('nodeSignIn').addEventListener('click',()=>window.cncNodeAuth?.signIn());
+    function syncAuth(){ $('nodeSignIn').hidden=!window.cncNodeAuth?.canSignIn;renderControl(); }
+    window.addEventListener('cnc-node-auth-ready',syncAuth);
+    syncAuth();
+    $('btnRecover').addEventListener('click', recover);
+    $('btnReset').addEventListener('click', resetAll);
+    $('btnPause').addEventListener('click', () => {
+      S.paused = !S.paused;
+      $('btnPause').textContent = S.paused ? '▶ 다시 시작' : 'Ⅱ 일시정지';
+      document.body.classList.toggle('paused', S.paused);renderControl();
+      const svg = $('topo').firstChild; if (svg) S.paused ? svg.pauseAnimations() : svg.unpauseAnimations();
+    });
+    $('btnCsv').addEventListener('click', () => {
+      const q = (s) => `"${String(s).replace(/"/g, '""')}"`;
+      const csv = '\ufeff시각,수준,제목,내용\n' + S.logs.slice().reverse().map((l) => [l.time, l.level, l.title, l.detail].map(q).join(',')).join('\n');
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' })); a.download = 'aim-events.csv'; a.click();
+    });
+    log({ title: '관제 화면 시작', detail: `시나리오 ${AIM.scenarios.length}개 등록됨` });
+    renderTabs(); tick(); setInterval(tick, 1000); startLive();
+  });
+})();
+</script>
+<script>
+/* shared.js — 기존 노드 ID 유지. 추가 ID: lb-b, nfs, alertmanager, grafana, nhnapi, evaluator.
+ * Source: aim-deploy/k8s/*.yaml, auth/keycloak-http-route.yaml, config/default.conf,
+ * Jenkinsfile.model-watch/deploy, scripts/*model*.py, vanilla-3tier-arch/Jenkinsfile,
+ * backend/app/api/routers/iot_batches.py, iot-recovery-controller/app/*.py.
+ * 실제 VM 배치·이중화 전환 방법·평가기는 팀 검증 후 확정. 모든 초기 상태/수치는 Mock.
+ */
+AIM.setConfig({
+  brand:'AIM',brandSub:'CNC WearPoint · 통합 운영 관제',
+  title:'AIM 통합 운영 모니터링',desc:'Kubernetes · NHN Cloud 실시간 상태 / Worker 선택 장애 제어',
+  topoTitle:'AIM 전체 인프라 토폴로지',
+  live:{stateUrl:'/node/api/infra/state',intervalMs:2000,mapState(st){
+    // 'nodes' KPI is Ready count, not total registered node count.
+    const ids=['cp','c1','c2','c3','c4'];
+    const metrics={...st.metrics};
+    if(ids.every(id=>st.nodes?.[id]?.state && st.nodes[id].state!=='unknown')){
+      metrics.nodes=ids.filter(id=>st.nodes[id].state==='ok').length;
+    }else delete metrics.nodes;
+    return {...st,metrics};
+  }},
+  // 임시 시연 배치. 실연동 시 snapshot.podPlacements를 Kubernetes API로 채우세요.
+  mockPodPlacements:{c1:['Envoy Gateway','Frontend','Keycloak'],c2:['Backend','Model Serving'],c3:['Prometheus','Alertmanager','Grafana'],c4:['CoreDNS','IoT Recovery','MLflow','MySQL']},
+
+  zones:[
+    {id:'net',title:'외부 접속 · 네트워크 · 데이터',cols:2},
+    {id:'ci',title:'CI/CD · 운영 인프라',cols:2},
+    {id:'k8s',title:'Kubernetes Cluster',cols:3}
+  ],
+  nodes:[
+    {id:'user',zone:'net',col:0,row:0,name:'사용자',sub:'WearPoint Web'},
+    {id:'dev',zone:'net',col:1,row:0,name:'개발자 / 운영자',sub:'Git Push · 관리 접근'},
+    {id:'lb',zone:'net',col:0,row:1,name:'LB Primary',sub:'Nginx · server-lb',label:'Active'},
+    {id:'lb-b',zone:'net',col:1,row:1,name:'LB Secondary',sub:'HA 예비 VM',state:'standby',label:'대기 · 목표',plan:true,desc:'이중화 방식은 팀 테스트 후 확정'},
+    {id:'vpn',zone:'net',col:1,row:2,name:'WireGuard VPN',sub:'관리망 접근'},
+    {id:'dns-a',zone:'net',col:0,row:2,name:'DNS Primary',sub:'*.aim.internal',label:'Primary'},
+    {id:'dns-b',zone:'net',col:0,row:3,name:'DNS Secondary',sub:'예비 DNS',state:'standby',label:'대기 · 목표',plan:true,desc:'리졸버 전환 및 영역 동기화 검증 예정'},
+    {id:'iot',zone:'net',col:1,row:3,name:'IoT Gateway',sub:'server-iot · 센서'},
+    {id:'object',zone:'net',col:1,row:4,name:'Object Storage',sub:'MinIO · 이미지/CSV',desc:'Backend MinIO 데이터 등록 및 객체 조회. IoT 업로더의 실제 배치 확인 예정'},
+    {id:'nfs',zone:'net',col:0,row:4,name:'NFS Storage',sub:'nfs-client · PVC',desc:'backend-storage, MLflow, MySQL manifest에서 nfs-client 확인'},
+    {id:'nhnapi',zone:'net',col:1,row:5,name:'NHN Cloud API',sub:'VM 상태 · 기동',label:'대기'},
+    {id:'gitea',zone:'ci',col:0,row:0,name:'Gitea',sub:'App · aim-deploy'},
+    {id:'jenkins',zone:'ci',col:1,row:0,name:'Jenkins',sub:'Controller · Agent',desc:'기존 CI 및 모델 Watch/Deploy 파이프라인'},
+    {id:'sonar',zone:'ci',col:0,row:1,name:'SonarQube',sub:'Quality Gate'},
+    {id:'buildah',zone:'ci',col:1,row:1,name:'Buildah',sub:'OCI 이미지 빌드'},
+    {id:'cidb',zone:'ci',col:0,row:2,name:'PostgreSQL',sub:'SonarQube DB'},
+    {id:'zot',zone:'ci',col:1,row:2,name:'Zot Registry',sub:'OCI 이미지 저장소'},
+    {id:'modelwatch',zone:'ci',col:0,row:4,name:'Model Watch',sub:'champion Alias',desc:'Jenkinsfile.model-watch + watch_model.py'},
+    {id:'modeldeploy',zone:'ci',col:1,row:4,name:'Model Deploy',sub:'Manifest 갱신',desc:'Jenkinsfile.model-deploy + sync_model.py: MODEL_URI / MODEL_VERSION 갱신 후 aim-deploy Push'},
+    {id:'envoy',zone:'k8s',col:0,row:0,name:'Envoy Gateway',sub:'Gateway · HTTPRoute'},
+    {id:'front',zone:'k8s',col:1,row:0,name:'Frontend',sub:'React · Nginx',label:'Ready'},
+    {id:'backend',zone:'k8s',col:2,row:0,name:'Backend',sub:'FastAPI · 데이터',label:'Ready'},
+    {id:'keycloak',zone:'k8s',col:0,row:1,name:'Keycloak',sub:'OIDC · security'},
+    {id:'mysql',zone:'k8s',col:1,row:1,name:'MySQL',sub:'서비스 · 인증 DB'},
+    {id:'serving',zone:'k8s',col:2,row:1,name:'Model Serving',sub:'ONNX · 추론',label:'Ready'},
+    {id:'argocd',zone:'k8s',col:0,row:2,name:'Argo CD',sub:'GitOps · Sync'},
+    {id:'mlflow',zone:'k8s',col:1,row:2,name:'MLflow',sub:'Model Registry'},
+    {id:'evaluator',zone:'k8s',col:2,row:2,name:'Model Evaluator',sub:'MAE · Recall',label:'시연용',plan:true,desc:'정답이 있는 검증셋을 활용하는 품질 평가기: 실제 구현 및 임계값 확정 예정'},
+    {id:'cp',zone:'k8s',col:0,row:3,name:'Control Plane',sub:'API · Scheduler',label:'Ready'},
+    {id:'monitor',zone:'k8s',col:1,row:3,name:'Prometheus',sub:'Metrics · Alert Rules'},
+    {id:'alertmanager',zone:'k8s',col:2,row:3,name:'Alertmanager',sub:'Webhook 전달'},
+    {id:'coredns',zone:'k8s',col:0,row:4,name:'CoreDNS',sub:'클러스터 DNS'},
+    {id:'grafana',zone:'k8s',col:1,row:4,name:'Grafana',sub:'지표 시각화'},
+    {id:'iotrc',zone:'k8s',col:2,row:4,name:'IoT Recovery',sub:'POST /alerts',label:'감시 중'},
+    {id:'c1',zone:'k8s',col:0,row:5,name:'Compute-1',sub:'Worker Node',label:'Ready'},
+    {id:'c2',zone:'k8s',col:1,row:5,name:'Compute-2',sub:'Worker Node',label:'Ready'},
+    {id:'c3',zone:'k8s',col:2,row:5,name:'Compute-3',sub:'Worker Node',label:'Ready'},
+    {id:'c4',zone:'k8s',col:1,row:6,name:'Compute-4',sub:'Worker Node',label:'Ready'},
+  ],
+  edges:[
+    // Service routing: HTTPRoute -> frontend; Nginx /api -> backend; serving, DB and IAM.
+    {from:'user',to:'lb',text:'HTTPS'},
+    {from:'user',to:'lb-b',kind:'standby'},
+    {from:'lb',to:'envoy',text:'서비스 요청'},
+    {from:'lb-b',to:'envoy',kind:'standby'},
+    {from:'envoy',to:'front'},
+    {from:'front',to:'backend',text:'/api'},
+    {from:'backend',to:'serving',text:'추론'},
+    {from:'backend',to:'mysql'},
+    {from:'envoy',to:'keycloak',text:'/keycloak'},
+    {from:'backend',to:'keycloak'},
+    {from:'keycloak',to:'mysql'},
+    // CI: image publishing and deployment repo are different flows.
+    {from:'gitea',to:'jenkins'},
+    {from:'jenkins',to:'sonar',text:'코드 분석'},
+    {from:'sonar',to:'jenkins',kind:'standby',text:'Quality Gate'},
+    {from:'jenkins',to:'buildah'},
+    {from:'sonar',to:'cidb'},
+    {from:'buildah',to:'zot'},
+    {from:'jenkins',to:'gitea',kind:'standby',text:'Manifest Push'},
+    {from:'gitea',to:'argocd',text:'GitOps'},
+    {from:'argocd',to:'cp'},
+    {from:'zot',to:'serving',kind:'standby',text:'Image Pull'},
+    // IoT: source confirms MinIO registration/backend storage access.
+    {from:'iot',to:'object',text:'센서/이미지'},
+    {from:'iot',to:'backend',kind:'standby',text:'Batch 등록'},
+    {from:'object',to:'backend',text:'데이터 조회'},
+    {from:'mlflow',to:'serving',text:'Model Load'},
+    {from:'nfs',to:'backend',kind:'standby'},
+    {from:'nfs',to:'mlflow',kind:'standby'},
+    {from:'nfs',to:'mysql',kind:'standby'},
+    // Model alias pipeline (existing) / evaluator (planned).
+    {from:'mlflow',to:'modelwatch',kind:'standby',text:'champion'},
+    {from:'modelwatch',to:'modeldeploy',kind:'standby'},
+    {from:'modeldeploy',to:'gitea',kind:'standby',text:'MODEL_VERSION'},
+    {from:'serving',to:'evaluator',kind:'standby'},
+    {from:'evaluator',to:'monitor',kind:'hidden',text:'품질 지표'},
+    // Monitoring and the verified IoT path. Recovery edges activate only on incident.
+    {from:'monitor',to:'grafana',kind:'standby'},
+    {from:'iot',to:'monitor',kind:'standby'},
+    {from:'monitor',to:'alertmanager',kind:'standby'},
+    {from:'alertmanager',to:'iotrc',kind:'standby',text:'/alerts'},
+    {from:'iotrc',to:'nhnapi',kind:'standby',text:'VM API'},
+    {from:'nhnapi',to:'iot',kind:'hidden',text:'VM Start'},
+    // Access and redundant resolver paths; implementation-specific details unverified.
+    {from:'dev',to:'vpn'},
+    {from:'dev',to:'gitea'},
+    {from:'vpn',to:'gitea',kind:'standby'},
+    {from:'vpn',to:'dns-a'},
+    {from:'vpn',to:'dns-b',kind:'standby'},
+    {from:'dns-a',to:'dns-b',kind:'standby'},
+    {from:'backend',to:'coredns',kind:'standby',text:'서비스 이름 조회 (논리)'},
+    {from:'cp',to:'backend',kind:'standby',text:'워크로드 관리 (논리)'},
+    {from:'coredns',to:'dns-a',kind:'standby'},
+    {from:'coredns',to:'dns-b',kind:'standby'},
+    {from:'jenkins',to:'dns-a',kind:'hidden'},
+    {from:'jenkins',to:'dns-b',kind:'hidden'},
+    {from:'cp',to:'c1',kind:'standby'},
+    {from:'cp',to:'c2',kind:'standby'},
+    {from:'cp',to:'c3',kind:'standby'},
+    {from:'cp',to:'c4',kind:'standby'}
+  ],
+  metrics:[
+    {id:'latency',label:'서비스 응답 지연',unit:'ms',base:90,jitter:8,min:0,note:'Mock SLO < 200ms',bad:v=>v>200,chart:true,chartMax:300,color:'#60a5fa'},
+    {id:'rps',label:'서비스 요청 처리량',unit:'req/s',base:120,jitter:4,min:0,note:'Mock 부하',bad:v=>v<100,chart:true,chartMax:140},
+    {id:'pods',label:'준비된 파드',unit:'',base:12,min:0,note:'Mock Ready Pods',bad:v=>v<11.5},
+    {id:'nodes',label:'준비된 노드',unit:'',base:5,min:0,note:'Control 1 · Worker 4 (Mock)',bad:v=>v<4.5}
+  ],
+  ambient:[{title:'Mock 헬스체크',detail:'LB → Envoy Gateway · 200 OK'},{title:'Mock DNS 확인',detail:'내부 도메인 정상 조회'},{title:'Mock GitOps 상태',detail:'Synced / Healthy'}]
+});
+</script>
+<script>
+/* 기존 s4 = LB. 서비스 failover와 주 VM 원복은 분리. */
+AIM.registerScenario({
+  id:'s4',tab:'2. LB 고가용성',title:'Load Balancer 고가용성',status:'HA 구성 테스트 중 · Mock',
+  desc:'Primary LB 장애 시 Secondary LB로 전환해 동일 서비스 진입점을 유지하는 목표 시연입니다. 실제 전환 방식은 팀 검증 후 확정합니다.',
+  focus:['user','lb','lb-b','envoy','front','backend','monitor'],
+  metrics:[
+    {id:'s4_http',label:'HTTP 성공률',unit:'%',base:100,min:0,max:100,note:'Mock',bad:v=>v<99,chart:true,chartMax:100},
+    {id:'s4_failover',label:'최근 전환 시간',unit:'s',base:0,min:0,note:'시연 시간',chart:true,chartMax:10}
+  ],
+  faults:[{id:'lb-down',label:'Primary LB VM 정지',desc:'장애 감지 → Secondary Active 전환 → 서비스 확인 → 주 리소스 복원(수동).',injectUrl:'',recoverUrl:'',waitLabel:'서비스 복구 · HA 복원 대기',recoverLabel:'이중화 복원',
+    steps:[['장애 감지','Primary 헬스체크 실패'],['영향 분석','동일 진입점 요청 실패율 확인'],['자동 전환','Secondary Active 전환'],['복구 검증','HTTP 성공 및 예비 자원 복원']],
+    inject:[
+      {t:0,step:1,level:'err',log:{title:'Primary LB 장애',detail:'Mock · HTTP Probe 실패'},nodes:{lb:{state:'fault',label:'DOWN'}},edges:{'user>lb':'fault','lb>envoy':'fault'},metrics:{s4_http:20,rps:25,latency:350},banner:'장애 감지 · Primary LB 응답 실패'},
+      {t:2,step:2,level:'warn',log:{title:'공개 서비스 경로 영향',detail:'연결 실패 / 요청 감소'},nodes:{envoy:{state:'impact',label:'유입 감소'},front:{state:'impact',label:'외부 접근 영향'}}},
+      {t:4,step:3,level:'info',log:{title:'Secondary LB 전환',detail:'Mock · HA 진입점 전환'},nodes:{'lb-b':{state:'recover',label:'Active 전환'}},edges:{'user>lb-b':'recover','lb-b>envoy':'recover'},banner:'자동 전환 · 예비 LB를 통해 기존 서비스 연결'},
+      {t:7,step:4,level:'ok',log:{title:'서비스 가용성 회복',detail:'Mock · 동일 서비스 URL HTTP 200'},nodes:{'lb-b':{state:'ok',label:'Active'},envoy:null,front:null},edges:{'user>lb-b':'active','lb-b>envoy':'active'},metrics:{s4_http:100,rps:120,latency:90,s4_failover:7},banner:'서비스 복구 완료 · Secondary Active / Primary DOWN · 이중화 복원 대기'}
+    ],
+    recover:[
+      {t:0,step:4,level:'info',log:{title:'Primary 복원 요청',detail:'Mock · 주 VM 재기동 및 설정 확인'},nodes:{lb:{state:'recover',label:'부팅 · 점검'}},banner:'이중화 복원 · Primary 상태 확인 (Mock)'},
+      {t:4,level:'ok',log:{title:'HA 복원 후 정상 요청 확인',detail:'Mock · 원래 Primary/Standby 구성 복원'},nodes:{lb:null,'lb-b':null},edges:{'user>lb':'active','lb>envoy':'active','user>lb-b':'standby','lb-b>envoy':'standby'}}
+    ],finalMetrics:{s4_failover:7},doneBanner:'복구 완료 · LB 서비스 및 이중화 복원 (Mock)'
+  }]
+});
+</script>
+<script>
+/* 기존 s1 = DNS. 이중화 및 resolver 동작은 Mock. */
+AIM.registerScenario({
+  id:'s1',tab:'3. DNS 고가용성',title:'DNS 서버 고가용성',status:'DNS 전환 테스트 중 · Mock',
+  desc:'주 DNS 장애 이후 예비 DNS로 조회 경로가 전환되는 상황을 시연합니다. 실제 전환·복제 설정은 팀 결과를 반영할 예정입니다.',
+  focus:['vpn','dns-a','dns-b','coredns','jenkins','gitea'],
+  metrics:[
+    {id:'s1_ok',label:'DNS 질의 성공률',unit:'%',base:100,min:0,max:100,note:'Mock',bad:v=>v<99,chart:true,chartMax:100},
+    {id:'s1_latency',label:'DNS 질의 지연',unit:'ms',base:3,jitter:.4,min:0,note:'Mock',bad:v=>v>100,chart:true,chartMax:150}
+  ],
+  faults:[{id:'down',label:'Primary DNS 서버 정지',desc:'Primary 무응답 → 예비 DNS 정상 질의 → 서비스 유지 → DNS 이중화 복원.',injectUrl:'',recoverUrl:'',waitLabel:'조회 복구 · HA 복원 대기',recoverLabel:'DNS 이중화 복원',
+    steps:[['장애 감지','DNS Probe 실패'],['영향 분석','내부 도메인 조회 지연'],['자동 전환','Secondary DNS 조회'],['복구 검증','정상 조회 및 복제 확인']],
+    inject:[
+      {t:0,step:1,level:'err',log:{title:'Primary DNS 응답 없음',detail:'Mock · DNS Probe 실패'},nodes:{'dns-a':{state:'fault',label:'DOWN'}},edges:{'vpn>dns-a':'fault','coredns>dns-a':'fault','jenkins>dns-a':'fault','backend>coredns':'impact'},metrics:{s1_ok:0,s1_latency:160},banner:'장애 감지 · Primary DNS 질의 실패'},
+      {t:2,step:2,level:'warn',log:{title:'내부 이름 해석 영향',detail:'Mock · 일부 서비스 도메인 조회 지연'},nodes:{jenkins:{state:'impact',label:'이름 조회 지연'},coredns:{state:'impact',label:'전달 지연'}}},
+      {t:4,step:3,level:'info',log:{title:'예비 DNS 조회 전환',detail:'Mock · 클라이언트/리졸버 예비 경로 사용'},nodes:{'dns-b':{state:'recover',label:'조회 전환'}},edges:{'vpn>dns-b':'recover','coredns>dns-b':'recover','jenkins>dns-b':'recover','backend>coredns':'recover'},banner:'자동 전환 · Secondary DNS 질의 성공 확인 중'},
+      {t:7,step:4,level:'ok',log:{title:'내부 도메인 정상 해석',detail:'Mock · DNS 질의 및 내부 서비스 접근 성공'},nodes:{'dns-b':{state:'ok',label:'응답 정상'},jenkins:null,coredns:null},edges:{'vpn>dns-b':'active','coredns>dns-b':'active','jenkins>dns-b':'active','backend>coredns':'active'},metrics:{s1_ok:100,s1_latency:4},banner:'서비스 복구 완료 · Secondary DNS 응답 정상 / Primary DOWN'}
+    ],
+    recover:[
+      {t:0,step:4,level:'info',log:{title:'Primary DNS 복원',detail:'Mock · DNS 서비스 재기동 및 영역 동기화 확인'},nodes:{'dns-a':{state:'recover',label:'복제 확인'}},edges:{'dns-a>dns-b':'recover'},banner:'이중화 복원 · 주 DNS와 예비 DNS 정상 응답 확인'},
+      {t:4,level:'ok',log:{title:'DNS 이중화 복원 완료',detail:'Mock · 주/예비 질의 성공'},nodes:{'dns-a':null,'dns-b':null},metrics:{s1_ok:100,s1_latency:3}}
+    ],doneBanner:'복구 완료 · DNS 질의 및 이중화 정상 (Mock)'
+  }]
+});
+</script>
+<script>
+/* s6 — two-stage recovery: automatic workload recovery and operator-approved VM restart. Mock timings/placements. */
+AIM.registerScenario({
+ id:'s6',tab:'Compute Node',title:'Compute Node 장애 및 서비스·노드 복구',status:'예정 · Mock',
+ desc:'선택한 Worker의 실제 Pod를 기록하고, 대체 Pod의 UID 및 Node·Ready 상태를 확인합니다.',
+ focus:['cp','c1','c2','c3','c4','backend','serving'],
+ metrics:[
+  {id:'s6_ready',label:'대체 관리형 Pod Ready',unit:'개',base:0,min:0,note:'선택 Node의 새로운 Ready Pod',chart:true,chartMax:8},
+  {id:'s6_reschedule',label:'대체 Pod 준비 시간',unit:'s',base:0,min:0,note:'시연 시간 · 실제 퇴거 지연과 다름',chart:true,chartMax:20}
+ ],
+ faults:[{id:'node-down',label:'Compute Node 장애',desc:'Worker 4대 중 하나를 선택합니다. 실제 Pod 배치를 기록하고 복구를 추적합니다. 사전 검증을 통과하면 버튼 클릭으로 실제 VM을 중지합니다.',auto:false,serviceRestoredOnWait:true,injectUrl:'/node/api/infra/fault/inject',recoverUrl:'/node/api/infra/fault/recover',waitLabel:'대체 Pod Ready · VM 기동 대기',recoverLabel:'장애 VM 기동 / 복구',
+  steps:[['노드 장애 감지','Node Controller · NotReady'],['영향 분석 및 대체 Pod 배치','ReplicaSet · Scheduler · 정상 노드'],['관리형 Pod 복구 확인','새 Pod UID · 정상 Node · Readiness (E2E 별도)'],['장애 Node 재기동 및 복귀','운영자 승인 · VM ACTIVE · Node Ready']],
+  inject:[
+   {t:0,step:1,level:'err',log:{title:'Compute Node 장애 (Mock)',detail:'Compute-2 · Node heartbeat 누락 · NotReady'},nodes:{c2:{state:'fault',label:'NotReady'},cp:{state:'recover',label:'노드 감시'}},edges:{'cp>c2':'fault','cp>backend':'recover'},metrics:{nodes:4},banner:'노드 장애 감지 · Compute-2 NotReady'},
+   {t:3,step:2,level:'warn',log:{title:'영향 워크로드 확인',detail:'기존 Backend / Serving → 준비 상태 상실'},nodes:{backend:{state:'fault',label:'Pod NotReady'},serving:{state:'fault',label:'Pod NotReady'}},edges:{'backend>serving':'fault','front>backend':'impact'},metrics:{pods:10,s6_ready:0,rps:15,latency:350},banner:'영향 분석 · Compute-2의 Backend / Model Serving 응답 불가'},
+   {t:4,step:2,level:'info',log:{title:'대체 Pod 생성 (Mock)',detail:'노드 장애에 대한 워크로드 컨트롤러 조치 · 실제 toleration/퇴거 시간은 환경별 상이'},nodes:{cp:{state:'recover',label:'ReplicaSet · Scheduler'},backend:{state:'recover',label:'Pending'},serving:{state:'recover',label:'Pending'}},banner:'대체 Pod 생성 · 여유 리소스 및 배치 조건 확인'},
+   {t:7,level:'info',log:{title:'Scheduler 정상 Node 배치',detail:'Backend → Compute-3, Model Serving → Compute-4'},nodes:{c3:{state:'recover',label:'Backend 시작 중'},c4:{state:'recover',label:'Serving 시작 중'},backend:{state:'recover',label:'Compute-3 · Starting'},serving:{state:'recover',label:'Compute-4 · Starting'}},placements:{c2:[],c3:['Prometheus','Alertmanager','Grafana','Backend'],c4:['CoreDNS','IoT Recovery','MLflow','MySQL','Model Serving']},edges:{'cp>c3':'recover','cp>c4':'recover','cp>backend':'recover'},banner:'스케줄링 완료 · 대체 Pod 시작 및 Readiness 대기'},
+   {t:11,step:3,stepDone:3,level:'ok',log:{title:'서비스 자동 복구 완료 (Mock)',detail:'Compute-3 / Compute-4 · HTTP 응답 및 추론 정상'},nodes:{c3:{state:'ok',label:'Backend Ready'},c4:{state:'ok',label:'Serving Ready'},backend:{state:'ok',label:'Compute-3 · Ready'},serving:{state:'ok',label:'Compute-4 · Ready'},cp:null},edges:{'cp>c3':'active','cp>c4':'active','cp>backend':'active','backend>serving':'active','front>backend':'active'},metrics:{pods:12,s6_ready:2,rps:120,latency:90,s6_reschedule:11},banner:'서비스 복구 완료 · Compute-2 NotReady · 장애 VM 재기동 버튼으로 노드 복구 진행'}
+  ],
+  recover:[
+   {t:0,step:4,level:'info',log:{title:'Compute-2 VM 재기동 요청 (Mock)',detail:'운영자 승인 · NHN Cloud VM 기동/재기동 시연'},nodes:{c2:{state:'recover',label:'VM 부팅 중'}},edges:{'cp>c2':'recover'},banner:'인프라 복구 · Compute-2 VM 재기동 중 · 서비스 정상 유지'},
+   {t:3,level:'info',log:{title:'Compute-2 VM ACTIVE (Mock)',detail:'Kubelet 연결 및 Node Ready 확인 대기'},nodes:{c2:{state:'recover',label:'VM ACTIVE · Node 확인 중'}},banner:'VM ACTIVE · Node Ready 확인 중 · 기존 Pod 배치 유지'},
+   {t:6,step:4,level:'ok',log:{title:'Compute-2 Node Ready (Mock)',detail:'Compute-2 정상 복귀 · Backend는 Compute-3, Model Serving은 Compute-4에 유지'},nodes:{c2:{state:'ok',label:'Ready'}},edges:{'cp>c2':'active'},metrics:{nodes:5},banner:'인프라 복구 완료 · Compute-2 Ready · 서비스 및 기존 Pod 배치 유지'}
+  ],
+  finalNodes:{c2:{state:'ok',label:'Ready'},c3:{state:'ok',label:'Backend Ready'},c4:{state:'ok',label:'Serving Ready'},backend:{state:'ok',label:'Compute-3 · Ready'},serving:{state:'ok',label:'Compute-4 · Ready'}},
+  finalEdges:{'cp>c2':'active','cp>c3':'active','cp>c4':'active','cp>backend':'active'},
+  finalPlacements:{c2:[],c3:['Prometheus','Alertmanager','Grafana','Backend'],c4:['CoreDNS','IoT Recovery','MLflow','MySQL','Model Serving']},
+  finalMetrics:{nodes:5,pods:12,s6_ready:2,s6_reschedule:11},doneLabel:'전체 복구 완료',doneLog:'서비스 및 장애 Node 복구 검증 완료',doneBanner:'전체 복구 완료 · Compute-2 Ready · Backend/Serving은 재배치된 노드에서 정상 운영 (Mock)'
+ }]
+});
+</script>
+<script>
+/* PAGE VIEW — it · 담당 탭의 배치만 수정하세요. */
+AIM.page='it';
+AIM.views={
+  it:{
+    title:'IT 인프라 · 고가용성 및 장애 복구',subtitle:'외부 서비스 진입 → Kubernetes 워크로드 · DNS 이름 해석 · Node 관리',
+    desc:'실제 Kubernetes 및 NHN 상태를 조회합니다. Worker를 선택하고 장애 전후의 Pod 배치를 비교하세요. 미수집 경로는 회색으로 표시합니다.',
+    W:1392,H:760,
+    zones:[
+      ['access','NETWORK · LB 이중화',16,16,344,352,['user','lb','lb-b']],
+      ['dns','NETWORK · DNS 이중화',16,392,344,352,['vpn','jenkins','dns-a','dns-b']],
+      ['compute','KUBERNETES · 서비스 워크로드 및 Node 관리',400,16,976,728,['envoy','front','backend','serving','coredns','cp','c1','c2','c3','c4'],'Node/Pod Ready 기반 연결 상태 · 실제 요청 흐름 아님']
+    ],
+    nodes:[
+      ['user',40,64,296],['lb',40,168,296],['lb-b',40,264,296],
+      ['envoy',424,96,208],['front',664,96,208],['backend',904,96,208],['serving',1144,96,208],
+      ['vpn',48,440,128],['jenkins',200,440,136],['dns-a',48,552,288],['dns-b',48,656,288],
+      ['coredns',424,272,224],['cp',688,272,664],
+      ['c1',424,424,440,88],['c2',896,424,456,88],['c3',424,584,440,88],['c4',896,584,456,88]
+    ],
+    subs:{envoy:'Gateway API · HTTPRoute',front:'Web UI · API Proxy',serving:'ONNX · 공구 마모 추론',vpn:'관리망 접근',jenkins:'CI 서버 · DNS 조회',coredns:'클러스터 이름 해석',cp:'Node Controller · Scheduler · ReplicaSet'},
+    edges:[
+      {from:'user',to:'lb',route:[[160,144],[160,168]]},
+      {from:'user',to:'lb-b',route:[[40,104],[24,104],[24,304],[40,304]] ,ref:'user>lb-b'},
+      {from:'lb',to:'envoy',ref:'lb>envoy',route:[[336,208],[376,208],[376,120],[424,120]]},
+      {from:'lb-b',to:'envoy',ref:'lb-b>envoy',route:[[336,304],[384,304],[384,152],[424,152]]},
+      {from:'envoy',to:'front',ref:'envoy>front',route:[[632,136],[664,136]]},
+      {from:'front',to:'backend',ref:'front>backend',route:[[872,136],[904,136]]},
+      {from:'backend',to:'serving',ref:'backend>serving',route:[[1112,136],[1144,136]]},
+      {from:'vpn',to:'dns-a',ref:'vpn>dns-a',route:[[104,520],[104,552]]},
+      {from:'vpn',to:'dns-b',ref:'vpn>dns-b',route:[[48,480],[40,480],[40,688],[48,688]]},
+      {from:'jenkins',to:'dns-a',ref:'jenkins>dns-a',showIdle:true,route:[[264,520],[264,552]]},
+      {from:'jenkins',to:'dns-b',ref:'jenkins>dns-b',showIdle:true,route:[[264,440],[264,432],[24,432],[24,712],[48,712]]},
+      {from:'dns-a',to:'dns-b',ref:'dns-a>dns-b',route:[[184,632],[184,656]]},
+      {from:'coredns',to:'dns-a',ref:'coredns>dns-a',route:[[424,312],[376,312],[376,576],[336,576]]},
+      {from:'coredns',to:'dns-b',ref:'coredns>dns-b',route:[[424,336],[392,336],[392,680],[336,680]]},
+      {from:'backend',to:'coredns',ref:'backend>coredns',text:'서비스 이름 조회',route:[[960,176],[960,224],[536,224],[536,272]]},
+      {from:'cp',to:'backend',ref:'cp>backend',text:'워크로드 관리',route:[[1040,272],[1040,176]],labelAt:[1108,226]},
+      {from:'cp',to:'c1',ref:'cp>c1',route:[[768,352],[768,400],[640,400],[640,424]]},
+      {from:'cp',to:'c2',ref:'cp>c2',route:[[1120,352],[1120,424]]},
+      {from:'cp',to:'c3',ref:'cp>c3',route:[[704,352],[704,376],[408,376],[408,624],[424,624]]},
+      {from:'cp',to:'c4',ref:'cp>c4',route:[[1352,312],[1360,312],[1360,624],[1352,624]]}
+    ]
+  }
+};
+</script>
+<script type="module" src="/src/nodeFaultAuth.js"></script>
+</body>
+</html>
