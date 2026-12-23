@@ -58,6 +58,10 @@
     .node span { font-size:11px; color:var(--muted); }
     .node small { color:var(--mint); font-size:11px; }
     .node[data-standby] small { color:#a4b4c9; }
+    .scenario-selector { display:flex; flex-wrap:wrap; align-items:end; justify-content:space-between; gap:12px; padding:13px 16px; margin-bottom:12px; border:1px solid #263748; border-radius:8px; background:var(--panel); }
+    .scenario-choice { display:grid; gap:4px; width:min(100%,330px); color:var(--muted); font-size:.86rem; }
+    .scenario-choice select { width:100%; padding:8px 10px; color:var(--text); background:var(--bg); border:1px solid var(--line); border-radius:6px; font:inherit; }
+    .scenario-message { padding:13px 16px; color:var(--muted); }
     .scenario-direct { display:block; width:max-content; margin:0 0 10px auto; color:var(--muted); font-size:.86rem; }
     .scenario-direct:hover { color:var(--mint); }
     .scenario-frame { display:block; width:100%; height:max(350px,calc(100dvh - var(--header-height,178px) - 60px)); border:0; }
@@ -74,13 +78,10 @@
         <div class="actions"><button id="pause" type="button" aria-pressed="false">일시정지</button><button id="reset" type="button">시연 초기화</button></div>
       </div>
       <nav id="scenario-nav" aria-label="장애 시연 페이지">
-        <a href="#overview" id="overview-link" aria-current="true">전체 통합 구성도</a>
-        <a href="/CNC_WearPoint_Process_Live.html" id="iot-link" data-scenario>IoT 공장 공정</a>
-        <!-- 팀원 페이지가 준비되면 해당 버튼을 <a data-scenario href="/시연경로">시나리오 이름</a>으로 교체합니다. -->
-        <button type="button" disabled>시나리오 1</button>
-        <button type="button" disabled>시나리오 2</button>
-        <button type="button" disabled>시나리오 3</button>
-        <button type="button" disabled>시나리오 4</button>
+        <a href="#overview" data-panel="overview" id="overview-link" aria-current="true">구성도</a>
+        <a href="/CNC_WearPoint_Process_Live.html" data-panel="iot" id="iot-link">IoT 공장 공정</a>
+        <a href="#itinfra" data-panel="itinfra">IT 인프라</a>
+        <a href="#mlops" data-panel="mlops">MLOps</a>
       </nav>
     </div>
   </header>
@@ -106,27 +107,49 @@
       </section>
     </div>
     <section id="scenario-panel" class="scenario-panel" aria-label="시연 화면" hidden>
+      <div id="scenario-selector" class="scenario-selector" hidden>
+        <h2 id="scenario-category"></h2>
+        <label class="scenario-choice" for="scenario-choice">장애 시나리오
+          <select id="scenario-choice"></select>
+        </label>
+      </div>
+      <p id="scenario-message" class="scenario-message" hidden></p>
       <a id="scenario-direct" class="scenario-direct" target="_blank" rel="noopener noreferrer" hidden>시연 페이지 직접 열기 ↗</a>
-      <iframe id="scenario-frame" class="scenario-frame" title="시연 화면"></iframe>
+      <iframe id="scenario-frame" class="scenario-frame" title="시연 화면" hidden></iframe>
     </section>
   </main>
   <script>
     const byId = (id) => document.getElementById(id);
+    const demoOrigin = "https://aimw.duckdns.org";
+    // 빈 path에는 팀원이 알려준 배포 경로를 넣습니다.
+    const scenarioGroups = {
+      itinfra: [
+        { name:"Primary LB VM 정지", path:"/itinfra/LB.html" },
+        { name:"Primary DNS 서버 정지", path:"/itinfra/DNS.html" },
+        { name:"Compute Node 장애", path:"" },
+      ],
+      mlops: [
+        { name:"SonarQube Quality Gate 실패", path:"" },
+        { name:"저성능 모델 배포", path:"" },
+      ],
+    };
     const iotLink = byId("iot-link");
-    if (location.origin !== "https://aimw.duckdns.org") {
-      iotLink.href = "https://aimw.duckdns.org" + iotLink.getAttribute("href");
-    }
-    const overviewLink = byId("overview-link");
-    const scenarioLinks = Array.from(document.querySelectorAll("#scenario-nav a[data-scenario]"));
+    iotLink.href = new URL(iotLink.getAttribute("href"),demoOrigin).href;
+    const tabs = Array.from(document.querySelectorAll("#scenario-nav a[data-panel]"));
     const scenarioPanel = byId("scenario-panel");
+    const scenarioSelector = byId("scenario-selector");
+    const scenarioChoice = byId("scenario-choice");
+    const scenarioMessage = byId("scenario-message");
     const scenarioFrame = byId("scenario-frame");
     const scenarioDirect = byId("scenario-direct");
     const appHeader = byId("app-header");
+    const selections = new Map();
+    let activePanel = "overview";
     let scenarioObserver;
     let scenarioBody;
 
     function fitScenarioHeight() {
-      if (!scenarioBody || scenarioPanel.hidden) return;
+      if (!scenarioBody || scenarioPanel.hidden || scenarioFrame.hidden) return;
       const height = Math.ceil(Math.max(scenarioBody.scrollHeight,scenarioBody.getBoundingClientRect().height));
       if (height > 0 && scenarioFrame.style.height !== height+"px") scenarioFrame.style.height = height+"px";
     }
@@ -140,7 +163,7 @@
     scenarioFrame.addEventListener("load",() => {
       clearScenarioLayout();
       const page = scenarioFrame.contentDocument;
-      scenarioDirect.hidden = Boolean(page?.body);
+      scenarioDirect.hidden = scenarioFrame.hidden || Boolean(page?.body);
       if (!page?.body) return;
 
       let styles = page.getElementById("aim-integrated-layout");
@@ -164,31 +187,69 @@
       fitScenarioHeight();
     });
 
+    function showScenario(url,title) {
+      scenarioMessage.hidden = true;
+      scenarioFrame.hidden = false;
+      scenarioDirect.href = url;
+      scenarioFrame.title = title + " 시연 화면";
+      if (scenarioFrame.getAttribute("src") !== url) {
+        clearScenarioLayout();
+        scenarioDirect.hidden = true;
+        scenarioFrame.setAttribute("src",url);
+      } else {
+        scenarioDirect.hidden = Boolean(scenarioBody);
+        requestAnimationFrame(fitScenarioHeight);
+      }
+    }
+
+    function showSelection() {
+      const entries = scenarioGroups[activePanel];
+      const selected = entries[scenarioChoice.value];
+      if (selected?.path) {
+        showScenario(new URL(selected.path,demoOrigin).href,selected.name);
+        return;
+      }
+      scenarioFrame.hidden = true;
+      scenarioDirect.hidden = true;
+      scenarioMessage.hidden = false;
+      scenarioMessage.textContent = selected ? "시연 페이지 주소 연결 대기 중입니다."
+        : entries.length ? "확인할 장애 시나리오를 선택하세요." : "등록된 시연 페이지가 없습니다.";
+    }
+
+    scenarioChoice.addEventListener("change",() => {
+      selections.set(activePanel,scenarioChoice.value);
+      showSelection();
+    });
+
     function showPanel(link) {
-      const showOverview = link === overviewLink;
+      activePanel = link.dataset.panel;
+      const showOverview = activePanel === "overview";
       byId("overview").hidden = !showOverview;
       scenarioPanel.hidden = showOverview;
       byId("pause").disabled = !showOverview;
       byId("reset").disabled = !showOverview;
-      for (const tab of [overviewLink,...scenarioLinks]) {
+      for (const tab of tabs) {
         if (tab === link) tab.setAttribute("aria-current","true");
         else tab.removeAttribute("aria-current");
       }
-      if (!showOverview) {
-        scenarioDirect.href = link.href;
-        scenarioFrame.title = link.textContent.trim() + " 시연 화면";
-        if (scenarioFrame.getAttribute("src") !== link.href) {
-          clearScenarioLayout();
-          scenarioDirect.hidden = true;
-          scenarioFrame.setAttribute("src",link.href);
-        } else {
-          requestAnimationFrame(fitScenarioHeight);
-        }
+      const entries = scenarioGroups[activePanel];
+      scenarioSelector.hidden = !entries;
+      if (activePanel === "iot") {
+        showScenario(iotLink.href,"IoT 공장 공정");
+      } else if (entries) {
+        byId("scenario-category").textContent = link.textContent.trim() + " 장애 시연";
+        scenarioChoice.replaceChildren(
+          new Option("시나리오 선택",""),
+          ...entries.map(({name},index) => new Option(name,String(index))),
+        );
+        scenarioChoice.disabled = entries.length === 0;
+        scenarioChoice.value = selections.get(activePanel) ?? "";
+        showSelection();
       }
       window.scrollTo(0,0);
     }
 
-    for (const link of [overviewLink,...scenarioLinks]) {
+    for (const link of tabs) {
       link.addEventListener("click",(event) => {
         if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
         event.preventDefault();
