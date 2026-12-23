@@ -29,6 +29,7 @@ from app.api.routers.predictions import (
 )
 
 from app.api.routers.mlops_fault_demo import router as mlops_fault_demo_router
+from app.api.routers.dns_state import router as dns_state_router
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
@@ -111,6 +112,7 @@ app.include_router(dataset_registration_router)
 app.include_router(iot_batches_router)
 app.include_router(iot_fault_demo_router)
 app.include_router(mlops_fault_demo_router)
+app.include_router(dns_state_router)
 app.include_router(auto_prediction_router)
 app.include_router(prediction_auth_router)
 app.include_router(predictions_router)
