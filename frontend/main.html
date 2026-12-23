@@ -230,6 +230,18 @@
             body > main { max-width: none; margin: 0; padding: 8px 0 18px; }
           `;
         }
+        if (page.location.pathname === "/mlops.html") {
+          styles.textContent += `
+            body > header,
+            body > main,
+            .shell-width {
+              max-width: none !important;
+              width: 100% !important;
+              margin-inline: 0 !important;
+              padding-inline: 0 !important;
+            }
+          `;
+        }
         page.head.append(styles);
       }
 
