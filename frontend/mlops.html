@@ -335,8 +335,7 @@ label[for="faultSel"],
 
 /* 부가 설명 숨김 */
 #faultDesc,
-#controlHint,
-#runChip {
+#controlHint {
     display: none;
 }
 
@@ -439,6 +438,17 @@ label[for="faultSel"],
     margin-bottom: 12px;
 }
 
+/* 장애 대응 상태 뱃지 */
+#runChip {
+    display: inline-flex;
+    background: #f2f6fb;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    color: var(--muted);
+    font-size: 12px;
+    padding: 4px 8px;
+    font-weight: 400;
+}
 </style>
 </head>
 <body>
@@ -921,7 +931,42 @@ label[for="faultSel"],
     $('runChip').textContent=!r?'대기 중':outside?'다른 탭 진행 중':belongs?({inject:'장애 진행 중',wait:r.fault.waitLabel||'조치 승인 대기',recover:'복구 진행 중',done:r.fault.doneLabel||'복구 완료'}[r.phase]):'대기 중';
     const currentRun=belongs&&(busy||r.fault.id===f?.id);
     const names=currentRun?r.fault.steps||DEFAULT_STEPS:f?.steps||DEFAULT_STEPS;
-    const states=currentRun?S.stepState:[0,0,0,0];
+    // 실제 장애 대응 과정을 관측했는지 확인
+    if (belongs && r.phase !== 'done') {
+        S.responseSeenActive = true;
+        S.responseDoneAt = null;
+    }
+
+    // 복구 완료 시각 기록
+    if (
+        belongs &&
+        r.phase === 'done' &&
+        S.responseSeenActive &&
+        S.responseDoneAt == null
+    ) {
+        S.responseDoneAt = Date.now();
+    }
+
+    // 완료 상태는 15초 동안만 표시
+    const showCompleted =
+        S.responseSeenActive &&
+        S.responseDoneAt != null &&
+        Date.now() - S.responseDoneAt < 15000;
+
+    // 대기 상태 판정
+    const responseIdle =
+        !belongs ||
+        (r.phase === 'done' && !showCompleted);
+
+    if (responseIdle) {
+        $('runChip').textContent = '대기 중';
+    }
+
+    // 대기 상태에서는 모든 단계를 회색으로 표시
+    const states =
+        currentRun && !responseIdle
+            ? S.stepState
+            : [0, 0, 0, 0];
     $('steps').innerHTML=names.map((s,i)=>`<li class="${['','active','done'][states[i]]}"><b>${esc(s[0])}</b><span>${esc(s[1]||'')}</span></li>`).join('');
     const b=$('banner');
     b.className='banner'+(r&&(r.phase==='inject'||r.phase==='wait')?' fault':r&&r.phase==='recover'?' recover':'');
