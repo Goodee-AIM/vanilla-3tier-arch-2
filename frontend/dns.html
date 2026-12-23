@@ -548,7 +548,7 @@ th{background:var(--inset);font-weight:700}
   function stepMetrics() {
     allMetrics().forEach((m) => {
       if(S.liveMode&&!S.liveIds.has(m.id)){delete S.val[m.id];return;}
-      const target = S.metricOv[m.id] != null ? S.metricOv[m.id] : m.real ? NaN : m.base;   // real: 실측값만 쓰고, 없으면 비워 둔다
+      const target = S.metricOv[m.id] != null ? S.metricOv[m.id] : m.real ? null : m.base;   // real: 실측값만 쓰고, 없으면 비워 둔다
       const cur = S.val[m.id] != null ? S.val[m.id] : m.base;
       let v = m.real || S.liveIds.has(m.id) ? target : cur + (target - cur) * 0.55 + (Math.random() - 0.5) * 2 * (m.jitter || 0);
       if (!S.liveMode && m.min != null) v = Math.max(m.min, v);
@@ -558,6 +558,23 @@ th{background:var(--inset);font-weight:700}
       if (S.hist[m.id].length > 60) S.hist[m.id].shift();
     });
   }
+  /* 값이 있는 구간만 선으로 그린다. 실측값이 없는 구간은 빈칸으로 둔다. */
+  function chartArea(hs, top, w, hgt, col) {
+    const px = (i) => (i / 59) * w;
+    let out = '', pts = [], from = 0;
+    for (let i = 0; i <= hs.length; i++) {
+      if (Number.isFinite(hs[i])) {
+        if (!pts.length) from = i;
+        pts.push(`${px(i)},${hgt - (hs[i] / top) * (hgt - 8)}`);
+      } else if (pts.length) {
+        const line = pts.join(' ');
+        out += `<polygon points="${px(from)},${hgt} ${line} ${px(i - 1)},${hgt}" fill="${col}" opacity=".15"/>
+        <polyline points="${line}" fill="none" stroke="${col}" stroke-width="1.6" vector-effect="non-scaling-stroke"/>`;
+        pts = [];
+      }
+    }
+    return out;
+  }
   function renderMetrics() {
     const ms = shownMetrics();
     $('kpis').innerHTML = ms.map((m) => {
@@ -566,18 +583,12 @@ th{background:var(--inset);font-weight:700}
         <div class="v">${fmt(m, v)}<small>${esc(m.unit || '')}</small></div><div class="muted small">${esc(m.note || '')}</div></div>`;
     }).join('');
     $('charts').innerHTML = ms.filter((m) => m.chart).map((m) => {
-      const hgt = 120, w = 400, hs = S.hist[m.id] || [], top = Math.max(m.chartMax || 0, ...hs.filter(Number.isFinite), 0.001) * 1.15;
-      const x = (i) => (i / 59) * w, runs = [];                // 값이 없는 구간은 선을 잇지 않는다
-      hs.forEach((v, i) => { if (!Number.isFinite(v)) return; if (i && Number.isFinite(hs[i - 1])) runs[runs.length - 1].push(i); else runs.push([i]); });
+      const hgt = 120, w = 400, hs = S.hist[m.id] || [], top = Math.max(m.chartMax || 0, ...hs.filter((v) => Number.isFinite(v)), 0.001) * 1.15;
       const bad = Number.isFinite(S.val[m.id]) && m.bad && m.bad(S.val[m.id]), col = bad ? '#f87171' : (m.color || '#2dd4bf');
       const grid = [0.25, 0.5, 0.75].map((g) => `<line x1="0" x2="${w}" y1="${hgt * g}" y2="${hgt * g}" stroke="#1d2b43"/>`).join('');
       return `<div class="chart"><div class="h"><span>${esc(m.label)}</span><b>${fmt(m, S.val[m.id])} ${esc(m.unit || '')}</b></div>
         <svg viewBox="0 0 ${w} ${hgt}" preserveAspectRatio="none">${grid}
-        ${runs.map((r) => {
-          const pts = r.map((i) => `${x(i)},${hgt - (hs[i] / top) * (hgt - 8)}`).join(' ');
-          return `<polygon points="${x(r[0])},${hgt} ${pts} ${x(r[r.length - 1])},${hgt}" fill="${col}" opacity=".15"/>
-        <polyline points="${pts}" fill="none" stroke="${col}" stroke-width="1.6" vector-effect="non-scaling-stroke"/>`;
-        }).join('')}</svg></div>`;
+        ${chartArea(hs, top, w, hgt, col)}</svg></div>`;
     }).join('');
   }
 
