@@ -5,6 +5,15 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>AIM 통합 운영 모니터링</title>
 <meta name="claude:search" content="AIM 통합 운영 모니터링 대시보드. 인프라 구성도 위에서 장애 시나리오를 선택해 장애 생성과 복구 실행을 누르면 노드와 연결선, 지표, 대응 4단계, 이벤트 로그가 함께 바뀌는 시뮬레이션 화면이다. 어두운 배경의 관제 화면 형식이며 실시간 토폴로지, 운영 관제 데모라고도 부른다.">
+/* 상단 헤더 숨김 */
+header.top {
+    display: none;
+}
+.log time {
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+    font-size: 12px;
+}
 <style>
 :root{--bg:#0a111e;--card:#0f1929;--line:#1d2b43;--text:#dbe5f3;--muted:#7f8ea6;
 --teal:#2dd4bf;--amber:#fbbf24;--red:#f87171;--blue:#60a5fa;--grey:#5b6b84;}
@@ -296,9 +305,24 @@ body[data-view="all"] .grid aside .log{max-height:150px}
     if (S.logs.length > 200) S.logs.pop();
     renderLog();
   }
+  function formatLogTime(value) {
+    const date = new Date(value);
+
+    if (Number.isNaN(date.getTime())) {
+      return value;
+    }
+
+    return date.toLocaleTimeString("ko-KR", {
+      timeZone: "Asia/Seoul",
+      hour: "2-digit",
+      minute: "2-digit",
+      second: "2-digit",
+      hour12: false
+    });
+  }
   function renderLog() {
     $('log').innerHTML = S.logs.map((l) =>
-      `<div class="${l.level}"><time>${esc(l.time)}</time><p><b>${esc(l.title)}</b><span>${esc(l.detail)}</span></p></div>`).join('');
+      `<div class="${l.level}"><time title="${esc(l.time)}">${esc(formatLogTime(l.time))}</time><p><b>${esc(l.title)}</b><span>${esc(l.detail)}</span></p></div>`).join('');
   }
 
   /* ---------- 구성도 ---------- */
@@ -1025,7 +1049,7 @@ AIM.page='mlops';
 AIM.views={
   mlops:{
     title:'DevOps / MLOps · 서비스 품질 및 배포',subtitle:'온라인 추론 · 코드 Quality Gate · 모델 검증 및 롤백 · GitOps',
-    desc:'모델 등록 · 서비스 배포 · Golden Dataset 검증 · 자동 롤백. 화면은 Mock이며 실제 Backend 연동 전 단계입니다.',
+    desc:'모델 등록 · 서비스 배포 · Golden Dataset 검증 · 자동 롤백.',
     W:1432,H:960,
     zones:[
       ['serving','ONLINE SERVING · 사용자 요청 및 진단 결과 저장',16,16,1360,264,['user','envoy','front','backend','serving','mysql','object']],
