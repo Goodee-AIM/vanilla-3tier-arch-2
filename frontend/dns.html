@@ -146,6 +146,8 @@ body{font:14px/1.45 "Pretendard","Noto Sans KR","Malgun Gothic",system-ui,sans-s
 #zoneTable .st::before{display:none}
 #zoneTable th:nth-child(3),#zoneTable td:nth-child(3){white-space:nowrap;min-width:64px}
 main{max-width:1600px;padding:25px clamp(16px,3vw,45px) 22px}
+/* 팀 메인 화면 안에서는 메인이 바깥 여백을 두므로, 탭과 왼쪽 끝이 맞도록 여기 여백을 없앤다. */
+.in-main main{max-width:none;margin:0;padding:8px 0 18px}
 h1{font-size:clamp(25px,3vw,36px);letter-spacing:-.045em}h2{font-size:18px}
 .title-row{margin-bottom:18px}.title-row p{margin-top:5px}
 .card,.kpi{border-radius:13px;min-width:0}
@@ -1016,6 +1018,7 @@ AIM.registerScenario({
  */
 (function(){
   const KEY='s1/down',$=id=>document.getElementById(id),api=()=>AIM.api;
+  document.documentElement.classList.toggle('in-main',globalThis.self!==globalThis.top);   // 팀 메인 화면 안에 열리면 여백을 맞춘다
   AIM.config.metrics=[];                                  // 카드와 그래프에는 DNS 실측값만 둔다 (파드, 요청량 등 Mock 제외)
   /* 관제가 재는 것은 두 DNS뿐이다. 나머지 박스는 정상으로 보이지 않게 '미수집'으로 둔다. */
   AIM.config.nodes.forEach(n=>{if(n.id!=='dns-a'&&n.id!=='dns-b')Object.assign(n,{state:'unknown',label:'미수집'});});
