@@ -420,6 +420,12 @@ label[for="faultSel"],
 #responsePanel .steps li.failure {
     color: var(--red);
 }
+
+/* 상단 일시정지 및 시연 초기화 버튼 숨김 */
+#btnPause,
+#btnReset {
+    display: none !important;
+}
 </style>
 </head>
 <body>
@@ -754,7 +760,19 @@ label[for="faultSel"],
   }
 
   /* ---------- 지표 ---------- */
-  const fmt = (m,v) => Number.isFinite(v)?(m.digits?v.toFixed(m.digits):Math.round(v)):'—';
+  const fmt = (m, v) => {
+    if (!Number.isFinite(v)) {
+        return '—';
+    }
+
+    if (m.id === 's3_passed') {
+        return v === 1 ? 'PASS' : v === 0 ? 'FAIL' : '—';
+    }
+
+    return m.digits
+        ? v.toFixed(m.digits)
+        : Math.round(v);
+};
   function stepMetrics() {
     allMetrics().forEach((m) => {
       if(S.liveMode&&!S.liveIds.has(m.id)){delete S.val[m.id];return;}
@@ -1245,7 +1263,7 @@ AIM.registerScenario({
   {id:'s3_mae',label:'검증 MAE',unit:'µm',base:79.5437,digits:2,min:0,note:'V1 기준 79.54 µm · 참고 지표',chart:true,chartMax:180},
   {id:'s3_accuracy',label:'마모 상태 정확도',unit:'%',base:75,digits:2,min:0,max:100,note:'Golden Dataset 12개',chart:true,chartMax:100},
   {id:'s3_failures',label:'연속 평가 실패',unit:'회',base:0,min:0,note:'2회 연속 실패 시 장애 확정',bad:v=>v>=2},
-  {id:'s3_passed',label:'품질 평가 통과',unit:'/1',base:1,min:0,max:1,note:'1 PASS · 0 FAIL',bad:v=>v===0}
+  {id:'s3_passed',label:'모델 품질 검증',unit:'',base:1,min:0,max:1,note:'Golden Dataset 기준 회귀 검증',bad:v=>v===0}
  ],
  faults:[{id:'bad-model',label:'저성능 모델 배포 (V2)',desc:'Jenkins FAULT_TEST로 V2 배포. 2회 연속 품질 평가 실패 시 Controller가 V1로 자동 복구합니다.',injectUrl:'/api/ops/mlops/fault-test',recoverUrl:'',auto:true,
  steps:[['장애 모델 배포','Jenkins FAULT_TEST · V2 로딩'],['품질 이상 감지','Golden Dataset · 연속 2회 실패'],['자동 롤백','Controller → Jenkins ROLLBACK → GitOps'],['복구 검증','V1 로딩 및 새 평가 PASS']],
