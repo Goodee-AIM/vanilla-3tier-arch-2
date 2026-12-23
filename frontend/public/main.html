@@ -107,14 +107,12 @@
         <div class="metric"><span>준비된 파드</span><strong>12</strong><span>Mock Ready Pods</span></div>
         <div class="metric"><span>준비된 노드</span><strong>5</strong><span>Control 1 · Worker 4 (Mock)</span></div>
       </div>
-      <section class="panel" aria-labelledby="topology-title">
-        <div class="panel-head">
-          <div><h2 id="topology-title">전체 인프라 통합 구성도</h2><p class="description">네트워크 · Kubernetes · 스토리지 · CI/CD</p></div>
-          <div class="actions"><div class="legend"><span><i></i>활성 경로</span><span><i class="standby"></i>예비 경로</span></div><button id="fit" type="button">화면 맞춤</button><button id="zoom" type="button">확대</button></div>
-        </div>
-        <p id="node-detail" aria-live="polite">노드를 선택하면 역할과 연결 정보를 확인할 수 있습니다.</p>
-        <div class="viewport" id="viewport" tabindex="0" aria-label="스크롤 가능한 인프라 구성도">
-          <div id="extent">
+      <div class="panel-head">
+      <div>
+    <h2 id="topology-title">전체 인프라 통합 구성도</h2>
+        <p class="description">네트워크 · Kubernetes · 스토리지 · CI/CD</p>
+      </div>
+    </div>
             <div id="diagram"></div>
           </div>
         </div>
@@ -358,15 +356,12 @@
     }
 
     const viewport = byId("viewport");
-    let fit = true;
     function resize() {
-      const scale = fit ? Math.min(1.2,Math.max(.65,viewport.clientWidth/1200)) : 1.2;
+      const scale = Math.min(1.2, Math.max(.65, viewport.clientWidth / 1200));
       diagram.style.transform = "scale("+scale+")";
       byId("extent").style.width = Math.ceil(1200*scale)+"px";
       byId("extent").style.height = Math.ceil(562*scale)+"px";
     }
-    byId("fit").addEventListener("click",() => { fit=true; resize(); viewport.scrollTo(0,0); });
-    byId("zoom").addEventListener("click",() => { fit=false; resize(); });
     new ResizeObserver(resize).observe(viewport);
     resize();
 
