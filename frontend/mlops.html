@@ -287,6 +287,139 @@ footer { color: var(--muted); }
         max-height: none;
         overflow-y: auto;
     } }
+
+/* 영역별 종합 상태 - 동그라미 제거 */
+#zoneTable .st::before {
+    display: none;
+}
+
+/* 상태 열 줄바꿈 방지 */
+#zoneTable th:nth-child(3),
+#zoneTable td:nth-child(3) {
+    white-space: nowrap;
+    min-width: 64px;
+}
+
+/* =========================================
+   장애 시연 제어 카드
+   ========================================= */
+
+#faultPanel,
+#responsePanel {
+    padding: 16px;
+    border-radius: 13px;
+}
+
+#faultPanel .card-head,
+#responsePanel .card-head {
+    margin-bottom: 12px;
+}
+
+/* 관리자 제어 표시 */
+#controlMode {
+    background: transparent;
+    border: none;
+    padding: 0;
+    font-size: 12px;
+    font-weight: 400;
+    color: var(--muted);
+}
+
+/* 장애 대상이 하나인 경우 선택 메뉴 숨김 */
+#faultPanel:not(:has(#faultSel option:nth-child(2)))
+label[for="faultSel"],
+#faultPanel:not(:has(#faultSel option:nth-child(2)))
+#faultSel {
+    display: none;
+}
+
+/* 부가 설명 숨김 */
+#faultDesc,
+#controlHint,
+#runChip {
+    display: none;
+}
+
+#faultPanel p:has(#controlHint) {
+    display: none;
+}
+
+/* 장애 발생 및 복구 상태 버튼 */
+#faultPanel .two {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    margin: 0;
+}
+
+#btnInject,
+#autoRecoveryStatus {
+    min-height: 42px;
+    border-radius: 8px;
+    font-size: 13px;
+    font-weight: 700;
+}
+
+/* =========================================
+   장애 대응 현황 - 세로 타임라인
+   ========================================= */
+
+#responsePanel .steps {
+    list-style: none;
+    counter-reset: none;
+    padding: 0;
+    margin: 10px 0 0;
+}
+
+#responsePanel .steps li {
+    position: relative;
+    margin-left: 4px;
+    padding: 7px 4px 10px 17px;
+    border-left: 1px solid #bdcbe0;
+    color: var(--muted);
+}
+
+/* 기존 숫자 및 체크 표시를 동그라미로 변경 */
+#responsePanel .steps li::before {
+    content: "";
+    position: absolute;
+    left: -4px;
+    top: 13px;
+    width: 7px;
+    height: 7px;
+    border: none;
+    border-radius: 50%;
+    background: currentColor;
+}
+
+#responsePanel .steps li b {
+    display: block;
+    color: inherit;
+    font-size: 14px;
+    font-weight: 700;
+}
+
+#responsePanel .steps li span {
+    display: block;
+    color: var(--muted);
+    font-size: 12px;
+    margin-top: 3px;
+}
+
+/* 완료 상태 */
+#responsePanel .steps li.done {
+    color: var(--teal);
+}
+
+/* 진행 중 상태 */
+#responsePanel .steps li.active {
+    color: var(--amber);
+}
+
+/* 장애 상태 */
+#responsePanel .steps li.failure {
+    color: var(--red);
+}
 </style>
 </head>
 <body>
@@ -316,7 +449,7 @@ footer { color: var(--muted); }
 
     <aside>
       <section id="faultPanel" class="card">
-        <div class="card-head"><h2>장애 시나리오 제어</h2><span id="controlMode" class="badge">DEMO</span></div>
+        <div class="card-head"><h2>장애 시연 제어</h2><span id="controlMode" class="badge">DEMO</span></div>
         <label class="muted small" for="faultSel">장애 대상 선택</label>
         <select id="faultSel"></select>
         <p id="faultDesc" class="muted small"></p><button id="jumpRun" class="mini" hidden style="margin:5px 0">진행 중인 장애 탭으로 이동</button>
@@ -729,7 +862,7 @@ footer { color: var(--muted); }
     $('jumpRun').hidden=!outside;
     $('faultDesc').textContent=(f?.desc||'')+(outside?' · 다른 탭에서 장애 대응 중입니다.':'');
     const signIn=S.liveMode&&window.cncFaultAuth?.canSignIn;
-    $('btnInject').textContent=signIn?'관리자 로그인':'장애 생성';
+    $('btnInject').textContent=signIn?'관리자 로그인':'장애 발생';
     $('btnInject').disabled=!signIn&&(!f||!!busy||S.pending||!!S.commandPending||(S.liveMode&&(S.paused||!window.cncFaultAuth?.authorized||!S.liveOn||!f.injectUrl||!S.canInject)));
     $('faultSel').disabled=!!busy&&belongs||S.pending;
     $('btnRecover').disabled=!(belongs&&r.phase==='wait')||S.pending||!!S.commandPending||(S.liveMode&&(!S.liveOn||!r.fault.recoverUrl));
@@ -867,7 +1000,7 @@ footer { color: var(--muted); }
   }
   function setLive(on){
     S.liveOn=on;
-    $('controlMode').textContent=S.liveMode?'LIVE':'DEMO';
+    $('controlMode').textContent = S.liveMode?'Model Serving · 관리자 제어': '시뮬레이션 · Mock';
     $('controlHint').textContent=S.liveMode?'관리자 전용 API · 명령 수락과 실제 복구 완료는 별도 상태':'Mock · 실제 서버를 조작하지 않습니다. 실제 동작 시간과 다를 수 있습니다.';
     $('footer').textContent=S.liveMode?'AIM · 실제 상태 스냅샷 기반 / 미수집 상태 별도 표시':'AIM · Mock 데이터 / 브라우저 시뮬레이션 · 실제 서비스 미연동';
     $('btnReset').disabled=S.liveMode;
