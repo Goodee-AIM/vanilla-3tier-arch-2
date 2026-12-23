@@ -71,7 +71,7 @@ td{padding:9px 8px;border-bottom:1px solid var(--line)}
 footer{margin-top:8px}
 
 /* 구성도(SVG) */
-.zone rect{fill:#0c192b;fill-opacity:.6;stroke:#1f6f69;stroke-dasharray:5 4;rx:6}
+.zone rect{fill:#0c192b;fill-opacity:.6;stroke:#1f6f69;stroke-dasharray:5 4;rx:6px}
 .zone text{fill:var(--text);font-size:16px;font-weight:700}
 .node rect{fill:#13203a;stroke:#2a3d5e;stroke-width:1.2}
 .node .t{fill:var(--text);font-size:14.5px;font-weight:700}
@@ -863,7 +863,7 @@ button.ok {
     if (S.paused) return;
     stepMetrics(); renderMetrics(); advance();
     const amb = AIM.config.ambient || [];
-    if (!S.liveMode && !(S.run && S.run.phase !== 'done') && amb.length && ++S.ambient % 4 === 0) log(amb[(S.ambient / 4) % amb.length | 0]);
+    if (!S.liveMode && !(S.run && S.run.phase !== 'done') && amb.length && ++S.ambient % 4 === 0) log(amb[Math.trunc((S.ambient / 4) % amb.length)]);
   }
   document.addEventListener('DOMContentLoaded', () => {
     const c = AIM.config;
