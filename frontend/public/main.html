@@ -121,16 +121,16 @@
   <script>
     const byId = (id) => document.getElementById(id);
     const demoOrigin = "https://aimw.duckdns.org";
-    // 빈 path에는 팀원이 알려준 배포 경로를 넣습니다.
+    // 임시 경로는 팀원이 알려준 실제 배포 경로로 교체합니다.
     const scenarioGroups = {
       itinfra: [
         { name:"Primary LB VM 정지", path:"/itinfra/LB.html" },
         { name:"Primary DNS 서버 정지", path:"/itinfra/DNS.html" },
-        { name:"Compute Node 장애", path:"" },
+        { name:"Compute Node 장애", path:"/itinfra/Compute.html" },
       ],
       mlops: [
-        { name:"SonarQube Quality Gate 실패", path:"" },
-        { name:"저성능 모델 배포", path:"" },
+        { name:"SonarQube Quality Gate 실패", path:"/mlops/SonarQube.html" },
+        { name:"저성능 모델 배포", path:"/mlops/LowPerformanceModel.html" },
       ],
     };
     const iotLink = byId("iot-link");
