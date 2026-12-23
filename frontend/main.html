@@ -1,0 +1,453 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AIM 통합 운영 모니터링</title>
+  <style>
+    :root { color-scheme:light; --bg:#edf2fa; --panel:#ffffff; --tile:#ffffff; --line:#c2cede; --text:#10213d; --muted:#52647b; --mint:#16704c; }
+    * { box-sizing:border-box; }
+    body { margin:0; background:var(--bg); color:var(--text); font:14px/1.5 "Pretendard","Noto Sans KR",system-ui,sans-serif; }
+    html:not([data-auth-ready="true"]) body {visibility: hidden;}
+    [hidden] { display:none !important; }
+    button,a { font:inherit; }
+    button { color:inherit; background:#ffffff; border:1px solid #c6d3e5; border-radius:6px; padding:7px 11px; cursor:pointer; }
+    button:hover { border-color:var(--mint); }
+    button:disabled { cursor:default; color:var(--muted); }
+    :focus-visible { outline:2px solid var(--mint); outline-offset:2px; }
+    .brand { min-height:51px; display:flex; align-items:center; justify-content:space-between; gap:16px; padding:8px 20px; border-bottom:1px solid #dce4ef; }
+    .brand strong { color:var(--mint); }
+    .brand span { margin-left:9px; color:var(--muted); }
+    .brand .mode { color:var(--mint); font-size:.82rem; }
+    .shell-width { width:min(100% - 36px,1660px); margin:0 auto; }
+    .app-header { background:var(--bg); }
+    .app-header .shell-width { padding-top:25px; }
+    main { padding:13px 0 25px; }
+    h1,h2,p { margin:0; }
+    h1 { font-size:clamp(1.45rem,3vw,2rem); letter-spacing:-.03em; }
+    h2 { font-size:1.1rem; }
+    header p,.description,.metric span,#node-detail { color:var(--muted); }
+    header p { margin-top:5px; }
+    .heading,.panel-head,.actions,.legend { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
+    .heading,.panel-head { justify-content:space-between; }
+    .heading { align-items:flex-start; }
+    .heading-controls { display:grid; justify-items:end; gap:8px; max-width:100%; margin-inline-start:auto; }
+    .heading-controls .actions { justify-content:flex-end; }
+    nav { display:flex; overflow-x:auto; gap:3px; border-bottom:1px solid #d1dbe8; margin:21px 0 0; }
+    nav > * { flex:none; padding:10px 17px; border:0; border-radius:0; border-bottom:2px solid transparent; color:var(--muted); text-decoration:none; background:transparent; }
+    nav [aria-current] { border-color:var(--mint); color:var(--mint); font-weight:700; }
+    nav a:hover { color:var(--text); }
+    .metrics { display:grid; grid-template-columns:repeat(4,1fr); gap:10px; margin-bottom:12px; }
+    .metric,.panel { background:var(--panel); border:1px solid #d7e0ed; border-radius:8px; }
+    .metric { display:grid; gap:3px; padding:11px 14px; }
+    .metric strong { color:var(--mint); font-size:1.35rem; }
+    .panel { padding:13px; }
+    .legend { justify-content:flex-end; color:var(--muted); font-size:.83rem; }
+    .legend i { display:inline-block; width:20px; margin-right:5px; vertical-align:middle; border-top:2px solid var(--mint); }
+    .legend .standby { border-top:2px dashed #78869a; }
+    #node-detail { margin:8px 0; min-height:22px; font-size:.86rem; }
+    .viewport { overflow:auto; border:1px solid #d7e0ed; border-radius:6px; background-color:#f9fbfe; background-image:linear-gradient(#dfe7f180 1px,transparent 1px),linear-gradient(90deg,#dfe7f180 1px,transparent 1px); background-size:38px 38px; }
+    #extent { position:relative; width:1200px; height:562px; }
+    #diagram { position:absolute; top:0; left:0; width:1200px; height:562px; transform-origin:0 0; }
+    .zone,.node,.routes { position:absolute; }
+    .zone { border:1px dashed #bac9dc; border-radius:9px; background:#eef3fae6; padding:9px 12px; color:#25344b; font-weight:700; }
+    .routes { inset:0; width:100%; height:100%; pointer-events:none; }
+    .route { fill:none; stroke:var(--mint); stroke-width:1.6; stroke-dasharray:4 4; animation:flow 1s linear infinite; }
+    .route[data-standby] { stroke:#78869a; animation:none; }
+    @keyframes flow { to { stroke-dashoffset:-16; } }
+    .paused .route { animation-play-state:paused; }
+    .node { display:grid; align-content:center; gap:1px; text-align:left; border:1px solid #ccd7e7; border-radius:7px; background:var(--tile); padding:5px 9px; line-height:1.3; }
+    .node[data-standby] { border-style:dashed; }
+    .node[aria-pressed="true"] { border-color:var(--mint); box-shadow:0 0 0 1px var(--mint); }
+    .node span { font-size:11px; color:var(--muted); }
+    .node small { color:var(--mint); font-size:11px; }
+    .node[data-standby] small { color:#68778c; }
+    .scenario-choice { display:grid; gap:4px; width:min(330px,calc(100vw - 36px)); color:var(--muted); font-size:.86rem; }
+    .scenario-choice select { width:100%; padding:8px 10px; color:var(--text); background:var(--bg); border:1px solid var(--line); border-radius:6px; font:inherit; }
+    .scenario-message { padding:13px 16px; color:var(--muted); }
+    .scenario-direct { display:block; width:max-content; margin:0 0 10px auto; color:var(--muted); font-size:.86rem; }
+    .scenario-direct:hover { color:var(--mint); }
+    .scenario-frame { display:block; width:100%; height:max(350px,calc(100dvh - var(--header-height,178px) - 60px)); border:0; }
+    @media(max-width:650px) { .metrics { grid-template-columns:repeat(2,1fr); } nav > * { padding-inline:11px; } }
+    @media(prefers-reduced-motion:reduce) { .route { animation:none; } }
+      :root { --accent:#215db6; --accent-soft:#eaf2ff; }
+    .brand { background:var(--panel); }
+    .brand strong,.metric strong { color:var(--accent); }
+    nav [aria-current] { border-color:var(--accent); color:var(--accent); }
+    button:not(:disabled):hover,.node[aria-pressed="true"] { border-color:var(--accent); }
+    button:disabled { background:#f3f6fa; color:#77849a; }
+    .node[aria-pressed="true"] { background:var(--accent-soft); box-shadow:0 0 0 1px var(--accent); }
+    :focus-visible { outline-color:var(--accent); }
+    .scenario-choice select { background:var(--panel); }
+    .scenario-direct { color:var(--accent); }
+  </style>
+</head>
+<body>
+  <header id="app-header" class="app-header">
+    <div class="brand"><div><strong>AIM</strong><span>CNC WearPoint · 통합 운영 관제</span></div><div class="mode">시뮬레이션 환경</div></div>
+    <div class="shell-width">
+      <div class="heading">
+        <div><h1>AIM 통합 운영 모니터링</h1><p>NHN Cloud · Kubernetes · CI/CD · MLOps · 장애 복구</p></div>
+        <div class="heading-controls">
+          <div class="actions"><button id="pause" type="button" aria-pressed="false">일시정지</button><button id="reset" type="button">시연 초기화</button></div>
+          <label id="scenario-selector" class="scenario-choice" for="scenario-choice" hidden>장애 시나리오
+            <select id="scenario-choice"></select>
+          </label>
+        </div>
+      </div>
+      <nav id="scenario-nav" aria-label="장애 시연 페이지">
+        <a href="#overview" data-panel="overview" id="overview-link" aria-current="true">구성도</a>
+        <a href="/CNC_WearPoint_Process_Live.html" data-panel="iot" id="iot-link">IoT 공장 공정</a>
+        <a href="#itinfra" data-panel="itinfra">IT 인프라</a>
+        <a href="#mlops" data-panel="mlops">MLOps</a>
+      </nav>
+    </div>
+  </header>
+  <main class="shell-width">
+    <div id="overview" aria-labelledby="overview-link">
+      <div class="metrics" aria-label="시연용 상태 지표">
+        <div class="metric"><span>서비스 응답 지연</span><strong><span id="latency" style="color:inherit">86</span> ms</strong><span>Mock SLO &lt; 200 ms</span></div>
+        <div class="metric"><span>서비스 요청 처리량</span><strong><span id="requests" style="color:inherit">121</span> req/s</strong><span>Mock 부하</span></div>
+        <div class="metric"><span>준비된 파드</span><strong>12</strong><span>Mock Ready Pods</span></div>
+        <div class="metric"><span>준비된 노드</span><strong>5</strong><span>Control 1 · Worker 4 (Mock)</span></div>
+      </div>
+      <section class="panel" aria-labelledby="topology-title">
+        <div class="panel-head">
+          <div><h2 id="topology-title">전체 인프라 통합 구성도</h2><p class="description">네트워크 · Kubernetes · 스토리지 · CI/CD</p></div>
+          <div class="actions"><div class="legend"><span><i></i>활성 경로</span><span><i class="standby"></i>예비 경로</span></div><button id="fit" type="button">화면 맞춤</button><button id="zoom" type="button">확대</button></div>
+        </div>
+        <p id="node-detail" aria-live="polite">노드를 선택하면 역할과 연결 정보를 확인할 수 있습니다.</p>
+        <div class="viewport" id="viewport" tabindex="0" aria-label="스크롤 가능한 인프라 구성도">
+          <div id="extent">
+            <div id="diagram"></div>
+          </div>
+        </div>
+      </section>
+    </div>
+    <section id="scenario-panel" class="scenario-panel" aria-label="시연 화면" hidden>
+      <p id="scenario-message" class="scenario-message" hidden></p>
+      <a id="scenario-direct" class="scenario-direct" target="_blank" rel="noopener noreferrer" hidden>시연 페이지 직접 열기 ↗</a>
+      <iframe id="scenario-frame" class="scenario-frame" title="시연 화면" hidden></iframe>
+    </section>
+  </main>
+<script type="module">
+  import {
+      initAuth,
+      getSession,
+      canLogin,
+      login,
+      isAuthUnavailable,
+      isPendingSession
+  } from "./src/auth/session.js";
+
+  function showAuthMessage(message) {
+      const text = document.createElement("p");
+      text.textContent = message;
+      document.body.replaceChildren(text);
+      document.documentElement.dataset.authReady = "true";
+  }
+
+  async function startMain() {
+      await initAuth();
+
+      // Keycloak 연결 실패
+      if (isAuthUnavailable() || !canLogin()) {
+         showAuthMessage("인증 서버에 연결할 수 없습니다.");
+         return;
+      }
+
+      // 미로그인 상태
+      if (!getSession()) {
+          await login("/main.html");
+          return;
+      }
+
+      // 가입 승인 대기 상태
+      if (isPendingSession()) {
+          showAuthMessage("관리자 승인 후 이용할 수 있습니다.");
+          return;
+      }
+
+      // 인증 완료
+      document.documentElement.dataset.authReady = "true";
+
+      const byId = (id) => document.getElementById(id);
+    const demoOrigin = "https://aimw.duckdns.org";
+    // 임시 경로는 팀원이 알려준 실제 배포 경로로 교체합니다.
+    const scenarioGroups = {
+      itinfra: [
+        { name:"Primary LB VM 정지", path:"/itinfra/LB.html" },
+        { name:"Primary DNS 서버 정지", path:"/itinfra/DNS.html" },
+        { name:"Compute Node 장애", path:"/itinfra/Compute.html" },
+      ],
+      mlops: [
+        { name:"SonarQube Quality Gate 실패", path:"/mlops/SonarQube.html" },
+        { name:"저성능 모델 배포", path:"/mlops.html" },
+      ],
+    };
+    const iotLink = byId("iot-link");
+    iotLink.href = new URL(iotLink.getAttribute("href"),demoOrigin).href;
+    const tabs = Array.from(document.querySelectorAll("#scenario-nav a[data-panel]"));
+    const scenarioPanel = byId("scenario-panel");
+    const scenarioSelector = byId("scenario-selector");
+    const scenarioChoice = byId("scenario-choice");
+    const scenarioMessage = byId("scenario-message");
+    const scenarioFrame = byId("scenario-frame");
+    const scenarioDirect = byId("scenario-direct");
+    const appHeader = byId("app-header");
+    const selections = new Map();
+    let activePanel = "overview";
+    let scenarioObserver;
+    let scenarioBody;
+
+    function fitScenarioHeight() {
+      if (!scenarioBody || scenarioPanel.hidden || scenarioFrame.hidden) return;
+      const height = Math.ceil(Math.max(scenarioBody.scrollHeight,scenarioBody.getBoundingClientRect().height));
+      if (height > 0 && scenarioFrame.style.height !== height+"px") scenarioFrame.style.height = height+"px";
+    }
+
+    function clearScenarioLayout() {
+      scenarioObserver?.disconnect();
+      scenarioBody = undefined;
+      scenarioFrame.style.height = "";
+    }
+
+    scenarioFrame.addEventListener("load",() => {
+      clearScenarioLayout();
+      const page = scenarioFrame.contentDocument;
+      scenarioDirect.hidden = scenarioFrame.hidden || Boolean(page?.body);
+      if (!page?.body) return;
+
+      let styles = page.getElementById("aim-integrated-layout");
+      if (!styles) {
+        styles = page.createElement("style");
+        styles.id = "aim-integrated-layout";
+        styles.textContent = "html, body { overflow: hidden !important; }";
+        if (page.location.pathname === "/CNC_WearPoint_Process_Live.html") {
+          styles.textContent += `
+            :root { --bg: #edf2fa; }
+            body > header { display: none !important; }
+            body > main { max-width: none; margin: 0; padding: 8px 0 18px; }
+          `;
+        }
+        page.head.append(styles);
+      }
+
+      scenarioBody = page.body;
+      scenarioObserver = new ResizeObserver(fitScenarioHeight);
+      scenarioObserver.observe(scenarioBody);
+      fitScenarioHeight();
+    });
+
+    function showScenario(url,title) {
+      scenarioMessage.hidden = true;
+      scenarioFrame.hidden = false;
+      scenarioDirect.href = url;
+      scenarioFrame.title = title + " 시연 화면";
+      if (scenarioFrame.getAttribute("src") !== url) {
+        clearScenarioLayout();
+        scenarioDirect.hidden = true;
+        scenarioFrame.setAttribute("src",url);
+      } else {
+        scenarioDirect.hidden = Boolean(scenarioBody);
+        requestAnimationFrame(fitScenarioHeight);
+      }
+    }
+
+    function showSelection() {
+      const entries = scenarioGroups[activePanel];
+      const selected = entries[scenarioChoice.value];
+      if (selected?.path) {
+        showScenario(new URL(selected.path,demoOrigin).href,selected.name);
+        return;
+      }
+      scenarioFrame.hidden = true;
+      scenarioDirect.hidden = true;
+      scenarioMessage.hidden = false;
+      scenarioMessage.textContent = selected ? "시연 페이지 주소 연결 대기 중입니다."
+        : entries.length ? "확인할 장애 시나리오를 선택하세요." : "등록된 시연 페이지가 없습니다.";
+    }
+
+    scenarioChoice.addEventListener("change",() => {
+      selections.set(activePanel,scenarioChoice.value);
+      showSelection();
+    });
+
+    function showPanel(link) {
+      activePanel = link.dataset.panel;
+      const showOverview = activePanel === "overview";
+      byId("overview").hidden = !showOverview;
+      scenarioPanel.hidden = showOverview;
+      byId("pause").disabled = !showOverview;
+      byId("reset").disabled = !showOverview;
+      for (const tab of tabs) {
+        if (tab === link) tab.setAttribute("aria-current","true");
+        else tab.removeAttribute("aria-current");
+      }
+      const entries = scenarioGroups[activePanel];
+      scenarioSelector.hidden = !entries;
+      if (activePanel === "iot") {
+        showScenario(iotLink.href,"IoT 공장 공정");
+      } else if (entries) {
+        scenarioChoice.replaceChildren(
+          new Option("시나리오 선택",""),
+          ...entries.map(({name},index) => new Option(name,String(index))),
+        );
+        scenarioChoice.disabled = entries.length === 0;
+        scenarioChoice.value = selections.get(activePanel) ?? "";
+        showSelection();
+      }
+      window.scrollTo(0,0);
+    }
+
+    for (const link of tabs) {
+      link.addEventListener("click",(event) => {
+        if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+        event.preventDefault();
+        showPanel(link);
+      });
+    }
+
+    function measureHeader() {
+      document.documentElement.style.setProperty("--header-height",appHeader.offsetHeight+"px");
+    }
+    new ResizeObserver(measureHeader).observe(appHeader);
+    measureHeader();
+
+    const zones = [
+      [16, 16, 341, 391, "NETWORK · 외부 접속 및 VM"],
+      [370, 16, 434, 391, "COMPUTE · Kubernetes Cluster"],
+      [820, 16, 364, 391, "STORAGE · 데이터 및 볼륨"],
+      [16, 424, 1168, 122, "CI/CD · 개발 및 운영 인프라"],
+    ];
+    const nodes = [
+      [30, 55, 145, 62, "사용자", "WearPoint Web", "정상", "공개 도메인에서 CNC WearPoint에 접속합니다."],
+      [194, 55, 145, 62, "개발자 / 운영자", "Git Push · 관리 접근", "정상", "Gitea에 소스와 배포 설정을 반영합니다."],
+      [30, 137, 145, 62, "LB Primary", "Nginx · server-lb", "Active", "외부 요청을 서비스로 전달합니다."],
+      [194, 137, 145, 62, "LB Secondary", "HA 예비 VM", "대기 · 목표", "로드밸런서 예비 경로입니다."],
+      [30, 219, 145, 62, "DNS Primary", "*.aim.internal", "Primary", "내부 서비스 이름을 해석합니다."],
+      [194, 219, 145, 62, "DNS Secondary", "예비 DNS", "대기 · 목표", "DNS 예비 경로입니다."],
+      [30, 301, 145, 62, "IoT Gateway", "server-iot · 센서", "정상", "센서 데이터와 공구 이미지를 MinIO로 전송합니다."],
+      [194, 301, 145, 62, "WireGuard VPN", "관리망 접근", "정상", "운영자가 관리 네트워크에 접속합니다."],
+      [390, 55, 392, 62, "Control Plane", "API · Scheduler · Controller", "Ready", "클러스터 상태와 파드 배치를 관리합니다."],
+      [390, 149, 183, 72, "Compute-1", "Worker VM · Kubernetes Node", "Ready", "워크로드를 실행하는 워커 노드입니다."],
+      [599, 149, 183, 72, "Compute-2", "Worker VM · Kubernetes Node", "Ready", "워크로드를 실행하는 워커 노드입니다."],
+      [390, 262, 183, 72, "Compute-3", "Worker VM · Kubernetes Node", "Ready", "워크로드를 실행하는 워커 노드입니다."],
+      [599, 262, 183, 72, "Compute-4", "Worker VM · Kubernetes Node", "Ready", "워크로드를 실행하는 워커 노드입니다."],
+      [842, 106, 319, 66, "Object Storage", "MinIO · 입력 이미지 및 센서 데이터", "정상", "IoT가 업로드한 입력 데이터를 보관합니다."],
+      [842, 248, 319, 66, "NFS Storage", "NFS · StorageClass · PVC", "정상", "클러스터의 영속 볼륨을 제공합니다."],
+      [37, 467, 158, 62, "Gitea", "App · aim-deploy", "정상", "소스와 배포 매니페스트를 관리합니다."],
+      [229, 467, 158, 62, "Jenkins", "Controller · Agent", "정상", "CI 빌드와 이미지 배포를 수행합니다."],
+      [421, 467, 158, 62, "SonarQube", "Quality Gate", "정상", "코드 품질을 검사합니다."],
+      [613, 467, 158, 62, "PostgreSQL", "SonarQube DB", "정상", "SonarQube에 필요한 데이터를 저장합니다."],
+      [805, 467, 158, 62, "Buildah", "OCI 이미지 빌드", "정상", "서비스 컨테이너 이미지를 빌드합니다."],
+      [997, 467, 158, 62, "Zot Registry", "OCI 이미지 저장소", "정상", "빌드된 컨테이너 이미지를 제공합니다."],
+    ];
+    const routes = [
+      "M102 117 V137", "M175 168 H194|backup", "M175 250 H194|backup",
+      "M339 85 H362 V438 H116 V467", "M175 168 H366 V183 H390",
+      "M175 332 H358 V132 H842", "M339 332 H380 V87 H390",
+      "M486 117 V149|backup", "M690 117 V149|backup",
+      "M480 221 V262|backup", "M690 221 V262|backup",
+      "M782 184 H811 V136 H842", "M782 290 H842|backup",
+      "M195 498 H229", "M387 498 H421", "M579 498 H613",
+      "M387 516 H404 V537 H884 V529", "M963 498 H997",
+      "M1076 467 V413 H717 V334|backup",
+      "M116 467 V449 H583 V407",
+    ];
+
+    const diagram = byId("diagram");
+    const place = (element,x,y,w,h) => Object.assign(element.style, {
+      left: x+"px", top: y+"px", width: w+"px", height: h+"px",
+    });
+    for (const [x,y,w,h,title] of zones) {
+      const zone = document.createElement("div");
+      zone.className = "zone";
+      place(zone,x,y,w,h);
+      zone.textContent = title;
+      diagram.append(zone);
+    }
+
+    const svgNamespace = "http://www.w3.org/2000/svg";
+    const svg = document.createElementNS(svgNamespace,"svg");
+    svg.setAttribute("class","routes");
+    svg.setAttribute("viewBox","0 0 1200 562");
+    svg.setAttribute("aria-hidden","true");
+    for (const route of routes) {
+      const [points,backup] = route.split("|");
+      const line = document.createElementNS(svgNamespace,"path");
+      line.setAttribute("d",points);
+      line.setAttribute("class","route");
+      if (backup) line.dataset.standby = "";
+      svg.append(line);
+    }
+    diagram.append(svg);
+
+    let selected;
+    for (const [x,y,w,h,title,description,state,detail] of nodes) {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "node";
+      button.setAttribute("aria-pressed","false");
+      if (state.startsWith("대기")) button.dataset.standby = "";
+      place(button,x,y,w,h);
+      for (const [tag,value] of [["strong",title],["span",description],["small","● "+state]]) {
+        const label = document.createElement(tag);
+        label.textContent = value;
+        button.append(label);
+      }
+      button.addEventListener("click",() => {
+        selected?.setAttribute("aria-pressed","false");
+        selected = button;
+        selected.setAttribute("aria-pressed","true");
+        byId("node-detail").textContent = title + " · " + detail;
+      });
+      diagram.append(button);
+    }
+
+    const viewport = byId("viewport");
+    let fit = true;
+    function resize() {
+      const scale = fit ? Math.min(1.2,Math.max(.65,viewport.clientWidth/1200)) : 1.2;
+      diagram.style.transform = "scale("+scale+")";
+      byId("extent").style.width = Math.ceil(1200*scale)+"px";
+      byId("extent").style.height = Math.ceil(562*scale)+"px";
+    }
+    byId("fit").addEventListener("click",() => { fit=true; resize(); viewport.scrollTo(0,0); });
+    byId("zoom").addEventListener("click",() => { fit=false; resize(); });
+    new ResizeObserver(resize).observe(viewport);
+    resize();
+
+    let paused = false;
+    let tick = 0;
+    const latencies = [86,88,87,92,89,85];
+    const requests = [121,117,123,117,121,124];
+    function updateMetrics() {
+      byId("latency").textContent = latencies[tick%latencies.length];
+      byId("requests").textContent = requests[tick%requests.length];
+    }
+    function setPaused(next) {
+      paused = next;
+      diagram.classList.toggle("paused",paused);
+      byId("pause").textContent = paused ? "다시 재생" : "일시정지";
+      byId("pause").setAttribute("aria-pressed",String(paused));
+    }
+    byId("pause").addEventListener("click",() => setPaused(!paused));
+    byId("reset").addEventListener("click",() => {
+      tick = 0;
+      updateMetrics();
+      setPaused(false);
+      selected?.setAttribute("aria-pressed","false");
+      selected = undefined;
+      byId("node-detail").textContent = "노드를 선택하면 역할과 연결 정보를 확인할 수 있습니다.";
+    });
+    setInterval(() => { if (!paused) { tick++; updateMetrics(); } },1000);
+      }
+
+    startMain().catch((error) => {
+        console.error(error);
+        showAuthMessage("페이지 초기화에 실패했습니다.");
+    });
+  </script>
+</body>
+</html>
