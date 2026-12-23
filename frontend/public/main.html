@@ -29,6 +29,9 @@
     header p { margin-top:5px; }
     .heading,.panel-head,.actions,.legend { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
     .heading,.panel-head { justify-content:space-between; }
+    .heading { align-items:flex-start; }
+    .heading-controls { display:grid; justify-items:end; gap:8px; max-width:100%; margin-inline-start:auto; }
+    .heading-controls .actions { justify-content:flex-end; }
     nav { display:flex; overflow-x:auto; gap:3px; border-bottom:1px solid #263648; margin:21px 0 0; }
     nav > * { flex:none; padding:10px 17px; border:0; border-radius:0; border-bottom:2px solid transparent; color:var(--muted); text-decoration:none; background:transparent; }
     nav [aria-current] { border-color:var(--mint); color:var(--mint); font-weight:700; }
@@ -58,8 +61,7 @@
     .node span { font-size:11px; color:var(--muted); }
     .node small { color:var(--mint); font-size:11px; }
     .node[data-standby] small { color:#a4b4c9; }
-    .scenario-selector { display:flex; flex-wrap:wrap; align-items:end; justify-content:space-between; gap:12px; padding:13px 16px; margin-bottom:12px; border:1px solid #263748; border-radius:8px; background:var(--panel); }
-    .scenario-choice { display:grid; gap:4px; width:min(100%,330px); color:var(--muted); font-size:.86rem; }
+    .scenario-choice { display:grid; gap:4px; width:min(330px,calc(100vw - 36px)); color:var(--muted); font-size:.86rem; }
     .scenario-choice select { width:100%; padding:8px 10px; color:var(--text); background:var(--bg); border:1px solid var(--line); border-radius:6px; font:inherit; }
     .scenario-message { padding:13px 16px; color:var(--muted); }
     .scenario-direct { display:block; width:max-content; margin:0 0 10px auto; color:var(--muted); font-size:.86rem; }
@@ -75,7 +77,12 @@
     <div class="shell-width">
       <div class="heading">
         <div><h1>AIM 통합 운영 모니터링</h1><p>NHN Cloud · Kubernetes · CI/CD · MLOps · 장애 복구</p></div>
-        <div class="actions"><button id="pause" type="button" aria-pressed="false">일시정지</button><button id="reset" type="button">시연 초기화</button></div>
+        <div class="heading-controls">
+          <div class="actions"><button id="pause" type="button" aria-pressed="false">일시정지</button><button id="reset" type="button">시연 초기화</button></div>
+          <label id="scenario-selector" class="scenario-choice" for="scenario-choice" hidden>장애 시나리오
+            <select id="scenario-choice"></select>
+          </label>
+        </div>
       </div>
       <nav id="scenario-nav" aria-label="장애 시연 페이지">
         <a href="#overview" data-panel="overview" id="overview-link" aria-current="true">구성도</a>
@@ -107,12 +114,6 @@
       </section>
     </div>
     <section id="scenario-panel" class="scenario-panel" aria-label="시연 화면" hidden>
-      <div id="scenario-selector" class="scenario-selector" hidden>
-        <h2 id="scenario-category"></h2>
-        <label class="scenario-choice" for="scenario-choice">장애 시나리오
-          <select id="scenario-choice"></select>
-        </label>
-      </div>
       <p id="scenario-message" class="scenario-message" hidden></p>
       <a id="scenario-direct" class="scenario-direct" target="_blank" rel="noopener noreferrer" hidden>시연 페이지 직접 열기 ↗</a>
       <iframe id="scenario-frame" class="scenario-frame" title="시연 화면" hidden></iframe>
@@ -237,7 +238,6 @@
       if (activePanel === "iot") {
         showScenario(iotLink.href,"IoT 공장 공정");
       } else if (entries) {
-        byId("scenario-category").textContent = link.textContent.trim() + " 장애 시연";
         scenarioChoice.replaceChildren(
           new Option("시나리오 선택",""),
           ...entries.map(({name},index) => new Option(name,String(index))),
