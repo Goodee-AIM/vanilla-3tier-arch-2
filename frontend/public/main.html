@@ -132,14 +132,14 @@
     // 임시 경로는 팀원이 알려준 실제 배포 경로로 교체합니다.
     const scenarioGroups = {
       itinfra: [
-        { name:"Primary LB VM 정지", path:"/itinfra/LB.html" },
+        { name: "Primary LB VM 정지", path: "/lb" },
         { name:"Primary DNS 응답 중단", path:"/dns" },
         { name:"Compute Node 장애", path:"/itinfra/Compute.html" },
       ],
       mlops: [
-        { name:"SonarQube Quality Gate 실패", path:"/mlops/SonarQube.html" },
-        { name:"저성능 모델 배포", path:"/mlops.html" },
-      ],
+      { name: "저성능 모델 배포", path: "/mlops.html" },
+      { name: "SonarQube Quality Gate 실패", path: "/mlops/SonarQube.html" },
+    ],
     };
     const iotLink = byId("iot-link");
     iotLink.href = new URL(iotLink.getAttribute("href"),demoOrigin).href;
@@ -243,14 +243,13 @@
       if (activePanel === "iot") {
         showScenario(iotLink.href,"IoT 공장 공정");
       } else if (entries) {
-        scenarioChoice.replaceChildren(
-          new Option("시나리오 선택",""),
-          ...entries.map(({name},index) => new Option(name,String(index))),
-        );
-        scenarioChoice.disabled = entries.length === 0;
-        scenarioChoice.value = selections.get(activePanel) ?? "";
-        showSelection();
-      }
+      scenarioChoice.replaceChildren(
+    ...entries.map(({ name }, index) => new Option(name, String(index))),
+      );
+      scenarioChoice.disabled = entries.length === 0;
+      scenarioChoice.value = selections.get(activePanel) ?? "0";
+      showSelection();
+    }
       window.scrollTo(0,0);
     }
 
