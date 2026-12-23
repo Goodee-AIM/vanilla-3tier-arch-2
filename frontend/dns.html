@@ -142,6 +142,9 @@ body{font:14px/1.45 "Pretendard","Noto Sans KR","Malgun Gothic",system-ui,sans-s
 .top,#scInfo{display:none}
 /* 지표 카드의 작은 설명, 구성도의 설명과 화면 맞춤·확대 버튼은 보이지 않게 한다. */
 .kpi .v+.muted,#topoDesc,.map-tools{display:none}
+/* 영역별 종합 상태 표: 상태 칸의 동그라미를 없애고 글자를 한 줄로 보여 준다. */
+#zoneTable .st::before{display:none}
+#zoneTable th:nth-child(3),#zoneTable td:nth-child(3){white-space:nowrap;min-width:64px}
 main{max-width:1600px;padding:25px clamp(16px,3vw,45px) 22px}
 h1{font-size:clamp(25px,3vw,36px);letter-spacing:-.045em}h2{font-size:18px}
 .title-row{margin-bottom:18px}.title-row p{margin-top:5px}
