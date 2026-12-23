@@ -1,5 +1,6 @@
 import json
 import threading
+from urllib.error import HTTPError
 
 import pytest
 from fastapi import FastAPI
@@ -51,9 +52,56 @@ def test_outage_feature_turned_off(client, monkeypatch):
     assert body["standby"] == {"ok": None, "probe_ok": None, "probe_ms": None}
 
 
-def test_no_way_to_start_an_outage(client):
-    assert client.post("/api/dns/state").status_code == 405
-    assert client.post("/api/dns/outage_test", json={"code": "x"}).status_code == 404
+@pytest.mark.parametrize("path, name", [("/api/dns/outage", "outage_test"), ("/api/dns/outage/stop", "outage_stop")])
+def test_button_is_passed_to_the_monitor(client, monkeypatch, path, name):
+    sent = []
+    monkeypatch.setattr(dns_state, "send", lambda url, body: sent.append((url, body)) or {"ok": True, "extra": "x"})
+    res = client.post(path, json={"code": "SECRET-CODE"})
+    assert res.status_code == 200
+    assert res.json() == {"ok": True, "error": None}
+    assert sent == [(f"http://monitor.test/api/{name}", {"operator": "team-site", "code": "SECRET-CODE"})]
+
+
+def test_reason_of_a_refusal_is_shown(client, monkeypatch):
+    monkeypatch.setattr(dns_state, "send", lambda url, body: {"ok": False, "error": "이미 진행 중"})
+    assert client.post("/api/dns/outage", json={"code": "x"}).json() == {"ok": False, "error": "이미 진행 중"}
+
+
+@pytest.mark.parametrize("body", [None, {}, {"code": ""}, {"code": "x" * 65}, {"code": 1}])
+def test_nothing_is_sent_without_a_code(client, monkeypatch, body):
+    monkeypatch.setattr(dns_state, "send", lambda url, body: pytest.fail("must not call the monitor"))
+    assert client.post("/api/dns/outage", json=body).status_code == 422
+    assert client.post("/api/dns/outage/stop", json=body).status_code == 422
+
+
+@pytest.mark.parametrize("error, status", [
+    (HTTPError("http://monitor.test", 403, "no", {}, None), 403),
+    (HTTPError("http://monitor.test", 500, "no", {}, None), 502),
+    (OSError("monitor.test refused"), 503),
+    (json.JSONDecodeError("bad", "", 0), 503),
+])
+def test_command_problem_without_details(client, monkeypatch, error, status):
+    def send(url, body):
+        raise error
+    monkeypatch.setattr(dns_state, "send", send)
+    for _ in range(2):      # 실패한 뒤에도 다음 요청을 받는다
+        res = client.post("/api/dns/outage", json={"code": "SECRET-CODE"})
+        assert res.status_code == status
+        assert "monitor.test" not in res.text and "SECRET-CODE" not in res.text
+
+
+def test_command_is_off_without_address(client, monkeypatch):
+    monkeypatch.delenv("DNS_MONITOR_URL")
+    monkeypatch.setattr(dns_state, "send", lambda url, body: pytest.fail("must not call the monitor"))
+    assert client.post("/api/dns/outage", json={"code": "x"}).status_code == 404
+
+
+def test_one_command_at_a_time(client, monkeypatch):
+    busy = threading.Lock()
+    busy.acquire()
+    monkeypatch.setattr(dns_state, "_command_lock", busy)
+    monkeypatch.setattr(dns_state, "send", lambda url, body: pytest.fail("must not call the monitor"))
+    assert client.post("/api/dns/outage", json={"code": "x"}).status_code == 429
 
 
 def test_disabled_without_address(client, monkeypatch):
