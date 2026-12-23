@@ -10,6 +10,7 @@ export default defineConfig({
       input: {
         dashboard: fileURLToPath(new URL("./index.html", import.meta.url)),
         wearpointProcess: fileURLToPath(new URL("./CNC_WearPoint_Process_Live.html", import.meta.url)),
+        mlops: fileURLToPath(new URL("./mlops.html", import.meta.url)),
       },
     },
   },
