@@ -1020,8 +1020,9 @@ AIM.registerScenario({
   const KEY='s1/down',$=id=>document.getElementById(id),api=()=>AIM.api;
   document.documentElement.classList.toggle('in-main',globalThis.self!==globalThis.top);   // 팀 메인 화면 안에 열리면 여백을 맞춘다
   AIM.config.metrics=[];                                  // 카드와 그래프에는 DNS 실측값만 둔다 (파드, 요청량 등 Mock 제외)
-  /* 관제가 재는 것은 두 DNS뿐이다. 나머지 박스는 정상으로 보이지 않게 '미수집'으로 둔다. */
-  AIM.config.nodes.forEach(n=>{if(n.id!=='dns-a'&&n.id!=='dns-b')Object.assign(n,{state:'unknown',label:'미수집'});});
+  /* 관제가 재는 것은 두 DNS뿐이다. 나머지 박스의 '정상', 'Active', 'Standby'는 팀 화면과 맞춘 예시 표시이고, 구성도 아래에 예시라고 적는다. */
+  const ROLE={lb:'Active','lb-b':'Standby',vpn:'Active','vpn-b':'Standby'};
+  AIM.config.nodes.forEach(n=>{if(n.id!=='dns-a'&&n.id!=='dns-b')Object.assign(n,{state:ROLE[n.id]==='Standby'?'standby':'ok',label:ROLE[n.id]||'정상'});});
   Object.assign(AIM.config.nodes.find(n=>n.id==='dns-b'),{plan:false,desc:'주 DNS 장애 시 대신 응답하는 예비 DNS'});
   AIM.config.ambient=[];                                  // 로그에는 DNS 이벤트만 남긴다 (주기적으로 나오던 Mock 줄 제외)
   /* 이 화면은 DNS 시나리오만 보여 준다. 선택 칸은 공통 코드가 쓰므로 숨겨 두고 값만 DNS로 정한다. */
@@ -1073,8 +1074,8 @@ AIM.registerScenario({
   function paint(v){
     const lost=link==='lost',unk={state:'unknown',label:lost?'관제 연결 끊김':'확인 불가'},off=lost||v.stale;
     node('dns-a',off?unk:v.down?{state:'fault',label:`응답 없음 · 0/${v.tot}개`}:v.run&&!v.cut?{state:'recover',label:'정상 복귀 확인 중'}
-      :v.ok<v.tot?{state:'impact',label:`응답 저하 · ${v.ok}/${v.tot}개`}:{state:'ok',label:`Primary · 응답 ${v.ok}/${v.tot}개`});
-    node('dns-b',off?unk:!v.sbOk?{state:'fault',label:'응답 없음'}:v.down?{state:'recover',label:`대신 응답 · ${v.SB.probe_ok}개`}:{state:'standby',label:`대기 · 응답 ${v.SB.probe_ok}개`});
+      :v.ok<v.tot?{state:'impact',label:`응답 저하 · ${v.ok}/${v.tot}개`}:{state:'ok',label:`Active · 응답 ${v.ok}/${v.tot}개`});
+    node('dns-b',off?unk:!v.sbOk?{state:'fault',label:'응답 없음'}:v.down?{state:'recover',label:`대신 응답 · ${v.SB.probe_ok}개`}:{state:'standby',label:`Standby · 응답 ${v.SB.probe_ok}개`});
     const imp=!off&&v.any<v.tot;
     node('vpn',imp?{state:'impact',label:`이름 조회 ${v.any}/${v.tot}개`}:null);
     node('coredns',imp?{state:'impact',label:'이름 조회 영향'}:null);
@@ -1105,7 +1106,7 @@ AIM.registerScenario({
     if(table.html!==html){table.html=html;$('dnsTable').innerHTML=html;}
     text('dnsHint',off?'관제 연결 확인 필요':'관제 서버 측정값');
     text('chartHint','최근 60초 · 관제 서버 측정값');
-    text('footer',off?'AIM · DNS 관제 값이 들어오지 않아 현재 상태를 알 수 없습니다.':'AIM · DNS 지표와 상태는 관제 서버 측정값 · DNS 외 영역은 구성 예시');
+    text('footer',off?'AIM · DNS 관제 값이 들어오지 않아 현재 상태를 알 수 없습니다.':'AIM · DNS 지표와 상태는 관제 서버 측정값 · DNS 외 영역의 상태는 예시');
   }
   /* 팀 사이트: 누가 시작했든 실제 장애를 관제 값으로 확인한 뒤 같은 단계로 보여 준다. */
   function follow(v){
@@ -1328,7 +1329,7 @@ AIM.views={
     zones:[
       ['access','NETWORK · LB 이중화',16,16,344,352,['user','lb','lb-b']],
       ['dns','NETWORK · DNS 이중화',16,392,344,352,['vpn','vpn-b','dns-a','dns-b']],
-      ['compute','KUBERNETES · 서비스 워크로드 및 Node 관리',400,16,976,728,['envoy','front','backend','serving','coredns','cp','c1','c2','c3','c4'],'DNS 외 영역은 구성 예시 · 연결선은 논리 경로']
+      ['compute','KUBERNETES · 서비스 워크로드 및 Node 관리',400,16,976,728,['envoy','front','backend','serving','coredns','cp','c1','c2','c3','c4'],'DNS 외 영역의 상태는 예시 · 연결선은 논리 경로']
     ],
     nodes:[
       ['user',80,64,208],['lb',80,168,208],['lb-b',80,264,208],
