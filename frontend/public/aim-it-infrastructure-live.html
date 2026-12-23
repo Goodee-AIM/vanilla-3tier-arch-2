@@ -1010,7 +1010,6 @@ AIM.registerScenario({
       e.stopImmediatePropagation();if(busy)return;
       const no=link==='check'?'DNS 관제 연결을 확인하는 중입니다. 잠시 뒤 다시 눌러 주세요.':link==='lost'?'DNS 관제와 연결이 끊겨 시작할 수 없습니다.':why(read(raw));
       if(no){alert(no);return;}
-      if(!confirm(`운영 중인 주 DNS가 실제로 ${raw.outage.cut_sec}초 동안 답하지 않습니다.\n예비 DNS가 이어받고, 시간이 지나면 자동으로 풀립니다.\n\n계속할까요?`))return;
       busy=true;const r=await act('outage_test');busy=false;
       if(!r.ok){api().log({title:'DNS 장애 생성 안 됨',detail:String(r.error||'이유 미확인'),level:'err'});return;}
       arm();last.hit=false;seen=false;startedAt=Date.now();press('btnInject');
