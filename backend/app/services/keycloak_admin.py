@@ -1,12 +1,13 @@
 import json
 import logging
 import os
-import threading
+from contextlib import contextmanager
 import urllib.error
 import urllib.parse
 import urllib.request
 
 from fastapi import HTTPException
+from app.core.database import get_connection
 
 
 logger = logging.getLogger("uvicorn.error")
@@ -17,7 +18,72 @@ APPROVED_GROUPS = {
 }
 
 ALLOWED_ROLES = set(APPROVED_GROUPS)
-APPROVAL_LOCK = threading.Lock()
+APPROVAL_LOCK_NAME = "cnc_wp_keycloak_membership_v1"
+
+
+@contextmanager
+def approval_lock():
+    connection = None
+    cursor = None
+    acquired = False
+
+    try:
+        try:
+            connection = get_connection()
+            cursor = connection.cursor()
+
+            cursor.execute(
+                "SELECT GET_LOCK(%s, %s)",
+                (APPROVAL_LOCK_NAME, 5),
+            )
+
+            acquired = cursor.fetchone()[0] == 1
+
+        except Exception as exc:
+            logger.warning(
+                "Membership lock error: %s",
+                type(exc).__name__
+            )
+
+            raise HTTPException(
+                status_code=503,
+                detail="Membership service temporarily unavailable",
+            ) from exc
+
+        if not acquired:
+            raise HTTPException(
+                status_code=503,
+                detail="Membership operation busy; retry later",
+            )
+
+        yield
+
+    finally:
+        if acquired and cursor is not None:
+            try:
+                cursor.execute(
+                    "SELECT RELEASE_LOCK(%s)",
+                    (APPROVAL_LOCK_NAME,)
+                )
+                cursor.fetchone()
+
+            except Exception as exc:
+                logger.warning(
+                    "Membership lock release error: %s",
+                    type(exc).__name__
+                )
+
+        if cursor is not None:
+            try:
+                cursor.close()
+            except Exception:
+                logger.warning("Membership cursor close failed")
+
+        if connection is not None:
+            try:
+                connection.close()
+            except Exception:
+                logger.warning("Membership connection close failed")
 
 
 class NoRedirect(urllib.request.HTTPRedirectHandler):
@@ -218,7 +284,7 @@ class KeycloakAdmin:
                 detail="Self approval is not allowed",
             )
 
-        with APPROVAL_LOCK:
+        with approval_lock():
             group = self.get_pending_group()
             group_id = group["id"]
 
@@ -322,8 +388,8 @@ class KeycloakAdmin:
                 detail="Self rejection is not allowed",
             )
 
-        # 동일 프로세스 내 승인 및 거절 요청의 동시 실행 방지
-        with APPROVAL_LOCK:
+        # Backend Pod 간 승인 및 거절 요청의 동시 실행 방지
+        with approval_lock():
             # 승인 대기 그룹 조회
             pending_group = self.get_pending_group()
             pending_group_id = pending_group["id"]
