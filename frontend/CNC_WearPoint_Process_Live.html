@@ -63,7 +63,6 @@ main{padding-block:25px 22px}.heading{display:flex;justify-content:space-between
   <div class="controls">
     <select id="set" aria-label="공구 Set 선택"><option value="4">Set 1</option><option value="5">Set 2</option><option value="6">Set 3</option><option value="7">Set 4</option><option value="8">Set 5</option><option value="9">Set 6</option><option value="10">Set 7</option><option value="11">Set 8</option></select>
     <select id="speed" aria-label="재생 속도"><option value="1">1×</option><option value="2">2×</option><option value="4">4×</option></select>
-    <button type="button" id="reset">초기화</button><button type="button" class="primary" id="play">일시정지</button>
   </div>
 </div>
 <section class="overview" aria-label="공정 상태">
@@ -653,8 +652,6 @@ function render() {
   for (const window of clip) window.setAttribute("width",360*Math.min(elapsed/durations.cut,1));
   byId("progress").value = elapsed;
   byId("clock").textContent = timestamp(elapsed);
-  byId("play").disabled = incidentBlocked();
-  byId("play").textContent = playing ? "일시정지" : elapsed===0 ? "재생 시작" : "재생 재개";
 }
 
 function advance(delta) {
@@ -705,9 +702,7 @@ function restart(clear) {
   setPlaying(running);
 }
 
-byId("play").addEventListener("click",() => setPlaying(!playing));
 byId("fault-trigger").addEventListener("click",startIncident);
-byId("reset").addEventListener("click",() => restart(true));
 byId("set").addEventListener("change",() => {
   set = byId("set").value;
   previousResult = null;
