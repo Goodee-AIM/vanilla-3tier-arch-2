@@ -282,6 +282,7 @@
       },
       "system": "자동",
       "anonymous": "익명",
+      "alertNumber": "알림 #{{id}}",
       "filter": {
         "label": "구분",
         "all": "전체",

@@ -282,6 +282,7 @@
       },
       "system": "System",
       "anonymous": "Anonymous",
+      "alertNumber": "Alert #{{id}}",
       "filter": {
         "label": "Type",
         "all": "All",

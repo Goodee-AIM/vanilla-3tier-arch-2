@@ -50,5 +50,8 @@ export const adminApiMock = {
   approve: (id) => removeUser(id),
   reject: (id) => removeUser(id),
   getMeasurement: (id) => (String(id) === "1042" ? reply(measurement) : Promise.reject(new Error("HTTP 404"))), // [추가] 작업 기록 상세
+  listConfirmedAlerts: () => reply([
+    { id: "monitoring:318", set_number: 5, level: "danger", judged_wear_um: 212.4, detail_confirmed_at: iso(now - 0.02 * DAY) },
+  ]), // [추가] 알림 확인 기록의 대상
   listAudit: (actorType) => reply(actorType && actorType !== "other" ? audit.filter((row) => row.actor_type === actorType) : audit).then(auditList), // [변경] 나눠 보기
 };
