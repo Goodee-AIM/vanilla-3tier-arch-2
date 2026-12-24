@@ -86,11 +86,12 @@ footer{margin-top:8px}
 .edge{fill:none;stroke-width:1.6}
 .edge.active{stroke:var(--teal);stroke-dasharray:6 4;animation:flow 1s linear infinite}
 .edge.standby{stroke:var(--grey);stroke-dasharray:3 5}
+.edge.logical-flow{stroke:var(--teal);stroke-dasharray:6 4;animation:flow 1s linear infinite}
 .edge.fault{stroke:var(--red);stroke-width:2.2}
 .edge.impact{stroke:var(--amber);stroke-dasharray:6 4;animation:flow .5s linear infinite}
 .edge.recover{stroke:var(--blue);stroke-dasharray:6 4;animation:flow 1s linear infinite}
 .edge.dim,.dot.dim{opacity:.25}
-.dot.active{fill:var(--teal)}.dot.impact{fill:var(--amber)}.dot.recover{fill:var(--blue)}
+.dot.active{fill:var(--teal)}.dot.impact{fill:var(--amber)}.dot.recover{fill:var(--blue)}.dot.logical-flow{fill:var(--teal)}
 .elabel{fill:var(--muted);font-size:11.5px;paint-order:stroke;stroke:#0b1422;stroke-width:4px}
 .xmark{fill:var(--red);font-size:16px;font-weight:700;paint-order:stroke;stroke:#0b1422;stroke-width:4px}
 @keyframes flow{to{stroke-dashoffset:-10}}
@@ -657,7 +658,7 @@ body.lb-embedded main { padding:8px 0 18px; }
 
 <main>
   <div class="title-row">
-    <div><h1 id="pageTitle">통합 운영 모니터링</h1><p id="pageDesc" class="muted"></p></div>
+    <div><h1 id="pageTitle">통합 운영 모니터링</h1><p id="pageDesc" class="muted" hidden></p></div>
     <div class="btns">
       <button id="btnLBLogin" hidden>&#44288;&#47532;&#51088; &#47196;&#44536;&#51064;</button>
       <button id="btnPause" hidden>Ⅱ 일시정지</button>
@@ -882,8 +883,55 @@ body.lb-embedded main { padding:8px 0 18px; }
     return rawEdgeSt(e);
   }
 
+  // A logical management/DNS path can animate visually without changing its
+  // collected state. Standby failover paths must remain still until promoted.
+  const edgeVisualState=(e,st)=>e.animateIdle&&st==='standby'?'logical-flow':st;
+  const flowStart=performance.now();
+  let flowPausedAt=null,flowPausedMs=0,flowTracks=[],flowFrame=0,lastTopoMarkup='';
+  function flowTime(now){
+    if(S.paused){
+      if(flowPausedAt===null)flowPausedAt=now;
+      now=flowPausedAt;
+    }else if(flowPausedAt!==null){
+      flowPausedMs+=now-flowPausedAt;
+      flowPausedAt=null;
+    }
+    return Math.max(0,(now-flowStart-flowPausedMs)/1000);
+  }
+  function flowTrack(id,pts){
+    let length=0,hash=2166136261;
+    for(const c of id)hash=Math.imul(hash^c.charCodeAt(0),16777619);
+    const segments=[];
+    for(let i=1;i<pts.length;i++){
+      const a=pts[i-1],b=pts[i],len=Math.hypot(b[0]-a[0],b[1]-a[1]);
+      if(len>0){segments.push({a,b,len,start:length});length+=len;}
+    }
+    const speed=85;
+    return {segments,length,duration:Math.max(1.2,length/speed),phase:(hash>>>0)/4294967296};
+  }
+  function flowPoint(track,t){
+    const distance=((t/track.duration+track.phase)%1)*track.length;
+    const seg=track.segments.find(s=>distance<s.start+s.len)||track.segments.at(-1);
+    if(!seg)return null;
+    const f=Math.min(1,Math.max(0,(distance-seg.start)/seg.len));
+    return [seg.a[0]+(seg.b[0]-seg.a[0])*f,seg.a[1]+(seg.b[1]-seg.a[1])*f];
+  }
+  function paintFlowDots(now){
+    const t=flowTime(now);
+    for(const track of flowTracks){
+      const p=flowPoint(track,t);if(!p)continue;
+      track.dot.setAttribute('cx',p[0]);
+      track.dot.setAttribute('cy',p[1]);
+    }
+  }
+  function flowTick(now){
+    paintFlowDots(now);
+    flowFrame=requestAnimationFrame(flowTick);
+  }
+
   function renderTopo() {
     const L=layout(),v=view(),routes=L.routes||(L.routes=routeAll(L,L.edges)),focused=currentGroup();
+    const tracks=[];
     const colors={active:'#16704c',standby:'#8793a3',fault:'#ae2948',impact:'#9a650a',recover:'#215db6',unknown:'#748195'};
     let h=`<svg viewBox="0 0 ${L.W} ${L.H}" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="${esc(v.title)}"><defs>${Object.entries(colors).map(([k,c])=>`<marker id="arr-${k}" markerWidth="6" markerHeight="6" refX="5.6" refY="3" orient="auto"><path d="M0 0 L6 3 L0 6 Z" fill="${c}"/></marker>`).join('')}</defs>`;
     L.zones.forEach(z=>{
@@ -892,11 +940,15 @@ body.lb-embedded main { padding:8px 0 18px; }
     });
     L.edges.forEach((e,i)=>{
       const st=edgeSt(e);if(st==='hidden')return;
-      const d=routes[i].d;
-      h+=`<path id="ep${i}" data-from="${esc(e.from)}" data-to="${esc(e.to)}" class="edge ${st}" d="${d}" marker-end="url(#arr-${st})"><title>${esc(edgeName(e.from)+' → '+edgeName(e.to)+(e.text?' · '+e.text:''))}</title></path>`;
-      if(['active','impact','recover'].includes(st)){
-        const dur=st==='impact'?2:3.8;
-        h+=`<circle class="dot ${st}" r="3"><animateMotion dur="${dur}s" repeatCount="indefinite" path="${d}"/></circle>`;
+      const d=routes[i].d,visual=edgeVisualState(e,st);
+      h+=`<path id="ep${i}" data-from="${esc(e.from)}" data-to="${esc(e.to)}" class="edge ${visual}" d="${d}" marker-end="url(#arr-${visual === 'logical-flow' ? 'active' : st})"><title>${esc(edgeName(e.from)+' → '+edgeName(e.to)+(e.text?' · '+e.text:''))}</title></path>`;
+      if(['active','impact','recover','logical-flow'].includes(visual)){
+        const pts=routes[i].pts;
+        const track=flowTrack(edgeId(e),pts);
+        if(track.length>0){
+          tracks.push({...track,index:i});
+          h+=`<circle class="dot ${visual}" data-flow="${i}" cx="${pts[0][0]}" cy="${pts[0][1]}" r="3"/>`;
+        }
       }
     });
     for(const [id,x,y] of (v.anchors||[]))h+=`<circle class="map-anchor" data-anchor="${esc(id)}" cx="${x}" cy="${y}" r="3.6"><title>${esc(edgeName(id))}</title></circle>`;
@@ -910,8 +962,22 @@ body.lb-embedded main { padding:8px 0 18px; }
           `<text class="s" x="${p.x+12}" y="${p.y+43}">${esc(sub)}</text>`}
         <circle cx="${p.x+15}" cy="${p.y+(workerIds.includes(n.id)?73:63)}" r="4"/><text class="l" x="${p.x+26}" y="${p.y+(workerIds.includes(n.id)?77:67)}">${esc(st.label)}</text></g>`;
     });
-    h+='</svg>';$('topo').innerHTML=h;
-    const svg=$('topo').firstChild;
+    h+='</svg>';
+    const topo=$('topo');
+    // Unchanged live samples must not recreate SVG elements or restart dashes.
+    if(topo.firstChild&&lastTopoMarkup===h){renderZones();renderNodeInfo();return;}
+    lastTopoMarkup=h;
+    topo.innerHTML=h;
+    const svg=topo.firstChild;
+    flowTracks=tracks.map(track=>({...track,dot:svg.querySelector('[data-flow="'+track.index+'"]')})).filter(track=>track.dot);
+    paintFlowDots(performance.now());
+    // Reuse the same clock even when a live status changes and SVG is rebuilt.
+    const time=flowTime(performance.now());
+    for(const path of svg.querySelectorAll('.edge.active,.edge.recover,.edge.impact,.edge.logical-flow')){
+      const period=path.classList.contains('impact') ? .5 : 1;
+      path.style.animationDelay=-(time%period)+'s';
+    }
+    if(!flowFrame)flowFrame=requestAnimationFrame(flowTick);
     // Fit long labels to the actual card width on every state update.
     for(const group of svg.querySelectorAll('.node')){
       const p=L.pos[group.dataset.id];
@@ -1303,6 +1369,7 @@ body.lb-embedded main { padding:8px 0 18px; }
     $('btnReset').addEventListener('click', resetAll);
     $('btnPause').addEventListener('click', () => {
       S.paused = !S.paused;
+      flowTime(performance.now());
       $('btnPause').textContent = S.paused ? '▶ 다시 시작' : 'Ⅱ 일시정지';
       document.body.classList.toggle('paused', S.paused);
       const svg = $('topo').firstChild; if (svg) S.paused ? svg.pauseAnimations() : svg.unpauseAnimations();
@@ -1327,11 +1394,11 @@ body.lb-embedded main { padding:8px 0 18px; }
  */
 AIM.setConfig({
   brand:'AIM',brandSub:'CNC WearPoint · 통합 운영 관제',
-  title:'AIM 통합 운영 모니터링',desc:'NHN Cloud · Kubernetes · CI/CD · MLOps · 장애 복구',
+  title:'AIM 통합 운영 모니터링',desc:'',
   topoTitle:'AIM 전체 인프라 토폴로지',
   live:{stateUrl:'/api/lb/state',intervalMs:2000},
   // 임시 시연 배치. 실연동 시 snapshot.podPlacements를 Kubernetes API로 채우세요.
-  mockPodPlacements:{c1:['Envoy Gateway','Frontend','Keycloak'],c2:['Backend','Model Serving'],c3:['Prometheus','Alertmanager','Grafana'],c4:['CoreDNS','IoT Recovery','MLflow','MySQL']},
+  mockPodPlacements:{c1:['Envoy Proxy','Frontend','Keycloak'],c2:['Backend','Model Serving'],c3:['Prometheus','Alertmanager','Grafana'],c4:['CoreDNS','IoT Recovery','MLflow','MySQL']},
 
   zones:[
     {id:'net',title:'외부 접속 · 네트워크 · 데이터',cols:2},
@@ -1359,7 +1426,7 @@ AIM.setConfig({
     {id:'zot',zone:'ci',col:1,row:2,name:'Zot Registry',sub:'OCI 이미지 저장소'},
     {id:'modelwatch',zone:'ci',col:0,row:4,name:'Model Watch',sub:'champion Alias',desc:'Jenkinsfile.model-watch + watch_model.py'},
     {id:'modeldeploy',zone:'ci',col:1,row:4,name:'Model Deploy',sub:'Manifest 갱신',desc:'Jenkinsfile.model-deploy + sync_model.py: MODEL_URI / MODEL_VERSION 갱신 후 aim-deploy Push'},
-    {id:'envoy',zone:'k8s',col:0,row:0,name:'Envoy Gateway',sub:'Gateway · HTTPRoute'},
+    {id:'envoy',zone:'k8s',col:0,row:0,name:'Envoy Proxy',sub:'Gateway · HTTPRoute'},
     {id:'front',zone:'k8s',col:1,row:0,name:'Frontend',sub:'React · Nginx',label:'정상'},
     {id:'backend',zone:'k8s',col:2,row:0,name:'Backend',sub:'FastAPI · 데이터',label:'정상'},
     {id:'keycloak',zone:'k8s',col:0,row:1,name:'Keycloak',sub:'OIDC · security'},
@@ -1449,7 +1516,7 @@ AIM.setConfig({
     {id:'pods',label:'준비된 파드',unit:'',base:12,min:0,note:'미연동',bad:v=>v<11.5},
     {id:'nodes',label:'준비된 노드',unit:'',base:5,min:0,note:'미연동',bad:v=>v<4.5}
   ],
-  ambient:[{title:'Mock 헬스체크',detail:'LB → Envoy Gateway · 200 OK'},{title:'Mock DNS 확인',detail:'내부 도메인 정상 조회'},{title:'Mock GitOps 상태',detail:'Synced / Healthy'}]
+  ambient:[{title:'Mock 헬스체크',detail:'LB → Envoy Proxy · 200 OK'},{title:'Mock DNS 확인',detail:'내부 도메인 정상 조회'},{title:'Mock GitOps 상태',detail:'Synced / Healthy'}]
 });
 </script>
 <script>
@@ -1544,7 +1611,7 @@ AIM.views={
     zones:[
       ['access','NETWORK · LB 이중화',16,16,344,352,['user','lb','lb-b']],
       ['dns','NETWORK · DNS 이중화',16,392,344,352,['vpn','vpn-b','dns-a','dns-b']],
-      ['compute','KUBERNETES · 서비스 워크로드 및 Node 관리',400,16,976,728,['envoy','front','backend','serving','coredns','cp','c1','c2','c3','c4'],'LB 외 상태 및 Pod 배치는 예시 · 연결선은 논리 경로']
+      ['compute','KUBERNETES · 서비스 워크로드 및 Node 관리',400,16,976,728,['envoy','front','backend','serving','coredns','cp','c1','c2','c3','c4']]
     ],
     nodes:[
       ['user',80,64,208],['lb',80,168,208],['lb-b',80,264,208],
@@ -1557,8 +1624,8 @@ AIM.views={
     edges:[
       {from:'user',to:'lb',route:[[184,144],[184,168]]},
       {from:'user',to:'lb-b',route:[[80,104],[56,104],[56,304],[80,304]] ,ref:'user>lb-b'},
-      {from:'lb',to:'envoy',ref:'lb>envoy',text:'HTTPS :30336',route:[[288,208],[376,208],[376,144],[424,144]]},
-      {from:'lb-b',to:'envoy',ref:'lb-b>envoy',text:'HTTPS :30336',route:[[288,304],[384,304],[384,176],[424,176]]},
+      {from:'lb',to:'envoy',ref:'lb>envoy',route:[[288,208],[376,208],[376,144],[424,144]]},
+      {from:'lb-b',to:'envoy',ref:'lb-b>envoy',route:[[288,304],[384,304],[384,176],[424,176]]},
       {from:'envoy',to:'front',ref:'envoy>front',route:[[632,160],[664,160]]},
       {from:'front',to:'backend',ref:'front>backend',route:[[872,160],[904,160]]},
       {from:'backend',to:'serving',ref:'backend>serving',route:[[1112,160],[1144,160]]},
@@ -1566,14 +1633,13 @@ AIM.views={
       {from:'vpn',to:'dns-b',ref:'vpn>dns-b',route:[[48,480],[40,480],[40,688],[80,688]]},
       {from:'vpn',to:'vpn-b',ref:'vpn>vpn-b',route:[[176,480],[200,480]]},
       {from:'dns-a',to:'dns-b',ref:'dns-a>dns-b',route:[[184,632],[184,656]]},
-      {from:'coredns',to:'dns-a',ref:'coredns>dns-a',route:[[424,368],[376,368],[376,576],[288,576]]},
+      {from:'coredns',to:'dns-a',ref:'coredns>dns-a',animateIdle:true,route:[[424,368],[376,368],[376,576],[288,576]]},
       {from:'coredns',to:'dns-b',ref:'coredns>dns-b',route:[[424,400],[392,400],[392,680],[288,680]]},
-      {from:'backend',to:'coredns',ref:'backend>coredns',text:'서비스 이름 조회',route:[[936,200],[936,272],[528,272],[528,344]]},
-      {from:'cp',to:'backend',ref:'cp>backend',text:'워크로드 관리',route:[[976,344],[976,200]],labelAt:[1028,276]},
-      {from:'cp',to:'c1',ref:'cp>c1',route:[[888,424],[888,496],[528,496],[528,568]]},
-      {from:'cp',to:'c2',ref:'cp>c2',route:[[888,424],[888,496],[768,496],[768,568]]},
-      {from:'cp',to:'c3',ref:'cp>c3',route:[[888,424],[888,496],[1008,496],[1008,568]]},
-      {from:'cp',to:'c4',ref:'cp>c4',route:[[888,424],[888,496],[1248,496],[1248,568]]}
+      {from:'backend',to:'coredns',ref:'backend>coredns',animateIdle:true,text:'서비스 이름 조회',route:[[936,200],[936,272],[528,272],[528,344]]},
+      {from:'cp',to:'c1',ref:'cp>c1',animateIdle:true,text:'노드 감시 / 워크로드 관리',labelAt:[968,458],route:[[888,424],[888,496],[528,496],[528,568]]},
+      {from:'cp',to:'c2',ref:'cp>c2',animateIdle:true,route:[[888,424],[888,496],[768,496],[768,568]]},
+      {from:'cp',to:'c3',ref:'cp>c3',animateIdle:true,route:[[888,424],[888,496],[1008,496],[1008,568]]},
+      {from:'cp',to:'c4',ref:'cp>c4',animateIdle:true,route:[[888,424],[888,496],[1248,496],[1248,568]]}
     ]
   }
 };
