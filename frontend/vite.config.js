@@ -15,6 +15,7 @@ export default defineConfig({
         main: fileURLToPath(new URL("./main.html", import.meta.url)),
         lb: fileURLToPath(new URL("./lb.html", import.meta.url)),
         dns: fileURLToPath(new URL("./dns.html", import.meta.url)),
+        monitor: fileURLToPath(new URL("./monitor.html", import.meta.url)),
       },
     },
   },
