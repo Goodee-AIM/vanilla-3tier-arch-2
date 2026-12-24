@@ -178,7 +178,7 @@ body{font:14px/1.45 "Pretendard","Noto Sans KR","Malgun Gothic",system-ui,sans-s
 /* DNS 종합 상태 표: 상태 칸의 동그라미를 없애고 글자를 한 줄로 보여 준다. */
 #zoneTable .st::before{display:none}
 #zoneTable th:nth-child(3),#zoneTable td:nth-child(3){white-space:nowrap;min-width:64px}
-main{max-width:1920px;padding:24px clamp(16px,2vw,36px) 22px}
+main{max-width:1600px;padding:25px clamp(16px,3vw,45px) 22px}
 /* 팀 메인 화면 안에서는 메인이 바깥 여백을 두므로, 탭과 왼쪽 끝이 맞도록 여기 여백을 없앤다. */
 .in-main main{max-width:none;margin:0;padding:8px 0 18px}
 h1{font-size:clamp(25px,3vw,36px);letter-spacing:-.045em}h2{font-size:18px}
@@ -307,6 +307,10 @@ table tr:last-child td{border-bottom:0}
 @media(max-width:650px){h1{font-size:25px}.title-row{gap:8px}.grid aside{display:block}.grid aside .card{margin-bottom:12px}.network-note{font-size:11px}}
 
 </style>
+<script>
+// Match DNS dashboard margins when embedded by main.html.
+document.documentElement.classList.toggle('in-main',globalThis.self!==globalThis.top);
+</script>
 </head>
 <body>
 <header class="top" hidden aria-hidden="true">
