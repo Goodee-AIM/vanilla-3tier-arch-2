@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>AIM 통합 운영 모니터링</title>
-<meta name="claude:search" content="AIM 통합 운영 모니터링 대시보드. 인프라 구성도 위에서 장애 시나리오를 선택해 장애 생성과 복구 실행을 누르면 노드와 연결선, 지표, 대응 4단계, 이벤트 로그가 함께 바뀌는 시뮬레이션 화면이다. 어두운 배경의 관제 화면 형식이며 실시간 토폴로지, 운영 관제 데모라고도 부른다.">
+<meta name="claude:search" content="AIM 통합 운영 모니터링 대시보드. 인프라 구성도 위에서 장애 시나리오를 선택해 장애 생성과 복구 실행을 누르면 노드와 연결선, 지표, 대응 4단계, 이벤트 로그가 함께 바뀌는 시뮬레이션 화면이다. 밝은 배경의 실제 Kubernetes/NHN 관제 화면입니다.">
 <style>
 :root{--bg:#0a111e;--card:#0f1929;--line:#1d2b43;--text:#dbe5f3;--muted:#7f8ea6;
 --teal:#2dd4bf;--amber:#fbbf24;--red:#f87171;--blue:#60a5fa;--grey:#5b6b84;}
@@ -161,24 +161,166 @@ section.card:has(#zoneTable),
 p:has(> #controlHint),
 #controlHint,
 #topoDesc,
-.map-tools,
-#runChip {
+.map-tools {
     display: none !important;
 }
 </style>
 
-<style>#scInfo { display: none !important; }</style></head>
+<style>#scInfo { display: none !important; }</style><style id="aim-node-light-theme">
+
+/* 다른 팀 화면(MLOps, IoT, LB)과 같은 밝은 분위기. 색과 모양만 정하고 동작은 바꾸지 않는다. */
+:root{color-scheme:light;--bg:#edf2fa;--card:#fff;--inset:#f5f8fc;--line:#d2ddea;--text:#10213d;--muted:#52647b;
+--teal:#177043;--blue:#215ec2;--amber:#8a560c;--red:#9a2948;--grey:#73849a}
+body{font:14px/1.45 "Pretendard","Noto Sans KR","Malgun Gothic",system-ui,sans-serif}
+.top,#scInfo{display:none}
+/* 지표 카드의 작은 설명, 구성도의 설명과 화면 맞춤·확대 버튼은 보이지 않게 한다. */
+#topoDesc,.map-tools{display:none}
+/* DNS 종합 상태 표: 상태 칸의 동그라미를 없애고 글자를 한 줄로 보여 준다. */
+#zoneTable .st::before{display:none}
+#zoneTable th:nth-child(3),#zoneTable td:nth-child(3){white-space:nowrap;min-width:64px}
+main{max-width:1920px;padding:24px clamp(16px,2vw,36px) 22px}
+/* 팀 메인 화면 안에서는 메인이 바깥 여백을 두므로, 탭과 왼쪽 끝이 맞도록 여기 여백을 없앤다. */
+.in-main main{max-width:none;margin:0;padding:8px 0 18px}
+h1{font-size:clamp(25px,3vw,36px);letter-spacing:-.045em}h2{font-size:18px}
+.title-row{margin-bottom:18px}.title-row p{margin-top:5px}
+.card,.kpi{border-radius:13px;min-width:0}
+.card{padding:16px;margin-bottom:14px}.card-head{margin-bottom:12px}
+.grid{grid-template-columns:minmax(0,3.15fr) minmax(280px,1fr);gap:14px}
+.kpis{gap:12px;margin-bottom:14px}.kpi{padding:12px 15px}
+.kpi .v{font-size:24px;font-weight:800;font-variant-numeric:tabular-nums}
+.kpi .v small b{font-size:24px;margin:0 3px 0 2px;word-spacing:-7px}
+.kpi .muted:first-child{font-weight:700}
+button,select{background:#fff;border-color:#c4d2e4;border-radius:8px;min-height:37px;padding:8px 10px}
+button:hover:not(:disabled){background:#edf4ff;border-color:#8eafe0}
+button:focus-visible{outline:2px solid var(--blue);outline-offset:3px}
+button:disabled{opacity:.5}
+button.mini{min-height:27px;padding:4px 8px}
+button.danger{background:#f7dce5;border-color:#d39aab;color:#762341}
+button.danger:hover:not(:disabled){background:#efcad7;border-color:#d39aab}
+button.ok{background:#e6f5e9;border-color:#8dbda0;color:var(--teal)}
+button.ok:hover:not(:disabled){background:#d9efdf;border-color:#8dbda0}
+.badge{background:#f2f6fb;border-radius:6px}
+
+/* 장애 시나리오 제어 */
+#faultPanel .two>*{min-height:42px;border-radius:8px;font-size:13px;font-weight:700}
+#faultPanel.brief .two>*{min-height:42px}
+#faultPanel.brief .card-head{margin-bottom:12px}
+#faultPanel #controlMode.sub{background:none}
+.gate-status{display:flex;align-items:center;justify-content:center;text-align:center;border:1px solid #c4d2e4;background:#eff3fa;color:var(--muted)}
+
+/* 장애 대응 현황: MLOps, IoT 화면과 같은 세로 줄 */
+#responsePanel .steps{margin-top:10px}
+#responsePanel .steps li{margin-left:4px;padding:8px 4px 18px 18px;border-left:1px solid #bdcbe0}
+#responsePanel .steps li::before{content:"";left:-4.5px;top:14px;width:9px;height:9px;border:0;background:currentColor}
+#responsePanel .steps li b{color:inherit;font-size:15px}
+#responsePanel .steps li span{display:block;margin-top:3px;color:var(--muted);font-size:12px}
+#responsePanel .steps li.done{color:var(--teal)}
+#responsePanel .steps li.active{color:var(--amber)}
+#responsePanel .steps li.failure{color:var(--red)}
+
+/* 이벤트 로그, 지표, 표 */
+.log{max-height:395px;scrollbar-gutter:stable}
+.log div{grid-template-columns:65px minmax(0,1fr);gap:8px;padding:10px 0}
+.log time{white-space:nowrap;font-variant-numeric:tabular-nums}
+.log p{min-width:0;overflow-wrap:anywhere}.log b{font-size:13px}
+.chart,.node-inspect{background:var(--inset);border-radius:9px}
+.chart svg line{stroke:#cedbed}
+.chart svg [stroke="#2dd4bf"]{stroke:var(--teal)}.chart svg [fill="#2dd4bf"]{fill:var(--teal)}
+.chart svg [stroke="#f87171"]{stroke:var(--red)}.chart svg [fill="#f87171"]{fill:var(--red)}
+.chart svg [stroke="#60a5fa"]{stroke:var(--blue)}.chart svg [fill="#60a5fa"]{fill:var(--blue)}
+th{background:var(--inset);font-weight:700}
+
+/* 구성도 */
+#topo{background-color:var(--inset);background-image:linear-gradient(#dbe6f460 1px,transparent 1px),linear-gradient(90deg,#dbe6f460 1px,transparent 1px);border-radius:9px}
+.zone rect{fill:#e7effa;fill-opacity:.6;stroke:#aebfd7}
+.zone text{fill:#344c6e}
+.zone.focus rect{fill:#e6f0ff;stroke:#8eafe0}
+.zone-note{fill:var(--muted)}
+.node rect{fill:#fff;stroke:#a9bdd8}
+.node.ok rect{fill:#fff;stroke:#a9bdd8}
+.node[data-id="dns-a"].ok rect{fill:#fff;stroke:#a9bdd8}
+.node.standby rect{fill:#f2f6fb;stroke:#a2b2c9}
+.node.standby .l,.node.standby circle{fill:var(--muted)}
+.node.unknown rect{fill:#f2f6fb;stroke:#a2b2c9}
+.node.fault rect,.node[data-id="dns-a"].fault rect{fill:#fae9ee;stroke:#bf7086}
+.node.impact rect{fill:#fff4dc;stroke:#d7b57f}
+.node.recover rect{fill:#e6f0ff;stroke:#8eafe0}
+.node:hover rect{stroke:var(--blue);stroke-width:2}
+#arr-active path{fill:var(--teal)}#arr-fault path{fill:var(--red)}#arr-impact path{fill:var(--amber)}#arr-recover path{fill:var(--blue)}
+#arr-standby path,#arr-unknown path{fill:var(--grey)}
+.elabel,.xmark{stroke:var(--inset)}
+.map-anchor{fill:#dce6f4;stroke:#879eb9}
+
+@media(max-width:1100px){.grid{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:650px){main{padding:16px}.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.card{padding:12px}.kpi .v,.kpi .v small b{font-size:20px}}
+/* 넓은 화면: 오른쪽 카드들의 높이를 구성도에 맞추고, 이벤트 로그가 남는 자리를 채운다. */
+@media(min-width:1101px){
+.grid{align-items:stretch;margin-bottom:14px}.grid>.topo-card{margin-bottom:0}
+.grid>aside{display:flex;flex-direction:column;gap:14px;min-height:0;min-width:0}
+.grid>aside>.card{margin-bottom:0;flex-shrink:0}
+.grid>aside>.card:last-child{display:flex;flex-direction:column;flex:1 1 auto;min-height:180px;overflow:hidden}
+#log{flex:1;min-height:0;max-height:390px}
+}
+
+/* Node page — presentation-only adaptation. Keep existing DOM IDs for the live engine. */
+#pageDesc{font-size:13px}
+.title-row{align-items:center}
+.top,.hidden-ui{display:none!important}
+#nodeSignIn:not([hidden]){display:inline-flex;align-items:center;justify-content:center;font-weight:700}
+#nodeSignIn{color:var(--blue);border-color:#9ab7e3;background:#fff}
+.kpi .v{line-height:1.35;margin-top:4px}
+.kpi .v+.muted{font-size:11px;line-height:1.5;margin-top:3px;color:#63748c}
+.kpi .v small{font-size:12px;font-weight:650}
+#workerTarget{margin:0 0 12px}
+#workerTarget label{font-size:13px;display:block;font-weight:650}
+#nodeSel{min-height:43px;margin:6px 0 0;font-size:15px;font-weight:600}
+#faultPanel .two{gap:10px;margin:0 0 9px}
+#faultPanel .two button{min-height:49px;font-size:14px;line-height:1.4}
+#faultPanel summary{cursor:pointer;line-height:1.5;padding:2px 0}
+#preflightReasons{max-height:190px;overflow:auto}
+#responsePanel{padding-bottom:16px}
+#responsePanel .steps{margin:14px 0 0 1px}
+#responsePanel .steps li:last-child{padding-bottom:10px}
+#responsePanel .steps li.active b{color:var(--amber)}
+#responsePanel .steps li.done b{color:var(--teal)}
+#responsePanel .steps li span{font-size:12px;line-height:1.5}
+#runChip{font-size:12px;padding:3px 9px}
+#topo .node.target-selected:not(.fault) rect{stroke:#ce920d;stroke-width:3}
+#topo .zone rect{fill:#e8eff8;fill-opacity:.78;stroke:#c6d2e2}
+#topo .zone.focus rect{fill:#e6effa;stroke:#91aacc;stroke-width:1.5}
+#topo .zone text{fill:var(--text)}
+#topo .node[data-id="user"].ok rect{stroke:#8ca9d0}
+#topo .node.standby rect{fill:#f2f6fb;stroke:#acb8c9;stroke-dasharray:5 4}
+#topo .edge.unknown{opacity:.8;stroke:#8e9bad}
+#topo .elabel{stroke:#f5f8fc}
+.network-note{color:var(--muted);font-size:11px;margin:4px 0 0}
+.legend{gap:10px}
+.banner{color:var(--teal);font-weight:600}
+.banner.fault{color:var(--red)}
+.banner.recover{color:var(--blue)}
+.banner.offline{color:var(--red)}
+#trackingPanel .table-wrap{max-height:330px;overflow:auto;border:1px solid var(--line);border-radius:8px}
+#trackingPanel thead{position:sticky;top:0;z-index:1}
+#trackingPanel .table-wrap th{white-space:nowrap}
+table tr:last-child td{border-bottom:0}
+#log{scrollbar-width:thin}
+@media(max-width:1100px){#topo:not(.zoom) svg{min-width:880px}.grid aside .card{min-width:0}}
+@media(max-width:650px){h1{font-size:25px}.title-row{gap:8px}.grid aside{display:block}.grid aside .card{margin-bottom:12px}.network-note{font-size:11px}}
+
+</style>
+</head>
 <body>
-<header class="top">
+<header class="top" hidden aria-hidden="true">
   <div class="brand"><span class="logo">AIM</span>
     <div><b id="brandTitle">AIM</b><small id="brandSub">통합 운영 관제</small></div></div>
-  <div class="top-right"><button id="nodeSignIn" class="mini" hidden>로그인</button><span id="modeBadge" class="badge">시뮬레이션 환경</span><span id="feedState" class="live"><i></i>DEMO</span><span id="clock" class="mono"></span></div>
+  <div class="top-right"><span id="modeBadge" class="badge">시뮬레이션 환경</span><span id="feedState" class="live"><i></i>DEMO</span><span id="clock" class="mono"></span></div>
 </header>
 
 <main>
   <div class="title-row">
     <div><h1 id="pageTitle">통합 운영 모니터링</h1><p id="pageDesc" class="muted"></p></div>
-    <div class="btns">
+    <button id="nodeSignIn" class="mini" hidden>관리자 로그인</button>
+    <div class="btns hidden-ui" hidden aria-hidden="true">
       <button id="btnPause">Ⅱ 일시정지</button>
       <button id="btnReset">↻ 시연 초기화</button>
     </div>
@@ -190,7 +332,7 @@ p:has(> #controlHint),
 
   <div class="grid">
     <section class="card topo-card">
-      <div class="card-head"><div><h2 id="topoTitle">통합 구성도</h2><p id="topoDesc" class="muted small"></p></div>
+      <div class="card-head"><div><h2 id="topoTitle">통합 구성도</h2><p id="topoDesc" class="muted small"></p><p class="network-note">LB/DNS · 기준 구성 표시 (실측 미연동)</p></div>
         <div class="legend">
           <span><i class="l-active"></i>정상 구성 연결</span><span><i class="l-standby"></i>예비 / 대기 경로</span>
           <span><i class="l-fault"></i>장애</span><span><i class="l-impact"></i>영향</span><span><i class="l-recover"></i>전환 / 복구</span>
@@ -203,8 +345,9 @@ p:has(> #controlHint),
     <aside>
       <section id="faultPanel" class="card">
         <div class="card-head"><h2>장애 시나리오 제어</h2><span id="controlMode" class="badge">DEMO</span></div>
-        <label class="muted small" for="faultSel">장애 대상 선택</label>
-        <select id="faultSel"></select>
+        <div class="hidden-ui" hidden aria-hidden="true">
+          <label for="faultSel">장애 대상 선택</label><select id="faultSel"></select>
+        </div>
         <div id="workerTarget">
           <label class="muted small" for="nodeSel">장애 대상 Node</label>
           <select id="nodeSel">
@@ -218,7 +361,7 @@ p:has(> #controlHint),
         </div>
         <p id="faultDesc" class="muted small"></p><button id="jumpRun" class="mini" hidden style="margin:5px 0">진행 중인 장애 탭으로 이동</button>
         <div class="two">
-          <button id="btnInject" class="danger" disabled>장애 생성</button>
+          <button id="btnInject" class="danger" disabled>장애 발생</button>
           <button id="btnRecover" class="ok" disabled>복구 실행</button>
         </div>
         <p class="muted small"><span id="controlHint">관제 서버 상태 수집 중</span></p>
@@ -392,6 +535,19 @@ p:has(> #controlHint),
     if (!o) return S.liveMode ? {state:'unknown',label:'미수집'} : { state: n.state || 'ok', label: n.label || ST_LABEL[n.state || 'ok'] };
     return typeof o === 'string' ? { state: o, label: ST_LABEL[o] } : { state: o.state, label: o.label || ST_LABEL[o.state] };
   };
+  // External network design baseline, not a measured health signal.
+  // Keep real collected state and all controller-facing state/validation unchanged.
+  const networkBaseline=Object.freeze({
+    user:{state:'ok',label:'정상'},lb:{state:'ok',label:'Active'},
+    'lb-b':{state:'standby',label:'Standby'},vpn:{state:'ok',label:'Active'},
+    'vpn-b':{state:'standby',label:'Standby'},
+    jenkins:{state:'ok',label:'정상'},'dns-a':{state:'ok',label:'Active'},
+    'dns-b':{state:'standby',label:'Standby'}
+  });
+  const visualNodeSt=n=>{
+    const st=nodeSt(n), baseline=networkBaseline[n.id];
+    return S.liveMode&&st.state==='unknown'&&baseline?{...baseline,configured:true}:st;
+  };
   const workerIds=['c1','c2','c3','c4'];
   const workerPods=id=>Object.hasOwn(S.podOv,id)?S.podOv[id]:S.liveMode?null:AIM.config.mockPodPlacements[id];
   const livePods=id=>{
@@ -449,8 +605,8 @@ p:has(> #controlHint),
     });
     for(const [id,x,y] of (v.anchors||[]))h+=`<circle class="map-anchor" data-anchor="${esc(id)}" cx="${x}" cy="${y}" r="3.6"><title>${esc(edgeName(id))}</title></circle>`;
     L.nodes.forEach(n=>{
-      const p=L.pos[n.id],st=nodeSt(n),sub=S.liveMode&&st.locations?.length?st.locations.join(' · '):displaySub(n,v);
-      h+=`<g class="node ${st.state}${S.liveMode&&S.selectedTarget&&n.id===targetCard(S.selectedTarget)?' target-selected':''}" data-id="${esc(n.id)}" tabindex="0" role="button" aria-label="${esc(n.name+' · '+st.label)}"><title>${esc(n.name+' · '+sub+' · '+st.label+(n.plan?' · 실제 구성 확인 예정':''))}</title>
+      const p=L.pos[n.id],st=visualNodeSt(n),sub=S.liveMode&&st.locations?.length?st.locations.join(' · '):displaySub(n,v);
+      h+=`<g class="node ${st.state}${S.liveMode&&S.selectedTarget&&n.id===targetCard(S.selectedTarget)?' target-selected':''}" data-id="${esc(n.id)}" tabindex="0" role="button" aria-label="${esc(n.name+' · '+st.label+(st.configured?' · 기준 구성':'') )}"><title>${esc(n.name+' · '+sub+' · '+st.label+(st.configured?' · 기준 구성 표시 / 실제 상태 미수집':n.plan?' · 실제 구성 확인 예정':''))}</title>
         <rect x="${p.x}" y="${p.y}" width="${p.w}" height="${p.h}" rx="8"/>
         <text class="t" x="${p.x+12}" y="${p.y+24}">${esc(n.name)}</text>
         ${S.liveMode&&workerIds.includes(n.id)&&Array.isArray(S.podDetails[n.id])&&S.podDetails[n.id].length?
@@ -677,9 +833,10 @@ p:has(> #controlHint),
     $('btnInject').disabled=!f||!!busy||S.pending||!!S.commandPending||(S.liveMode&&(!window.cncNodeAuth?.authorized||S.paused||!S.liveOn||!f.injectUrl||!S.control?.canInject||!pf.allowed||!S.control?.oneClick));
     $('faultSel').disabled=!!busy&&belongs||S.pending;
     $('btnRecover').disabled=S.pending||!!S.commandPending||!belongs||(S.liveMode?(!window.cncNodeAuth?.authorized||S.paused||!S.liveOn||!r?.fault.recoverUrl||!S.control?.canRecover):r?.phase!=='wait');
-    $('btnInject').textContent=S.liveMode&&S.selectedTarget?targetLabel(S.selectedTarget)+' 장애 생성':'장애 생성';
+    $('btnInject').textContent=S.liveMode&&S.selectedTarget?targetLabel(S.selectedTarget)+' 장애 발생':'장애 발생';
     $('btnRecover').textContent=(belongs&&r.fault.recoverLabel)||'복구 실행';
     $('runChip').textContent=S.liveMode&&r?({inject:'장애 감시',wait:'Pod Ready',recover:'VM 복구 중',done:r.failoverVerified?'재배치 확인':'VM 복귀'}[r.phase]):!r?'대기 중':outside?'다른 탭 진행 중':belongs?({inject:'장애 진행 중',wait:r.fault.waitLabel||'조치 승인 대기',recover:'복구 진행 중',done:r.fault.doneLabel||'복구 완료'}[r.phase]):'대기 중';
+    $('runChip').hidden=!!r;
     if(S.liveMode){
       const ctl=S.control||{}, isCompute=f?.id==='node-down', reasons=[...(ctl.reasons||[]),...(pf.reasons||[])], warnings=pf.warnings||[];
       $('controlMode').textContent=ctl.armed&&ctl.oneClick?'ARMED':'LOCKED';
@@ -696,6 +853,7 @@ p:has(> #controlHint),
     $('steps').innerHTML=names.map((s,i)=>`<li class="${['','active','done'][states[i]]}"><b>${esc(s[0])}</b><span>${esc(s[1]||'')}</span></li>`).join('');
     const b=$('banner');
     b.className='banner'+(r&&r.phase==='wait'&&r.fault.serviceRestoredOnWait?' recover':r&&(r.phase==='inject'||r.phase==='wait')?' fault':r&&r.phase==='recover'?' recover':'');
+    b.classList.toggle('offline',S.liveMode&&!S.liveOn);
     b.textContent=S.banner||(S.liveMode?'실제 상태 수집 중 · 미수집 값은 정상으로 간주하지 않습니다.':'Mock 정상 상태 · 활성 경로와 예비 경로를 표시합니다.');
   }
 
@@ -782,6 +940,7 @@ p:has(> #controlHint),
   function setLive(on){
     S.liveOn=on;
     document.body.classList.toggle('live-mode',S.liveMode);
+    $('banner').classList.toggle('offline',S.liveMode&&!on);
     $('modeBadge').textContent=!S.liveMode?'시뮬레이션 환경':on?'실제 관제 서버 연결':'연동 대기 / 끊김';
     $('modeBadge').style.color=!S.liveMode?'':on?'var(--teal)':'var(--red)';
     $('feedState').innerHTML='<i></i>'+(!S.liveMode?'DEMO':on?'LIVE':'OFFLINE');
@@ -886,7 +1045,8 @@ AIM.setConfig({
     {id:'dev',zone:'net',col:1,row:0,name:'개발자 / 운영자',sub:'Git Push · 관리 접근'},
     {id:'lb',zone:'net',col:0,row:1,name:'LB Primary',sub:'Nginx · server-lb',label:'Active'},
     {id:'lb-b',zone:'net',col:1,row:1,name:'LB Secondary',sub:'HA 예비 VM',state:'standby',label:'대기 · 목표',plan:true,desc:'이중화 방식은 팀 테스트 후 확정'},
-    {id:'vpn',zone:'net',col:1,row:2,name:'WireGuard VPN',sub:'관리망 접근'},
+    {id:'vpn',zone:'net',col:1,row:2,name:'WireGuard VPN',sub:'관리망 접근',label:'Active'},
+    {id:'vpn-b',zone:'net',col:0,row:5,name:'VPN Secondary',sub:'예비 VPN',state:'standby',label:'Standby'},
     {id:'dns-a',zone:'net',col:0,row:2,name:'DNS Primary',sub:'*.aim.internal',label:'Primary'},
     {id:'dns-b',zone:'net',col:0,row:3,name:'DNS Secondary',sub:'예비 DNS',state:'standby',label:'대기 · 목표',plan:true,desc:'리졸버 전환 및 영역 동기화 검증 예정'},
     {id:'iot',zone:'net',col:1,row:3,name:'IoT Gateway',sub:'server-iot · 센서'},
@@ -970,6 +1130,7 @@ AIM.setConfig({
     {from:'dev',to:'vpn'},
     {from:'dev',to:'gitea'},
     {from:'vpn',to:'gitea',kind:'standby'},
+    {from:'vpn',to:'vpn-b',kind:'standby'},
     {from:'vpn',to:'dns-a'},
     {from:'vpn',to:'dns-b',kind:'standby'},
     {from:'dns-a',to:'dns-b',kind:'standby'},
@@ -1084,38 +1245,37 @@ AIM.views={
     W:1392,H:760,
     zones:[
       ['access','NETWORK · LB 이중화',16,16,344,352,['user','lb','lb-b']],
-      ['dns','NETWORK · DNS 이중화',16,392,344,352,['vpn','jenkins','dns-a','dns-b']],
+      ['dns','NETWORK · DNS 이중화',16,392,344,352,['vpn','vpn-b','dns-a','dns-b']],
       ['compute','KUBERNETES · 서비스 워크로드 및 Node 관리',400,16,976,728,['envoy','front','backend','serving','coredns','cp','c1','c2','c3','c4'],'Node/Pod Ready 기반 연결 상태 · 실제 요청 흐름 아님']
     ],
     nodes:[
-      ['user',40,64,296],['lb',40,168,296],['lb-b',40,264,296],
-      ['envoy',424,96,208],['front',664,96,208],['backend',904,96,208],['serving',1144,96,208],
-      ['vpn',48,440,128],['jenkins',200,440,136],['dns-a',48,552,288],['dns-b',48,656,288],
-      ['coredns',424,272,224],['cp',688,272,664],
-      ['c1',424,424,440,88],['c2',896,424,456,88],['c3',424,584,440,88],['c4',896,584,456,88]
+      ['user',80,64,208],['lb',80,168,208],['lb-b',80,264,208],
+      ['envoy',424,120,208],['front',664,120,208],['backend',904,120,208],['serving',1144,120,208],
+      ['vpn',48,440,128],['vpn-b',200,440,136],['dns-a',80,552,208],['dns-b',80,656,208],
+      ['coredns',424,344,208],['cp',768,344,240],
+      ['c1',424,568,208,88],['c2',664,568,208,88],['c3',904,568,208,88],['c4',1144,568,208,88]
     ],
-    subs:{envoy:'Gateway API · HTTPRoute',front:'Web UI · API Proxy',serving:'ONNX · 공구 마모 추론',vpn:'관리망 접근',jenkins:'CI 서버 · DNS 조회',coredns:'클러스터 이름 해석',cp:'Node Controller · Scheduler · ReplicaSet'},
+    subs:{envoy:'Gateway API · HTTPRoute',front:'Web UI · API Proxy',serving:'ONNX · 공구 마모 추론',vpn:'관리망 접근','vpn-b':'예비 VPN',coredns:'클러스터 이름 해석',cp:'Node Controller · Scheduler · ReplicaSet'},
     edges:[
-      {from:'user',to:'lb',route:[[160,144],[160,168]]},
-      {from:'user',to:'lb-b',route:[[40,104],[24,104],[24,304],[40,304]] ,ref:'user>lb-b'},
-      {from:'lb',to:'envoy',ref:'lb>envoy',route:[[336,208],[376,208],[376,120],[424,120]]},
-      {from:'lb-b',to:'envoy',ref:'lb-b>envoy',route:[[336,304],[384,304],[384,152],[424,152]]},
-      {from:'envoy',to:'front',ref:'envoy>front',route:[[632,136],[664,136]]},
-      {from:'front',to:'backend',ref:'front>backend',route:[[872,136],[904,136]]},
-      {from:'backend',to:'serving',ref:'backend>serving',route:[[1112,136],[1144,136]]},
-      {from:'vpn',to:'dns-a',ref:'vpn>dns-a',route:[[104,520],[104,552]]},
-      {from:'vpn',to:'dns-b',ref:'vpn>dns-b',route:[[48,480],[40,480],[40,688],[48,688]]},
-      {from:'jenkins',to:'dns-a',ref:'jenkins>dns-a',showIdle:true,route:[[264,520],[264,552]]},
-      {from:'jenkins',to:'dns-b',ref:'jenkins>dns-b',showIdle:true,route:[[264,440],[264,432],[24,432],[24,712],[48,712]]},
+      {from:'user',to:'lb',route:[[184,144],[184,168]]},
+      {from:'user',to:'lb-b',route:[[80,104],[56,104],[56,304],[80,304]] ,ref:'user>lb-b'},
+      {from:'lb',to:'envoy',ref:'lb>envoy',route:[[288,208],[376,208],[376,144],[424,144]]},
+      {from:'lb-b',to:'envoy',ref:'lb-b>envoy',route:[[288,304],[384,304],[384,176],[424,176]]},
+      {from:'envoy',to:'front',ref:'envoy>front',route:[[632,160],[664,160]]},
+      {from:'front',to:'backend',ref:'front>backend',route:[[872,160],[904,160]]},
+      {from:'backend',to:'serving',ref:'backend>serving',route:[[1112,160],[1144,160]]},
+      {from:'vpn',to:'dns-a',ref:'vpn>dns-a',route:[[112,520],[112,552]]},
+      {from:'vpn',to:'dns-b',ref:'vpn>dns-b',route:[[48,480],[40,480],[40,688],[80,688]]},
+      {from:'vpn',to:'vpn-b',ref:'vpn>vpn-b',route:[[176,480],[200,480]]},
       {from:'dns-a',to:'dns-b',ref:'dns-a>dns-b',route:[[184,632],[184,656]]},
-      {from:'coredns',to:'dns-a',ref:'coredns>dns-a',route:[[424,312],[376,312],[376,576],[336,576]]},
-      {from:'coredns',to:'dns-b',ref:'coredns>dns-b',route:[[424,336],[392,336],[392,680],[336,680]]},
-      {from:'backend',to:'coredns',ref:'backend>coredns',text:'서비스 이름 조회',route:[[960,176],[960,224],[536,224],[536,272]]},
-      {from:'cp',to:'backend',ref:'cp>backend',text:'워크로드 관리',route:[[1040,272],[1040,176]],labelAt:[1108,226]},
-      {from:'cp',to:'c1',ref:'cp>c1',route:[[768,352],[768,400],[640,400],[640,424]]},
-      {from:'cp',to:'c2',ref:'cp>c2',route:[[1120,352],[1120,424]]},
-      {from:'cp',to:'c3',ref:'cp>c3',route:[[704,352],[704,376],[408,376],[408,624],[424,624]]},
-      {from:'cp',to:'c4',ref:'cp>c4',route:[[1352,312],[1360,312],[1360,624],[1352,624]]}
+      {from:'coredns',to:'dns-a',ref:'coredns>dns-a',route:[[424,368],[376,368],[376,576],[288,576]]},
+      {from:'coredns',to:'dns-b',ref:'coredns>dns-b',route:[[424,400],[392,400],[392,680],[288,680]]},
+      {from:'backend',to:'coredns',ref:'backend>coredns',text:'서비스 이름 조회',route:[[936,200],[936,272],[528,272],[528,344]]},
+      {from:'cp',to:'backend',ref:'cp>backend',text:'워크로드 관리',route:[[976,344],[976,200]],labelAt:[1028,276]},
+      {from:'cp',to:'c1',ref:'cp>c1',route:[[888,424],[888,496],[528,496],[528,568]]},
+      {from:'cp',to:'c2',ref:'cp>c2',route:[[888,424],[888,496],[768,496],[768,568]]},
+      {from:'cp',to:'c3',ref:'cp>c3',route:[[888,424],[888,496],[1008,496],[1008,568]]},
+      {from:'cp',to:'c4',ref:'cp>c4',route:[[888,424],[888,496],[1248,496],[1248,568]]}
     ]
   }
 };
