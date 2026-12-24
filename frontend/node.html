@@ -910,7 +910,7 @@ document.documentElement.classList.toggle('in-main',globalThis.self!==globalThis
     $('tabs').hidden=Object.keys(AIM.views).length===1; $('tabs').innerHTML=[['all','전체 통합 구성도'],['it','IT 인프라'],['mlops','DevOps / MLOps'],['cnc','CNC 공정 모니터링']].filter(([id])=>AIM.views[id]).map(([id,label])=>`<button data-t="${id}" class="${S.tab===id?'on':''}">${label}</button>`).join('');
     const v=view(),info=$('scInfo');info.hidden=S.tab==='all';
     if(!info.hidden)info.innerHTML=`<div><b>${esc(v.title)}</b><p class="muted small">${esc(v.desc)}</p></div>`;
-    $('topoTitle').textContent=v.title;$('topoDesc').textContent=v.subtitle;
+    $('topoTitle').textContent='Kubernetes 고가용성 구성도';$('topoDesc').textContent=v.subtitle;
     if(!layout().nodes.some(n=>n.id===S.selectedNode))S.selectedNode=null;
     renderFaultSel();renderTopo();renderMetrics();
   }
