@@ -336,7 +336,7 @@ document.documentElement.classList.toggle('in-main',globalThis.self!==globalThis
     <section class="card topo-card">
       <div class="card-head"><div><h2 id="topoTitle" title="LB/DNS는 구성 예시이며 실시간 상태를 표시하지 않습니다.">통합 구성도</h2><p id="topoDesc" class="muted small"></p></div>
         <div class="legend">
-          <span><i class="l-active"></i>정상 구성 연결</span><span><i class="l-standby"></i>예비 / 대기 경로</span>
+          <span title="Ready 상태 및 주 경로의 기준 구성을 강조합니다. 움직이는 점은 연결 관계의 시각화이며 실측 패킷이 아닙니다."><i class="l-active"></i>정상 관측 / 구성 경로</span><span title="예비 경로 또는 상태를 확인하지 못한 연결"><i class="l-standby"></i>예비 / 미관측 경로</span>
           <span><i class="l-fault"></i>장애</span><span><i class="l-impact"></i>영향</span><span><i class="l-recover"></i>전환 / 복구</span>
         </div></div>
       <div class="map-tools"><span id="mapHint" class="muted small">노드 선택 시 연결 및 상태 정보 확인</span><div class="btns"><button id="btnFit" class="mini">화면 맞춤</button><button id="btnZoom" class="mini">확대</button></div></div><div id="topo"></div><div id="nodeInfo" class="node-inspect" hidden></div>
@@ -588,7 +588,24 @@ document.documentElement.classList.toggle('in-main',globalThis.self!==globalThis
     return rawEdgeSt(e);
   }
 
-  // Active/recover/impact dots represent observed topology, not measured packet traffic.
+  // Display-only primary paths for the external network baseline, not health measurements.
+  // Do not override a real server edge status or turn an unknown internal endpoint green.
+  const primaryDesignEdges=new Set(['user>lb','lb>envoy','vpn>dns-a','coredns>dns-a']);
+  function visualEdge(e){
+    const state=edgeSt(e);
+    const ref=e.ref||edgeId(e);
+    if(!S.liveMode||state!=='unknown'||!primaryDesignEdges.has(ref)||Object.hasOwn(S.edgeOv,ref))
+      return {state,configured:false};
+    const endpointStates=[e.from,e.to].map(id=>{
+      const n=AIM.config.nodes.find(q=>q.id===id);
+      const observed=n?nodeSt(n).state:'unknown';
+      return Object.hasOwn(networkBaseline,id)&&observed==='unknown'?null:observed;
+    });
+    const nonReady=['fault','impact','recover','unknown','standby'].find(st=>endpointStates.includes(st));
+    return {state:nonReady||'active',configured:true};
+  }
+
+  // Active/recover/impact dots represent logical/observed topology, not measured packet traffic.
   const flowDotEnabled=state=>['active','impact','recover'].includes(state);
   const flowDuration=(pts,state)=>{
     const length=pts.slice(1).reduce((sum,p,i)=>sum+Math.hypot(p[0]-pts[i][0],p[1]-pts[i][1]),0);
@@ -606,14 +623,15 @@ document.documentElement.classList.toggle('in-main',globalThis.self!==globalThis
       if(z.note)h+=`<text class="zone-note" x="${z.x+16}" y="${z.y+z.h-12}">${esc(z.note)}</text>`;
     });
     L.edges.forEach((e,i)=>{
-      const st=edgeSt(e);if(st==='hidden')return;
+      const {state:st,configured}=visualEdge(e);if(st==='hidden')return;
       const d=routes[i].d;
-      h+=`<path id="ep${i}" data-from="${esc(e.from)}" data-to="${esc(e.to)}" class="edge ${st}" d="${d}" marker-end="url(#arr-${st})"><title>${esc(edgeName(e.from)+' → '+edgeName(e.to)+(e.text?' · '+e.text:''))}</title></path>`;
+      h+=`<path id="ep${i}" data-from="${esc(e.from)}" data-to="${esc(e.to)}" class="edge ${st}" d="${d}" marker-end="url(#arr-${st})"><title>${esc(edgeName(e.from)+' → '+edgeName(e.to)+(e.text?' · '+e.text:'')+(configured?' · 외부망 기준 구성, 실측 미연동':''))}</title></path>`;
       if(flowDotEnabled(st)){
         const dur=flowDuration(routes[i].pts,st).toFixed(2);
         h+=`<circle class="dot ${st}" r="3.6" aria-hidden="true" pointer-events="none"><animateMotion dur="${dur}s" calcMode="paced" repeatCount="indefinite" path="${d}"/></circle>`;
       }
     });
+    for(const a of (v.mapLabels||[]))h+=`<text class="elabel" x="${a.x}" y="${a.y}" text-anchor="start">${esc(a.text)}</text>`;
     for(const [id,x,y] of (v.anchors||[]))h+=`<circle class="map-anchor" data-anchor="${esc(id)}" cx="${x}" cy="${y}" r="3.6"><title>${esc(edgeName(id))}</title></circle>`;
     L.nodes.forEach(n=>{
       const p=L.pos[n.id],st=visualNodeSt(n),sub=S.liveMode&&st.locations?.length?st.locations.join(' · '):displaySub(n,v);
@@ -640,7 +658,7 @@ document.documentElement.classList.toggle('in-main',globalThis.self!==globalThis
     // Labels occupy a free horizontal segment without covering a card or group heading.
     const taken=L.zones.map(z=>({l:z.x+8,r:Math.min(z.x+z.w-8,z.x+28+z.title.length*13),t:z.y+6,b:z.y+35}));
     L.edges.forEach((e,i)=>{
-      const el=svg.querySelector('#ep'+i);if(!el)return;const st=edgeSt(e);
+      const el=svg.querySelector('#ep'+i);if(!el)return;const st=visualEdge(e).state;
       const label=st==='fault'?'✕':(e.text||'');if(!label)return;
       const t=document.createElementNS('http://www.w3.org/2000/svg','text');
       t.setAttribute('text-anchor','middle');t.setAttribute('class',st==='fault'?'xmark':'elabel');t.textContent=label;svg.appendChild(t);
@@ -1278,10 +1296,11 @@ AIM.views={
     title:'IT 인프라 · 고가용성 및 장애 복구',subtitle:'외부 서비스 진입 → Kubernetes 워크로드 · DNS 이름 해석 · Node 관리',
     desc:'실제 Kubernetes 및 NHN 상태를 조회합니다. Worker를 선택하고 장애 전후의 Pod 배치를 비교하세요. 미수집 경로는 회색으로 표시합니다.',
     W:1392,H:760,
+    mapLabels:[{x:906,y:458,text:'노드 감시 / 워크로드 관리'}],
     zones:[
       ['access','NETWORK · LB 이중화',16,16,344,352,['user','lb','lb-b']],
       ['dns','NETWORK · DNS 이중화',16,392,344,352,['vpn','vpn-b','dns-a','dns-b']],
-      ['compute','KUBERNETES · 서비스 워크로드 및 Node 관리',400,16,976,728,['envoy','front','backend','serving','coredns','cp','c1','c2','c3','c4'],'Node/Pod Ready 기반 연결 상태 · 실제 요청 흐름 아님']
+      ['compute','KUBERNETES · 서비스 워크로드 및 Node 관리',400,16,976,728,['envoy','front','backend','serving','coredns','cp','c1','c2','c3','c4'],'']
     ],
     nodes:[
       ['user',80,64,208],['lb',80,168,208],['lb-b',80,264,208],
@@ -1306,7 +1325,6 @@ AIM.views={
       {from:'coredns',to:'dns-a',ref:'coredns>dns-a',route:[[424,368],[376,368],[376,576],[288,576]]},
       {from:'coredns',to:'dns-b',ref:'coredns>dns-b',route:[[424,400],[392,400],[392,680],[288,680]]},
       {from:'backend',to:'coredns',ref:'backend>coredns',text:'서비스 이름 조회',route:[[936,200],[936,272],[528,272],[528,344]]},
-      {from:'cp',to:'backend',ref:'cp>backend',text:'워크로드 관리',route:[[976,344],[976,200]],labelAt:[1028,276]},
       {from:'cp',to:'c1',ref:'cp>c1',route:[[888,424],[888,496],[528,496],[528,568]]},
       {from:'cp',to:'c2',ref:'cp>c2',route:[[888,424],[888,496],[768,496],[768,568]]},
       {from:'cp',to:'c3',ref:'cp>c3',route:[[888,424],[888,496],[1008,496],[1008,568]]},
