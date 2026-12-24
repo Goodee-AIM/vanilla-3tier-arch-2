@@ -848,7 +848,7 @@ AIM.setConfig({
     {id:'dev',zone:'net',col:1,row:0,name:'개발자 / 운영자',sub:'Git Push · 관리 접근'},
     {id:'lb',zone:'net',col:0,row:1,name:'LB Primary',sub:'Nginx · server-lb',label:'Active'},
     {id:'lb-b',zone:'net',col:1,row:1,name:'LB Secondary',sub:'HA 예비 VM',state:'standby',label:'대기 · 목표',plan:true,desc:'이중화 방식은 팀 테스트 후 확정'},
-    {id:'vpn',zone:'net',col:1,row:2,name:'WireGuard VPN',sub:'관리망 접근'},
+    {id:'vpn',zone:'net',col:1,row:2,name:'VPN Primary',sub:'내부망 접근'},
     {id:'vpn-b',zone:'net',col:0,row:5,name:'VPN Secondary',sub:'예비 VPN',state:'standby',label:'대기'},
     {id:'dns-a',zone:'net',col:0,row:2,name:'DNS Primary',sub:'*.aim.internal',label:'Primary'},
     {id:'dns-b',zone:'net',col:0,row:3,name:'DNS Secondary',sub:'예비 DNS',state:'standby',label:'대기 · 목표',plan:true,desc:'리졸버 전환 및 영역 동기화 검증 예정'},
@@ -1353,7 +1353,7 @@ AIM.views={
       ['coredns',424,344,208],['cp',768,344,240],
       ['c1',424,568,208,88],['c2',664,568,208,88],['c3',904,568,208,88],['c4',1144,568,208,88]
     ],
-    subs:{envoy:'Gateway API · HTTPRoute',front:'Web UI · API Proxy',serving:'ONNX · 공구 마모 추론',vpn:'관리망 접근',coredns:'클러스터 이름 해석',cp:'Node Controller · Scheduler · ReplicaSet'},
+    subs:{envoy:'Gateway API · HTTPRoute',front:'Web UI · API Proxy',serving:'ONNX · 공구 마모 추론',vpn:'내부망 접근',coredns:'클러스터 이름 해석',cp:'Node Controller · Scheduler · ReplicaSet'},
     edges:[
       {from:'user',to:'lb',route:[[184,144],[184,168]]},
       {from:'user',to:'lb-b',route:[[80,104],[56,104],[56,304],[80,304]] ,ref:'user>lb-b'},
