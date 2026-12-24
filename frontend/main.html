@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ko">
+<html lang="ko" data-build-mode="%MODE%">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -8,7 +8,10 @@
     :root { color-scheme:light; --bg:#edf2fa; --panel:#ffffff; --tile:#ffffff; --line:#c2cede; --text:#10213d; --muted:#52647b; --mint:#16704c; }
     * { box-sizing:border-box; }
     body { margin:0; background:var(--bg); color:var(--text); font:14px/1.5 "Pretendard","Noto Sans KR",system-ui,sans-serif; }
-    html:not([data-auth-ready="true"]) body {visibility: hidden;}
+    /* Unbuilt HTML is a standalone architecture preview. Built Vite pages keep the auth gate. */
+    #auth-status {display:none; padding:24px; color:var(--muted); }
+    html:not([data-local-preview="true"]):is([data-auth-required="true"],[data-build-mode]:not([data-build-mode^="%"])):not([data-auth-ready="true"]) :is(#app-header,main.shell-width) {display:none;}
+    html:not([data-local-preview="true"]):is([data-auth-required="true"],[data-build-mode]:not([data-build-mode^="%"])):not([data-auth-ready="true"]) #auth-status {display:block;}
     [hidden] { display:none !important; }
     button,a { font:inherit; }
     button { color:inherit; background:#ffffff; border:1px solid #c6d3e5; border-radius:6px; padding:7px 11px; cursor:pointer; }
@@ -26,7 +29,7 @@
     h1,h2,p { margin:0; }
     h1 { font-size:clamp(1.45rem,3vw,2rem); letter-spacing:-.03em; }
     h2 { font-size:1.1rem; }
-    header p,.description,.metric span,#node-detail { color:var(--muted); }
+    header p,.description,#node-detail { color:var(--muted); }
     header p { margin-top:5px; }
     .heading,.panel-head { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
     .heading,.panel-head { justify-content:space-between; }
@@ -36,87 +39,296 @@
     nav > * { flex:none; padding:10px 17px; border:0; border-radius:0; border-bottom:2px solid transparent; color:var(--muted); text-decoration:none; background:transparent; }
     nav [aria-current] { border-color:var(--mint); color:var(--mint); font-weight:700; }
     nav a:hover { color:var(--text); }
-    .metrics { display:grid; grid-template-columns:repeat(4,1fr); gap:10px; margin-bottom:12px; }
-    .metric,.panel { background:var(--panel); border:1px solid #d7e0ed; border-radius:8px; }
-    .metric { display:grid; gap:3px; padding:11px 14px; }
-    .metric strong { color:var(--mint); font-size:1.35rem; }
+    .panel { background:var(--panel); border:1px solid #d7e0ed; border-radius:8px; }
     .panel { padding:13px; }
     #node-detail { margin:8px 0; min-height:22px; font-size:.86rem; }
     .viewport { overflow:auto; border:1px solid #d7e0ed; border-radius:6px; background-color:#f9fbfe; background-image:linear-gradient(#dfe7f180 1px,transparent 1px),linear-gradient(90deg,#dfe7f180 1px,transparent 1px); background-size:38px 38px; }
-    #extent { position:relative; width:1200px; height:562px; }
-    #diagram { position:absolute; top:0; left:0; width:1200px; height:562px; transform-origin:0 0; }
-    .zone,.node,.routes { position:absolute; }
-    .zone { border:1px dashed #bac9dc; border-radius:9px; background:#eef3fae6; padding:9px 12px; color:#25344b; font-weight:700; }
-    .routes { inset:0; width:100%; height:100%; pointer-events:none; }
-    .route { fill:none; stroke:var(--mint); stroke-width:1.6; stroke-dasharray:4 4; animation:flow 1s linear infinite; }
-    .route[data-standby] { stroke:#78869a; animation:none; }
-    @keyframes flow { to { stroke-dashoffset:-16; } }
-    .node { display:grid; align-content:center; gap:1px; text-align:left; border:1px solid #ccd7e7; border-radius:7px; background:var(--tile); padding:5px 9px; line-height:1.3; }
-    .node[data-standby] { border-style:dashed; }
-    .node[aria-pressed="true"] { border-color:var(--mint); box-shadow:0 0 0 1px var(--mint); }
-    .node span { font-size:11px; color:var(--muted); }
-    .node small { color:var(--mint); font-size:11px; }
-    .node[data-standby] small { color:#68778c; }
     .scenario-choice { display:grid; gap:4px; width:min(330px,calc(100vw - 36px)); color:var(--muted); font-size:.86rem; }
     .scenario-choice select { width:100%; padding:8px 10px; color:var(--text); background:var(--bg); border:1px solid var(--line); border-radius:6px; font:inherit; }
     .scenario-message { padding:13px 16px; color:var(--muted); }
     .scenario-direct { display:block; width:max-content; margin:0 0 10px auto; color:var(--muted); font-size:.86rem; }
     .scenario-direct:hover { color:var(--mint); }
     .scenario-frame { display:block; width:100%; height:max(350px,calc(100dvh - var(--header-height,178px) - 60px)); border:0; }
-    @media(max-width:650px) { .metrics { grid-template-columns:repeat(2,1fr); } nav > * { padding-inline:11px; } }
-    @media(prefers-reduced-motion:reduce) { .route { animation:none; } }
+    @media(max-width:650px) { nav > * { padding-inline:11px; } }
+
       :root { --accent:#215db6; --accent-soft:#eaf2ff; }
     .brand { background:var(--panel); }
-    .brand strong,.metric strong { color:var(--accent); }
+    .brand strong { color:var(--accent); }
     nav [aria-current] { border-color:var(--accent); color:var(--accent); }
-    button:not(:disabled):hover,.node[aria-pressed="true"] { border-color:var(--accent); }
+    button:not(:disabled):hover { border-color:var(--accent); }
     button:disabled { background:#f3f6fa; color:#77849a; }
-    .node[aria-pressed="true"] { background:var(--accent-soft); box-shadow:0 0 0 1px var(--accent); }
     :focus-visible { outline-color:var(--accent); }
     .scenario-choice select { background:var(--panel); }
     .scenario-direct { color:var(--accent); }
+
+    .panel.topology-panel { border-radius:14px; padding:15px; }
+    .topology-panel .panel-head { gap:10px 22px; margin-bottom:12px; }
+    .topology-panel h2 { font-size:1.22rem; letter-spacing:-.02em; }
+    .map-legend { display:flex; align-items:center; gap:16px; flex-wrap:wrap; font-size:12px; color:#52647b; }
+    .map-legend span { display:inline-flex; align-items:center; gap:6px; white-space:nowrap; }
+    .legend-line { display:inline-block; width:22px; height:0; border-top:2px solid #16704c; }
+    .legend-line.standby { border-top:2px dashed #8190a0; }
+    .map-legend .legend-static { padding-left:11px; border-left:1px solid #d7e0ed; }
+    .viewport { border-radius:9px; background:#f5f8fc; }
+    #overview { display:grid; gap:14px; }
+    .architecture { display:block; width:100%; height:auto; }
+    .service-map { min-width:1000px; }
+    .architecture-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:14px; align-items:start; }
+    .compact-panel { min-width:0; }
+    .compact-map { min-width:280px; }
+    .compact-panel .panel-head { margin-bottom:10px; }
+    .map-detail { margin:10px 0 0; color:var(--muted); font-size:.85rem; }
+    @media(max-width:1080px) {
+      .architecture-grid { grid-template-columns:1fr; }
+      .compact-map { max-width:620px; margin:auto; }
+    }
+    .map-zone { fill:#e9f0fa; stroke:#aebed2; stroke-width:1.3; stroke-dasharray:6 5; }
+    .map-zone.cluster { fill:#e9f0fa; }
+    .map-zone.inner { fill:#f1f5fb; stroke:#c9d5e5; stroke-dasharray:none; }
+    .zone-title { fill:#304762; font-size:18px; font-weight:750; }
+    .zone-title.inner { fill:#5a6e86; font-size:15px; font-weight:650; }
+    .route-halo { fill:none; stroke:#f5f8fc; stroke-width:4.7; stroke-linecap:round; stroke-linejoin:round; }
+    .route { fill:none; stroke:#16704c; stroke-width:1.8; stroke-dasharray:5 3; stroke-linecap:round; stroke-linejoin:round; }
+    .route.standby { stroke:#8190a0; stroke-dasharray:3 5; }
+    .flow-dot { fill:#16704c; stroke:#f5f8fc; stroke-width:.8; pointer-events:none; }
+    .edge-label { font-size:12px; fill:#51677b; paint-order:stroke; stroke:#f1f5fb; stroke-width:4px; stroke-linejoin:round; pointer-events:none; }
+    .map-node { cursor:pointer; outline:none; }
+    .node-box { fill:#fff; stroke:#9fb3cc; stroke-width:1.4; }
+    .map-node.standby .node-box { fill:#f5f7fb; stroke:#9aa9b9; stroke-dasharray:6 4; }
+    .map-node:hover .node-box,.map-node:focus-visible .node-box,.map-node[aria-pressed="true"] .node-box { stroke:#215db6; stroke-width:2.2; }
+    .node-name { font-weight:750; fill:#10213d; letter-spacing:-.25px; }
+    .node-sub { fill:#53667c; }
+    .node-tag { font-weight:650; fill:#16704c; }
+    .node-tag.standby { fill:#68778c; }
+    .node-dot { fill:#16704c; }
+    .node-dot.standby { fill:#8190a0; }
+    #node-detail { margin:10px 1px 0; min-height:0; font-size:.83rem; }
+    @media(prefers-reduced-motion:reduce) { .flow-dot { display:none; } }
+    @media(max-width:650px) { .panel.topology-panel { padding:10px; } .map-legend { gap:10px; } }
+
+    /* Overview geometry imported from the approved final architecture diagram. */
+    .overview-heading { display:flex; align-items:center; justify-content:space-between; gap:16px; padding:0 5px; }
+    .overview-heading h2 { font-size:clamp(1.25rem,2vw,1.85rem); letter-spacing:-.03em; }
+    .topology-panel h3 { margin:0; font-size:1.22rem; letter-spacing:-.02em; }
+    .architecture { font-family:"Pretendard","Noto Sans CJK KR","Noto Sans KR",system-ui,sans-serif; }
+    .group-label { fill:#52647b; font-size:13px; font-weight:650; }
+    .workload-chip { fill:#f0f5fc; stroke:#dbe4f0; stroke-width:.7; }
+    .workload-text { fill:#304762; font-size:12px; font-weight:550; }
+    .map-legend .legend-line.active { position:relative; }
+    .map-legend .legend-line.active::after { content:""; position:absolute; width:5px; height:5px; border-radius:50%; background:#16704c; left:9px; top:-3.5px; }
+    .service-panel .viewport,.compact-panel .viewport { border:0; border-radius:0; }
+    .compact-panel .panel-head { margin-bottom:10px; }
+    @media(max-width:650px) { .overview-heading { align-items:flex-start; } .topology-panel h3 { font-size:1.05rem; } }
   </style>
+  <script>
+    (() => {
+      const root = document.documentElement;
+      const built = !root.dataset.buildMode.startsWith('%');
+      const service = location.hostname === 'aimw.duckdns.org';
+      const requireAuth = location.protocol !== 'file:' && (built || service);
+      root.dataset.authRequired = String(requireAuth);
+      if (!requireAuth) root.dataset.localPreview = 'true';
+    })();
+  </script>
 </head>
 <body>
+  <p id="auth-status" role="status">인증 확인 중입니다. 잠시만 기다려 주세요.</p>
   <header id="app-header" class="app-header">
-    <div class="brand"><div><strong>AIM</strong><span>CNC WearPoint · 통합 운영 관제</span></div><div class="mode">시뮬레이션 환경</div></div>
+    <div class="brand"><div><strong>AIM</strong><span>CNC WearPoint · 통합 운영 관제</span></div></div>
     <div class="shell-width">
       <div class="heading">
-        <div><h1>AIM 통합 운영 모니터링</h1><p>NHN Cloud · Kubernetes · CI/CD · MLOps · 장애 복구</p></div>
+        <div><h1>AIM 통합 운영 모니터링</h1><p>NHN Cloud · Kubernetes · IoT · CI/CD · MLOps</p></div>
         <div class="heading-controls">
-          <label id="scenario-selector" class="scenario-choice" for="scenario-choice" hidden><span id="scenario-label">장애 시나리오</span>
+          <label id="scenario-selector" class="scenario-choice" for="scenario-choice" hidden>장애 시나리오
             <select id="scenario-choice"></select>
           </label>
         </div>
       </div>
-      <nav id="scenario-nav" aria-label="장애 시연 페이지">
+      <nav id="scenario-nav" aria-label="운영 대시보드">
         <a href="#overview" data-panel="overview" id="overview-link" aria-current="true">구성도</a>
         <a href="/CNC_WearPoint_Process_Live.html" data-panel="iot" id="iot-link">IoT 공장 공정</a>
         <a href="#itinfra" data-panel="itinfra">IT 인프라</a>
         <a href="#mlops" data-panel="mlops">MLOps</a>
-        <a href="#monitor" data-panel="monitor">모니터링</a>
       </nav>
     </div>
   </header>
   <main class="shell-width">
     <div id="overview" aria-labelledby="overview-link">
-      <div class="metrics" aria-label="시연용 상태 지표">
-        <div class="metric"><span>서비스 응답 지연</span><strong><span id="latency" style="color:inherit">86</span> ms</strong><span>Mock SLO &lt; 200 ms</span></div>
-        <div class="metric"><span>서비스 요청 처리량</span><strong><span id="requests" style="color:inherit">121</span> req/s</strong><span>Mock 부하</span></div>
-        <div class="metric"><span>준비된 파드</span><strong>12</strong><span>Mock Ready Pods</span></div>
-        <div class="metric"><span>준비된 노드</span><strong>5</strong><span>Control 1 · Worker 4 (Mock)</span></div>
+      <div class="overview-heading">
+        <h2 id="overview-title">IT 인프라 · 전체 구성도</h2>
+        <div class="map-legend" aria-label="구성도 범례"><span><i class="legend-line active"></i>활성 경로</span></div>
       </div>
-      <section class="panel" aria-labelledby="topology-title">
-        <div class="panel-head">
-          <div><h2 id="topology-title">전체 인프라 통합 구성도</h2><p class="description">네트워크 · Kubernetes · 스토리지 · CI/CD</p></div>
-        </div>
-        <p id="node-detail" aria-live="polite">노드를 선택하면 역할과 연결 정보를 확인할 수 있습니다.</p>
-        <div class="viewport" id="viewport">
-          <div id="extent">
-            <div id="diagram"></div>
-          </div>
-        </div>
+      <section class="panel topology-panel service-panel" aria-labelledby="topology-title">
+        <div class="panel-head"><h3 id="topology-title">서비스 및 네트워크 구성</h3></div>
+        <div class="viewport" tabindex="0" aria-label="서비스 및 네트워크 구성도"><svg xmlns="http://www.w3.org/2000/svg" id="diagram-service" class="architecture service-map" viewBox="0 0 1440 440" role="group" aria-labelledby="map-title-service">
+<title id="map-title-service">네트워크 및 Kubernetes 노드 구성</title>
+<defs>
+            <pattern id="grid-service" width="24" height="24" patternUnits="userSpaceOnUse"><path d="M24 0H0V24" fill="none" stroke="#e2e9f2" stroke-width="1"/></pattern>
+            <marker id="active-service" markerWidth="10" markerHeight="10" refX="6" refY="3.5" orient="auto" markerUnits="userSpaceOnUse" viewBox="0 0 7 7"><path d="M0 0L7 3.5 0 7Z" fill="#16704c"/></marker>
+            <marker id="standby-service" markerWidth="10" markerHeight="10" refX="6" refY="3.5" orient="auto" markerUnits="userSpaceOnUse" viewBox="0 0 7 7"><path d="M0 0L7 3.5 0 7Z" fill="#8190a0"/></marker>
+        </defs>
+        <rect width="1440" height="440" fill="#f5f8fc"/><rect width="1440" height="440" fill="url(#grid-service)"/>
+<rect class="map-zone" x="12" y="12" width="286" height="224" rx="9"/><text class="zone-title" x="26" y="37">NETWORK · 서비스 진입</text>
+<rect class="map-zone" x="12" y="248" width="286" height="180" rx="9"/><text class="zone-title" x="26" y="273">NETWORK · 내부망</text>
+<rect class="map-zone" x="314" y="12" width="1114" height="416" rx="9"/><text class="zone-title" x="328" y="37">KUBERNETES · 노드 구성</text>
+<g class="map-routes" aria-hidden="true">
+<path class="route-halo" d="M155 116 L155 154"/><path class="route active" d="M155 116 L155 154" marker-end="url(#active-service)"/>
+<path class="route-halo" d="M155 340 L155 370"/><path class="route active" d="M155 340 L155 370" marker-end="url(#active-service)"/>
+<path class="route-halo" d="M871 124 L871 154 L462.0 154 L462.0 190"/><path class="route active" d="M871 124 L871 154 L462.0 154 L462.0 190" marker-end="url(#active-service)"/>
+<path class="route-halo" d="M276 186 L306 186 L306 401 L462.0 401 L462.0 368"/><path class="route active" d="M276 186 L306 186 L306 401 L462.0 401 L462.0 368" marker-end="url(#active-service)"/>
+<path class="route-halo" d="M871 124 L871 154 L734.0 154 L734.0 190"/><path class="route active" d="M871 124 L871 154 L734.0 154 L734.0 190" marker-end="url(#active-service)"/>
+<path class="route-halo" d="M276 186 L306 186 L306 401 L734.0 401 L734.0 368"/><path class="route active" d="M276 186 L306 186 L306 401 L734.0 401 L734.0 368" marker-end="url(#active-service)"/>
+<path class="route-halo" d="M871 124 L871 154 L1006.0 154 L1006.0 190"/><path class="route active" d="M871 124 L871 154 L1006.0 154 L1006.0 190" marker-end="url(#active-service)"/>
+<path class="route-halo" d="M276 186 L306 186 L306 401 L1006.0 401 L1006.0 368"/><path class="route active" d="M276 186 L306 186 L306 401 L1006.0 401 L1006.0 368" marker-end="url(#active-service)"/>
+<path class="route-halo" d="M871 124 L871 154 L1278.0 154 L1278.0 190"/><path class="route active" d="M871 124 L871 154 L1278.0 154 L1278.0 190" marker-end="url(#active-service)"/>
+<path class="route-halo" d="M276 186 L306 186 L306 401 L1278.0 401 L1278.0 368"/><path class="route active" d="M276 186 L306 186 L306 401 L1278.0 401 L1278.0 368" marker-end="url(#active-service)"/>
+
+
+
+
+
+
+
+
+
+
+<circle class="flow-dot" r="3.5"><animateMotion path="M155 116 L155 154" dur="1.00s" begin="-0.00s" repeatCount="indefinite" calcMode="linear"/></circle><circle class="flow-dot" r="3.5"><animateMotion path="M155 340 L155 370" dur="1.00s" begin="-0.53s" repeatCount="indefinite" calcMode="linear"/></circle><circle class="flow-dot" r="3.5"><animateMotion path="M871 124 L871 154 L462.0 154 L462.0 190" dur="5.28s" begin="-1.06s" repeatCount="indefinite" calcMode="linear"/></circle><circle class="flow-dot" r="3.5"><animateMotion path="M276 186 L306 186 L306 401 L462.0 401 L462.0 368" dur="4.82s" begin="-1.59s" repeatCount="indefinite" calcMode="linear"/></circle><circle class="flow-dot" r="3.5"><animateMotion path="M871 124 L871 154 L734.0 154 L734.0 190" dur="2.26s" begin="-2.12s" repeatCount="indefinite" calcMode="linear"/></circle><circle class="flow-dot" r="3.5"><animateMotion path="M276 186 L306 186 L306 401 L734.0 401 L734.0 368" dur="7.84s" begin="-2.65s" repeatCount="indefinite" calcMode="linear"/></circle><circle class="flow-dot" r="3.5"><animateMotion path="M871 124 L871 154 L1006.0 154 L1006.0 190" dur="2.23s" begin="-0.95s" repeatCount="indefinite" calcMode="linear"/></circle><circle class="flow-dot" r="3.5"><animateMotion path="M276 186 L306 186 L306 401 L1006.0 401 L1006.0 368" dur="9.00s" begin="-3.71s" repeatCount="indefinite" calcMode="linear"/></circle><circle class="flow-dot" r="3.5"><animateMotion path="M871 124 L871 154 L1278.0 154 L1278.0 190" dur="5.26s" begin="-4.24s" repeatCount="indefinite" calcMode="linear"/></circle><circle class="flow-dot" r="3.5"><animateMotion path="M276 186 L306 186 L306 401 L1278.0 401 L1278.0 368" dur="9.00s" begin="-4.77s" repeatCount="indefinite" calcMode="linear"/></circle></g>
+<g class="map-node " data-node="service-user" data-detail="사용자 · 외부 서비스에 접속합니다." tabindex="0" role="button" aria-label="사용자 · WearPoint Web" aria-pressed="false"><title>사용자 · 외부 서비스에 접속합니다.</title><rect class="node-box" x="34" y="52" width="242" height="64" rx="8"/><text class="node-name" x="46" y="80" font-size="18">사용자</text><text class="node-sub" x="46" y="100" font-size="14">WearPoint Web</text>
+</g>
+<g class="map-node " data-node="service-lb" data-detail="LB Server · 서비스 요청을 Worker NodePort로 전달합니다." tabindex="0" role="button" aria-label="LB Server · Nginx · server-lb" aria-pressed="false"><title>LB Server · 서비스 요청을 Worker NodePort로 전달합니다.</title><rect class="node-box" x="34" y="154" width="242" height="64" rx="8"/><text class="node-name" x="46" y="182" font-size="18">LB Server</text><text class="node-sub" x="46" y="202" font-size="14">Nginx · server-lb</text>
+</g>
+<g class="map-node " data-node="service-vpn" data-detail="VPN Server · 내부 관리 네트워크에 접속합니다." tabindex="0" role="button" aria-label="VPN Server · 내부망 접근" aria-pressed="false"><title>VPN Server · 내부 관리 네트워크에 접속합니다.</title><rect class="node-box" x="34" y="290" width="242" height="50" rx="8"/><text class="node-name" x="46" y="312" font-size="18">VPN Server</text><text class="node-sub" x="46" y="331" font-size="14">내부망 접근</text>
+</g>
+<g class="map-node " data-node="service-dns" data-detail="DNS Server · 내부 도메인 이름을 해석합니다." tabindex="0" role="button" aria-label="DNS Server · *.aim.internal" aria-pressed="false"><title>DNS Server · 내부 도메인 이름을 해석합니다.</title><rect class="node-box" x="34" y="370" width="242" height="50" rx="8"/><text class="node-name" x="46" y="392" font-size="18">DNS Server</text><text class="node-sub" x="46" y="411" font-size="14">*.aim.internal</text>
+</g>
+<g class="map-node " data-node="service-cp" data-detail="Control Plane · 노드 감시 및 워크로드 관리" tabindex="0" role="button" aria-label="Control Plane · API Server · etcd · Scheduler · Controller" aria-pressed="false"><title>Control Plane · 노드 감시 및 워크로드 관리</title><rect class="node-box" x="696" y="50" width="350" height="74" rx="8"/><text class="node-name" x="708" y="78" font-size="18">Control Plane</text><text class="node-sub" x="708" y="98" font-size="13">API Server · etcd · Scheduler · Controller</text>
+</g>
+<g class="map-node " data-node="service-compute-1" data-detail="Compute-1 · Worker VM에 주요 워크로드가 배치되는 예시입니다." tabindex="0" role="button" aria-label="Compute-1 · Envoy Proxy · NodePort" aria-pressed="false"><title>Compute-1 · Worker VM에 주요 워크로드가 배치되는 예시입니다.</title><rect class="node-box" x="334" y="190" width="256" height="178" rx="8"/><text class="node-name" x="346" y="218" font-size="18">Compute-1</text><text class="node-sub" x="346" y="238" font-size="14">Envoy Proxy · NodePort</text>
+<path d="M346 248H578" stroke="#dce5ef" stroke-width="1"/><rect class="workload-chip" x="346" y="259" width="110" height="23" rx="4"/><text class="workload-text" x="401" y="275" text-anchor="middle">Frontend</text><rect class="workload-chip" x="464" y="259" width="110" height="23" rx="4"/><text class="workload-text" x="519" y="275" text-anchor="middle">Backend</text><rect class="workload-chip" x="346" y="289" width="110" height="23" rx="4"/><text class="workload-text" x="401" y="305" text-anchor="middle">Model Serving</text><rect class="workload-chip" x="464" y="289" width="110" height="23" rx="4"/><text class="workload-text" x="519" y="305" text-anchor="middle">MySQL HA-2</text><rect class="workload-chip" x="346" y="319" width="110" height="23" rx="4"/><text class="workload-text" x="401" y="335" text-anchor="middle">MLflow</text><rect class="workload-chip" x="464" y="319" width="110" height="23" rx="4"/><text class="workload-text" x="519" y="335" text-anchor="middle">Argo CD</text></g>
+<g class="map-node " data-node="service-compute-2" data-detail="Compute-2 · Worker VM에 주요 워크로드가 배치되는 예시입니다." tabindex="0" role="button" aria-label="Compute-2 · Envoy Proxy · NodePort" aria-pressed="false"><title>Compute-2 · Worker VM에 주요 워크로드가 배치되는 예시입니다.</title><rect class="node-box" x="606" y="190" width="256" height="178" rx="8"/><text class="node-name" x="618" y="218" font-size="18">Compute-2</text><text class="node-sub" x="618" y="238" font-size="14">Envoy Proxy · NodePort</text>
+<path d="M618 248H850" stroke="#dce5ef" stroke-width="1"/><rect class="workload-chip" x="618" y="259" width="110" height="23" rx="4"/><text class="workload-text" x="673" y="275" text-anchor="middle">Backend</text><rect class="workload-chip" x="736" y="259" width="110" height="23" rx="4"/><text class="workload-text" x="791" y="275" text-anchor="middle">Model Serving</text><rect class="workload-chip" x="618" y="289" width="110" height="23" rx="4"/><text class="workload-text" x="673" y="305" text-anchor="middle">MySQL Router</text><rect class="workload-chip" x="736" y="289" width="110" height="23" rx="4"/><text class="workload-text" x="791" y="305" text-anchor="middle">MySQL HA-0</text><rect class="workload-chip" x="618" y="319" width="110" height="23" rx="4"/><text class="workload-text" x="673" y="335" text-anchor="middle">Keycloak</text><rect class="workload-chip" x="736" y="319" width="110" height="23" rx="4"/><text class="workload-text" x="791" y="335" text-anchor="middle">CoreDNS</text></g>
+<g class="map-node " data-node="service-compute-3" data-detail="Compute-3 · Worker VM에 주요 워크로드가 배치되는 예시입니다." tabindex="0" role="button" aria-label="Compute-3 · Envoy Proxy · NodePort" aria-pressed="false"><title>Compute-3 · Worker VM에 주요 워크로드가 배치되는 예시입니다.</title><rect class="node-box" x="878" y="190" width="256" height="178" rx="8"/><text class="node-name" x="890" y="218" font-size="18">Compute-3</text><text class="node-sub" x="890" y="238" font-size="14">Envoy Proxy · NodePort</text>
+<path d="M890 248H1122" stroke="#dce5ef" stroke-width="1"/><rect class="workload-chip" x="890" y="259" width="110" height="23" rx="4"/><text class="workload-text" x="945" y="275" text-anchor="middle">MySQL Router</text><rect class="workload-chip" x="1008" y="259" width="110" height="23" rx="4"/><text class="workload-text" x="1063" y="275" text-anchor="middle">MySQL HA-1</text><rect class="workload-chip" x="890" y="289" width="110" height="23" rx="4"/><text class="workload-text" x="945" y="305" text-anchor="middle">Keycloak</text><rect class="workload-chip" x="1008" y="289" width="110" height="23" rx="4"/><text class="workload-text" x="1063" y="305" text-anchor="middle">Prometheus</text><rect class="workload-chip" x="890" y="319" width="110" height="23" rx="4"/><text class="workload-text" x="945" y="335" text-anchor="middle">Alertmanager</text><rect class="workload-chip" x="1008" y="319" width="110" height="23" rx="4"/><text class="workload-text" x="1063" y="335" text-anchor="middle">Grafana</text></g>
+<g class="map-node " data-node="service-compute-4" data-detail="Compute-4 · Worker VM에 주요 워크로드가 배치되는 예시입니다." tabindex="0" role="button" aria-label="Compute-4 · Envoy Proxy · NodePort" aria-pressed="false"><title>Compute-4 · Worker VM에 주요 워크로드가 배치되는 예시입니다.</title><rect class="node-box" x="1150" y="190" width="256" height="178" rx="8"/><text class="node-name" x="1162" y="218" font-size="18">Compute-4</text><text class="node-sub" x="1162" y="238" font-size="14">Envoy Proxy · NodePort</text>
+<path d="M1162 248H1394" stroke="#dce5ef" stroke-width="1"/><rect class="workload-chip" x="1162" y="259" width="110" height="23" rx="4"/><text class="workload-text" x="1217" y="275" text-anchor="middle">Frontend</text><rect class="workload-chip" x="1280" y="259" width="110" height="23" rx="4"/><text class="workload-text" x="1335" y="275" text-anchor="middle">CoreDNS</text><rect class="workload-chip" x="1162" y="289" width="110" height="23" rx="4"/><text class="workload-text" x="1217" y="305" text-anchor="middle">IoT Recovery</text><rect class="workload-chip" x="1280" y="289" width="110" height="23" rx="4"/><text class="workload-text" x="1335" y="305" text-anchor="middle">Quality Validator</text><rect class="workload-chip" x="1162" y="319" width="110" height="23" rx="4"/><text class="workload-text" x="1217" y="335" text-anchor="middle">Auto Rollback</text></g>
+<text class="group-label" x="1040" y="147" text-anchor="middle">노드 감시 / 워크로드 관리</text><text class="group-label" x="760" y="421" text-anchor="middle">서비스 요청 · NodePort</text><text class="group-label" x="1404" y="421" text-anchor="end">공유 스토리지 · NFS/PVC</text></svg></div>
+        <p class="map-detail" aria-live="polite" hidden></p>
       </section>
+      <div class="architecture-grid">
+        <section class="panel topology-panel compact-panel" aria-labelledby="title-iot">
+          <div class="panel-head"><h3 id="title-iot">IoT · 공정 데이터 수집</h3></div>
+          <div class="viewport" aria-label="IoT · 공정 데이터 수집"><svg xmlns="http://www.w3.org/2000/svg" id="diagram-iot" class="architecture compact-map" viewBox="0 0 480 400" role="group" aria-labelledby="map-title-iot">
+<title id="map-title-iot">IoT 공정 데이터 흐름</title>
+<defs>
+            <pattern id="grid-iot" width="24" height="24" patternUnits="userSpaceOnUse"><path d="M24 0H0V24" fill="none" stroke="#e2e9f2" stroke-width="1"/></pattern>
+            <marker id="active-iot" markerWidth="10" markerHeight="10" refX="6" refY="3.5" orient="auto" markerUnits="userSpaceOnUse" viewBox="0 0 7 7"><path d="M0 0L7 3.5 0 7Z" fill="#16704c"/></marker>
+            <marker id="standby-iot" markerWidth="10" markerHeight="10" refX="6" refY="3.5" orient="auto" markerUnits="userSpaceOnUse" viewBox="0 0 7 7"><path d="M0 0L7 3.5 0 7Z" fill="#8190a0"/></marker>
+        </defs>
+        <rect width="480" height="400" fill="#f5f8fc"/><rect width="480" height="400" fill="url(#grid-iot)"/>
+<g class="map-routes" aria-hidden="true">
+<path class="route-halo" d="M122 82 L122 100 L166 100 L166 118"/><path class="route active" d="M122 82 L122 100 L166 100 L166 118" marker-end="url(#active-iot)"/>
+<path class="route-halo" d="M358 82 L358 100 L314 100 L314 118"/><path class="route active" d="M358 82 L358 100 L314 100 L314 118" marker-end="url(#active-iot)"/>
+<path class="route-halo" d="M240 172 L240 218"/><path class="route active" d="M240 172 L240 218" marker-end="url(#active-iot)"/>
+<path class="route-halo" d="M240 272 L240 318"/><path class="route active" d="M240 272 L240 318" marker-end="url(#active-iot)"/>
+
+
+
+
+<circle class="flow-dot" r="3.5"><animateMotion path="M122 82 L122 100 L166 100 L166 118" dur="1.00s" begin="-0.00s" repeatCount="indefinite" calcMode="linear"/></circle><circle class="flow-dot" r="3.5"><animateMotion path="M358 82 L358 100 L314 100 L314 118" dur="1.00s" begin="-0.53s" repeatCount="indefinite" calcMode="linear"/></circle><circle class="flow-dot" r="3.5"><animateMotion path="M240 172 L240 218" dur="1.00s" begin="-0.06s" repeatCount="indefinite" calcMode="linear"/></circle><circle class="flow-dot" r="3.5"><animateMotion path="M240 272 L240 318" dur="1.00s" begin="-0.59s" repeatCount="indefinite" calcMode="linear"/></circle></g>
+<g class="map-node " data-node="iot-cnc" data-detail="물리 센서 · 가공 중 센서 시계열을 기록합니다." tabindex="0" role="button" aria-label="물리 센서 · 4채널 · CSV" aria-pressed="false"><title>물리 센서 · 가공 중 센서 시계열을 기록합니다.</title><rect class="node-box" x="24" y="18" width="196" height="64" rx="8"/><text class="node-name" x="36" y="46" font-size="18">물리 센서</text><text class="node-sub" x="36" y="66" font-size="14">4채널 · CSV</text>
+</g>
+<g class="map-node " data-node="iot-camera" data-detail="카메라 · 가공 후 절삭날 이미지를 촬영합니다." tabindex="0" role="button" aria-label="카메라 · 공구 이미지 · JPG" aria-pressed="false"><title>카메라 · 가공 후 절삭날 이미지를 촬영합니다.</title><rect class="node-box" x="260" y="18" width="196" height="64" rx="8"/><text class="node-name" x="272" y="46" font-size="18">카메라</text><text class="node-sub" x="272" y="66" font-size="14">공구 이미지 · JPG</text>
+</g>
+<g class="map-node " data-node="iot-gateway" data-detail="IoT Gateway · 센서 및 공구 이미지 데이터를 측정별로 업로드합니다." tabindex="0" role="button" aria-label="IoT Gateway · server-iot · 데이터 전송" aria-pressed="false"><title>IoT Gateway · 센서 및 공구 이미지 데이터를 측정별로 업로드합니다.</title><rect class="node-box" x="76" y="118" width="328" height="54" rx="8"/><text class="node-name" x="88" y="140" font-size="18">IoT Gateway</text><text class="node-sub" x="88" y="159" font-size="14">server-iot · 데이터 전송</text>
+</g>
+<g class="map-node " data-node="iot-minio" data-detail="MinIO · 측정 파일을 보관합니다." tabindex="0" role="button" aria-label="MinIO · Object Storage · JPG / CSV" aria-pressed="false"><title>MinIO · 측정 파일을 보관합니다.</title><rect class="node-box" x="76" y="218" width="328" height="54" rx="8"/><text class="node-name" x="88" y="240" font-size="18">MinIO</text><text class="node-sub" x="88" y="259" font-size="14">Object Storage · JPG / CSV</text>
+</g>
+<g class="map-node " data-node="iot-backend" data-detail="Backend / Model Serving · Backend의 추론 Worker가 저장된 파일을 조회하고 Model Serving을 호출합니다." tabindex="0" role="button" aria-label="Backend / Model Serving · MinIO 조회, 마모량 예측" aria-pressed="false"><title>Backend / Model Serving · Backend의 추론 Worker가 저장된 파일을 조회하고 Model Serving을 호출합니다.</title><rect class="node-box" x="76" y="318" width="328" height="54" rx="8"/><text class="node-name" x="88" y="340" font-size="18">Backend / Model Serving</text><text class="node-sub" x="88" y="359" font-size="14">MinIO 조회, 마모량 예측</text>
+</g>
+</svg></div>
+          <p class="map-detail" aria-live="polite" hidden></p>
+        </section>
+        <section class="panel topology-panel compact-panel" aria-labelledby="title-ci">
+          <div class="panel-head"><h3 id="title-ci">CI/CD · 애플리케이션 배포</h3></div>
+          <div class="viewport" aria-label="CI/CD · 애플리케이션 배포"><svg xmlns="http://www.w3.org/2000/svg" id="diagram-ci" class="architecture compact-map" viewBox="0 0 480 400" role="group" aria-labelledby="map-title-ci">
+<title id="map-title-ci">CI/CD 애플리케이션 배포</title>
+<defs>
+            <pattern id="grid-ci" width="24" height="24" patternUnits="userSpaceOnUse"><path d="M24 0H0V24" fill="none" stroke="#e2e9f2" stroke-width="1"/></pattern>
+            <marker id="active-ci" markerWidth="10" markerHeight="10" refX="6" refY="3.5" orient="auto-start-reverse" markerUnits="userSpaceOnUse" viewBox="0 0 7 7"><path d="M0 0L7 3.5 0 7Z" fill="#16704c"/></marker>
+            <marker id="standby-ci" markerWidth="10" markerHeight="10" refX="6" refY="3.5" orient="auto" markerUnits="userSpaceOnUse" viewBox="0 0 7 7"><path d="M0 0L7 3.5 0 7Z" fill="#8190a0"/></marker>
+        </defs>
+        <rect width="480" height="400" fill="#f5f8fc"/><rect width="480" height="400" fill="url(#grid-ci)"/>
+<g class="map-routes" aria-hidden="true">
+<path class="route-halo" d="M150 72 L150 90 L122 90 L122 108"/><path class="route active" d="M150 72 L150 90 L122 90 L122 108" marker-end="url(#active-ci)"/>
+<path class="route-halo" d="M220 140 L260 140"/><path class="route active" d="M220 140 L260 140" marker-end="url(#active-ci)" marker-start="url(#active-ci)"/>
+<path class="route-halo" d="M122 172 L122 218"/><path class="route active" d="M122 172 L122 218" marker-end="url(#active-ci)"/>
+<path class="route-halo" d="M180 172 L180 196 L358 196 L358 218"/><path class="route active" d="M180 172 L180 196 L358 196 L358 218" marker-end="url(#active-ci)"/>
+<path class="route-halo" d="M122 272 L122 318"/><path class="route active" d="M122 272 L122 318" marker-end="url(#active-ci)"/>
+<path class="route-halo" d="M358 272 L358 318"/><path class="route active" d="M358 272 L358 318" marker-end="url(#active-ci)"/>
+<path class="route-halo" d="M260 345 L220 345"/><path class="route active" d="M260 345 L220 345" marker-end="url(#active-ci)"/>
+
+
+
+
+
+
+
+<circle class="flow-dot" r="3.5"><animateMotion path="M150 72 L150 90 L122 90 L122 108" dur="1.00s" begin="-0.00s" repeatCount="indefinite" calcMode="linear"/></circle><circle class="flow-dot" r="3.5"><animateMotion path="M220 140 L260 140" dur="1.00s" begin="-0.53s" repeatCount="indefinite" calcMode="linear"/></circle><circle class="flow-dot" r="3.5"><animateMotion path="M260 140 L220 140" dur="1.00s" begin="-0.99s" repeatCount="indefinite" calcMode="linear"/></circle><circle class="flow-dot" r="3.5"><animateMotion path="M122 172 L122 218" dur="1.00s" begin="-0.06s" repeatCount="indefinite" calcMode="linear"/></circle><circle class="flow-dot" r="3.5"><animateMotion path="M180 172 L180 196 L358 196 L358 218" dur="2.49s" begin="-1.59s" repeatCount="indefinite" calcMode="linear"/></circle><circle class="flow-dot" r="3.5"><animateMotion path="M122 272 L122 318" dur="1.00s" begin="-0.12s" repeatCount="indefinite" calcMode="linear"/></circle><circle class="flow-dot" r="3.5"><animateMotion path="M358 272 L358 318" dur="1.00s" begin="-0.65s" repeatCount="indefinite" calcMode="linear"/></circle><circle class="flow-dot" r="3.5"><animateMotion path="M260 345 L220 345" dur="1.00s" begin="-0.18s" repeatCount="indefinite" calcMode="linear"/></circle></g>
+<g class="map-node " data-node="ci-gitea" data-detail="Gitea · 애플리케이션 코드의 Git 저장소입니다." tabindex="0" role="button" aria-label="Gitea · 애플리케이션 소스 저장소" aria-pressed="false"><title>Gitea · 애플리케이션 코드의 Git 저장소입니다.</title><rect class="node-box" x="76" y="18" width="328" height="54" rx="8"/><text class="node-name" x="88" y="40" font-size="18">Gitea</text><text class="node-sub" x="88" y="59" font-size="14">애플리케이션 소스 저장소</text>
+</g>
+<g class="map-node " data-node="ci-jenkins" data-detail="Jenkins · 코드 검증, OCI 이미지 빌드·등록 및 배포 매니페스트 갱신을 담당합니다." tabindex="0" role="button" aria-label="Jenkins · Buildah · 이미지 빌드" aria-pressed="false"><title>Jenkins · 코드 검증, OCI 이미지 빌드·등록 및 배포 매니페스트 갱신을 담당합니다.</title><rect class="node-box" x="24" y="108" width="196" height="64" rx="8"/><text class="node-name" x="36" y="136" font-size="18">Jenkins</text><text class="node-sub" x="36" y="156" font-size="14">Buildah · 이미지 빌드</text>
+</g>
+<g class="map-node " data-node="ci-sonar" data-detail="SonarQube · 코드를 정적 분석하고 품질 기준 결과를 Jenkins에 전달합니다." tabindex="0" role="button" aria-label="SonarQube · 코드 분석 · Quality Gate" aria-pressed="false"><title>SonarQube · 코드를 정적 분석하고 품질 기준 결과를 Jenkins에 전달합니다.</title><rect class="node-box" x="260" y="108" width="196" height="64" rx="8"/><text class="node-name" x="272" y="136" font-size="18">SonarQube</text><text class="node-sub" x="272" y="156" font-size="14">코드 분석 · Quality Gate</text>
+</g>
+<g class="map-node " data-node="ci-zot" data-detail="Zot Registry · 빌드한 OCI 이미지를 저장합니다." tabindex="0" role="button" aria-label="Zot Registry · 컨테이너 이미지" aria-pressed="false"><title>Zot Registry · 빌드한 OCI 이미지를 저장합니다.</title><rect class="node-box" x="24" y="218" width="196" height="54" rx="8"/><text class="node-name" x="36" y="240" font-size="18">Zot Registry</text><text class="node-sub" x="36" y="259" font-size="14">컨테이너 이미지</text>
+</g>
+<g class="map-node " data-node="ci-manifest" data-detail="aim-deploy · GitOps에 필요한 선언적 배포 설정을 저장합니다." tabindex="0" role="button" aria-label="aim-deploy · Gitea · 배포 Manifest" aria-pressed="false"><title>aim-deploy · GitOps에 필요한 선언적 배포 설정을 저장합니다.</title><rect class="node-box" x="260" y="218" width="196" height="54" rx="8"/><text class="node-name" x="272" y="240" font-size="18">aim-deploy</text><text class="node-sub" x="272" y="259" font-size="14">Gitea · 배포 Manifest</text>
+</g>
+<g class="map-node " data-node="ci-k8s" data-detail="Kubernetes · Registry에서 이미지를 가져와 워크로드를 실행합니다." tabindex="0" role="button" aria-label="Kubernetes · 이미지 Pull · Rollout" aria-pressed="false"><title>Kubernetes · Registry에서 이미지를 가져와 워크로드를 실행합니다.</title><rect class="node-box" x="24" y="318" width="196" height="54" rx="8"/><text class="node-name" x="36" y="340" font-size="18">Kubernetes</text><text class="node-sub" x="36" y="359" font-size="14">이미지 Pull · Rollout</text>
+</g>
+<g class="map-node " data-node="ci-argocd" data-detail="Argo CD · aim-deploy 리소스를 Kubernetes와 동기화합니다." tabindex="0" role="button" aria-label="Argo CD · GitOps · Sync" aria-pressed="false"><title>Argo CD · aim-deploy 리소스를 Kubernetes와 동기화합니다.</title><rect class="node-box" x="260" y="318" width="196" height="54" rx="8"/><text class="node-name" x="272" y="340" font-size="18">Argo CD</text><text class="node-sub" x="272" y="359" font-size="14">GitOps · Sync</text>
+</g>
+</svg></div>
+          <p class="map-detail" aria-live="polite" hidden></p>
+        </section>
+        <section class="panel topology-panel compact-panel" aria-labelledby="title-mlops">
+          <div class="panel-head"><h3 id="title-mlops">MLOps · 모델 배포</h3></div>
+          <div class="viewport" aria-label="MLOps · 모델 배포"><svg xmlns="http://www.w3.org/2000/svg" id="diagram-mlops" class="architecture compact-map" viewBox="0 0 480 400" role="group" aria-labelledby="map-title-mlops">
+<title id="map-title-mlops">MLOps 모델 배포 및 품질 검증</title>
+<defs>
+            <pattern id="grid-mlops" width="24" height="24" patternUnits="userSpaceOnUse"><path d="M24 0H0V24" fill="none" stroke="#e2e9f2" stroke-width="1"/></pattern>
+            <marker id="active-mlops" markerWidth="10" markerHeight="10" refX="6" refY="3.5" orient="auto" markerUnits="userSpaceOnUse" viewBox="0 0 7 7"><path d="M0 0L7 3.5 0 7Z" fill="#16704c"/></marker>
+            <marker id="standby-mlops" markerWidth="10" markerHeight="10" refX="6" refY="3.5" orient="auto" markerUnits="userSpaceOnUse" viewBox="0 0 7 7"><path d="M0 0L7 3.5 0 7Z" fill="#8190a0"/></marker>
+        </defs>
+        <rect width="480" height="400" fill="#f5f8fc"/><rect width="480" height="400" fill="url(#grid-mlops)"/>
+<g class="map-routes" aria-hidden="true">
+<path class="route-halo" d="M150 72 L150 86 L122 86 L122 100"/><path class="route active" d="M150 72 L150 86 L122 86 L122 100" marker-end="url(#active-mlops)"/>
+<path class="route-halo" d="M220 127 L260 127"/><path class="route active" d="M220 127 L260 127" marker-end="url(#active-mlops)"/>
+<path class="route-halo" d="M358 154 L358 168 L314 168 L314 181"/><path class="route active" d="M358 154 L358 168 L314 168 L314 181" marker-end="url(#active-mlops)"/>
+<path class="route-halo" d="M240 235 L240 257"/><path class="route active" d="M240 235 L240 257" marker-end="url(#active-mlops)"/>
+<path class="route-halo" d="M240 311 L240 337"/><path class="route active" d="M240 311 L240 337" marker-end="url(#active-mlops)"/>
+
+
+
+
+
+<path class="route-halo" d="M76 45 L10 45 L10 284 L76 284"/><path class="route active" d="M76 45 L10 45 L10 284 L76 284" marker-end="url(#active-mlops)"/><circle class="flow-dot" r="3.5"><animateMotion path="M150 72 L150 86 L122 86 L122 100" dur="1.00s" begin="-0.00s" repeatCount="indefinite" calcMode="linear"/></circle><circle class="flow-dot" r="3.5"><animateMotion path="M220 127 L260 127" dur="1.00s" begin="-0.53s" repeatCount="indefinite" calcMode="linear"/></circle><circle class="flow-dot" r="3.5"><animateMotion path="M358 154 L358 168 L314 168 L314 181" dur="1.00s" begin="-0.06s" repeatCount="indefinite" calcMode="linear"/></circle><circle class="flow-dot" r="3.5"><animateMotion path="M240 235 L240 257" dur="1.00s" begin="-0.59s" repeatCount="indefinite" calcMode="linear"/></circle><circle class="flow-dot" r="3.5"><animateMotion path="M240 311 L240 337" dur="1.00s" begin="-0.12s" repeatCount="indefinite" calcMode="linear"/></circle><circle class="flow-dot" r="3.5"><animateMotion path="M76 45 L10 45 L10 284 L76 284" dur="4.12s" begin="-2.65s" repeatCount="indefinite" calcMode="linear"/></circle></g>
+<g class="map-node " data-node="mlops-mlflow" data-detail="MLflow · 검증 및 승인 모델 버전과 champion Alias를 관리합니다." tabindex="0" role="button" aria-label="MLflow · Model Registry · champion Alias" aria-pressed="false"><title>MLflow · 검증 및 승인 모델 버전과 champion Alias를 관리합니다.</title><rect class="node-box" x="76" y="18" width="328" height="54" rx="8"/><text class="node-name" x="88" y="40" font-size="18">MLflow</text><text class="node-sub" x="88" y="59" font-size="13">Model Registry · champion Alias</text>
+</g>
+<g class="map-node " data-node="mlops-watch" data-detail="Model Watch · MLflow champion Alias 변경을 감시합니다." tabindex="0" role="button" aria-label="Model Watch · Jenkins · Alias 감시" aria-pressed="false"><title>Model Watch · MLflow champion Alias 변경을 감시합니다.</title><rect class="node-box" x="24" y="100" width="196" height="54" rx="8"/><text class="node-name" x="36" y="122" font-size="18">Model Watch</text><text class="node-sub" x="36" y="141" font-size="14">Jenkins · Alias 감시</text>
+</g>
+<g class="map-node " data-node="mlops-deploy" data-detail="Model Deploy · 모델 URI 및 버전을 배포 매니페스트에 반영합니다." tabindex="0" role="button" aria-label="Model Deploy · Jenkins · 모델 배포" aria-pressed="false"><title>Model Deploy · 모델 URI 및 버전을 배포 매니페스트에 반영합니다.</title><rect class="node-box" x="260" y="100" width="196" height="54" rx="8"/><text class="node-name" x="272" y="122" font-size="18">Model Deploy</text><text class="node-sub" x="272" y="141" font-size="14">Jenkins · 모델 배포</text>
+</g>
+<g class="map-node " data-node="mlops-gitops" data-detail="GitOps · 모델 버전이 반영된 매니페스트를 Kubernetes에 적용합니다." tabindex="0" role="button" aria-label="GitOps · Gitea · Argo CD" aria-pressed="false"><title>GitOps · 모델 버전이 반영된 매니페스트를 Kubernetes에 적용합니다.</title><rect class="node-box" x="76" y="181" width="328" height="54" rx="8"/><text class="node-name" x="88" y="203" font-size="18">GitOps</text><text class="node-sub" x="88" y="222" font-size="14">Gitea · Argo CD</text>
+</g>
+<g class="map-node " data-node="mlops-serving" data-detail="Model Serving · 배포된 모델을 로드하여 추론을 제공합니다." tabindex="0" role="button" aria-label="Model Serving · ONNX Runtime · 모델 로딩" aria-pressed="false"><title>Model Serving · 배포된 모델을 로드하여 추론을 제공합니다.</title><rect class="node-box" x="76" y="257" width="328" height="54" rx="8"/><text class="node-name" x="88" y="279" font-size="18">Model Serving</text><text class="node-sub" x="88" y="298" font-size="14">ONNX Runtime · 모델 로딩</text>
+</g>
+<g class="map-node " data-node="mlops-quality" data-detail="Quality Validator · 검증 데이터셋을 통해 모델 품질을 평가합니다. 평가 지표는 모니터링 및 자동 롤백 구성에 활용됩니다." tabindex="0" role="button" aria-label="Quality Validator · Golden Dataset · 품질 검증" aria-pressed="false"><title>Quality Validator · 검증 데이터셋을 통해 모델 품질을 평가합니다. 평가 지표는 모니터링 및 자동 롤백 구성에 활용됩니다.</title><rect class="node-box" x="76" y="337" width="328" height="54" rx="8"/><text class="node-name" x="88" y="359" font-size="18">Quality Validator</text><text class="node-sub" x="88" y="378" font-size="14">Golden Dataset · 품질 검증</text>
+</g>
+</svg></div>
+          <p class="map-detail" aria-live="polite" hidden></p>
+        </section>
+      </div>
     </div>
     <section id="scenario-panel" class="scenario-panel" aria-label="시연 화면" hidden>
       <p id="scenario-message" class="scenario-message" hidden></p>
@@ -124,16 +336,37 @@
       <iframe id="scenario-frame" class="scenario-frame" title="시연 화면" hidden></iframe>
     </section>
   </main>
+<script>
+  if (document.documentElement.dataset.localPreview === 'true') {
+    document.querySelectorAll('#scenario-nav a:not([data-panel="overview"])').forEach(link => {
+      link.addEventListener('click', event => event.preventDefault());
+      link.title = '배포 환경에서 사용할 수 있는 운영 메뉴';
+    });
+  }
+  (() => {
+    const cards = [...document.querySelectorAll('.map-node')];
+    function select(card) {
+      const panel = card.closest('.topology-panel');
+      const detail = panel?.querySelector('.map-detail');
+      for (const item of cards) item.setAttribute('aria-pressed', String(item === card));
+      for (const item of document.querySelectorAll('.map-detail')) item.hidden = item !== detail;
+      if (detail) {
+        detail.textContent = card.dataset.detail;
+        detail.hidden = false;
+      }
+    }
+    for (const card of cards) {
+      card.addEventListener('click', () => select(card));
+      card.addEventListener('keydown', event => {
+        if (event.key === 'Enter' || event.key === ' ') {
+          event.preventDefault();
+          select(card);
+        }
+      });
+    }
+  })();
+</script>
 <script type="module">
-  import {
-      initAuth,
-      getSession,
-      canLogin,
-      login,
-      isAuthUnavailable,
-      isPendingSession
-  } from "./src/auth/session.js";
-
   function showAuthMessage(message) {
       const text = document.createElement("p");
       text.textContent = message;
@@ -142,6 +375,9 @@
   }
 
   async function startMain() {
+      const {
+          initAuth, getSession, canLogin, login, isAuthUnavailable, isPendingSession
+      } = await import("./src/auth/session.js");
       await initAuth();
 
       // Keycloak 연결 실패
@@ -176,10 +412,6 @@
       ],
       mlops: [
         { name:"저성능 모델 배포", path:"/mlops.html" },
-      ],
-      monitor: [
-        { name:"추론 모니터링", path:"/monitor.html" },
-        { name:"배포 흐름", path:"/monitor.html?view=deploy" },
       ],
     };
     const iotLink = byId("iot-link");
@@ -293,7 +525,6 @@
       }
       const entries = scenarioGroups[activePanel];
       scenarioSelector.hidden = !entries;
-      byId("scenario-label").textContent = activePanel === "monitor" ? "모니터링 화면" : "장애 시나리오";
       if (activePanel === "iot") {
         showScenario(iotLink.href,"IoT 공장 공정");
       } else if (entries) {
@@ -321,122 +552,9 @@
     new ResizeObserver(measureHeader).observe(appHeader);
     measureHeader();
 
-    const zones = [
-      [16, 16, 341, 391, "NETWORK · 외부 접속 및 VM"],
-      [370, 16, 434, 391, "COMPUTE · Kubernetes Cluster"],
-      [820, 16, 364, 391, "STORAGE · 데이터 및 볼륨"],
-      [16, 424, 1168, 122, "CI/CD · 개발 및 운영 인프라"],
-    ];
-    const nodes = [
-      [30, 55, 145, 62, "사용자", "WearPoint Web", "정상", "공개 도메인에서 CNC WearPoint에 접속합니다."],
-      [194, 55, 145, 62, "개발자 / 운영자", "Git Push · 관리 접근", "정상", "Gitea에 소스와 배포 설정을 반영합니다."],
-      [30, 125, 145, 62, "LB Primary", "Nginx · server-lb", "Active", "외부 요청을 서비스로 전달합니다."],
-      [194, 125, 145, 62, "LB Secondary", "HA 예비 VM", "대기 · 목표", "로드밸런서 예비 경로입니다."],
-      [30, 195, 145, 62, "DNS Primary", "*.aim.internal", "Primary", "내부 서비스 이름을 해석합니다."],
-      [194, 195, 145, 62, "DNS Secondary", "예비 DNS", "대기", "DNS 예비 경로입니다."],
-      [30, 265, 145, 62, "WireGuard VPN", "관리망 접근", "정상", "운영자가 관리 네트워크에 접속합니다."],
-      [194, 265, 145, 62, "VPN Secondary", "예비 VPN", "대기", "VPN 예비 경로입니다."],
-      [30, 335, 145, 62, "IoT Gateway", "server-iot · 센서", "정상", "센서 데이터와 공구 이미지를 MinIO로 전송합니다."],
-      [390, 55, 392, 62, "Control Plane", "API · Scheduler · Controller", "Ready", "클러스터 상태와 파드 배치를 관리합니다."],
-      [390, 149, 183, 72, "Compute-1", "Worker VM · Kubernetes Node", "Ready", "워크로드를 실행하는 워커 노드입니다."],
-      [599, 149, 183, 72, "Compute-2", "Worker VM · Kubernetes Node", "Ready", "워크로드를 실행하는 워커 노드입니다."],
-      [390, 262, 183, 72, "Compute-3", "Worker VM · Kubernetes Node", "Ready", "워크로드를 실행하는 워커 노드입니다."],
-      [599, 262, 183, 72, "Compute-4", "Worker VM · Kubernetes Node", "Ready", "워크로드를 실행하는 워커 노드입니다."],
-      [842, 106, 319, 66, "Object Storage", "MinIO · 입력 이미지 및 센서 데이터", "정상", "IoT가 업로드한 입력 데이터를 보관합니다."],
-      [842, 248, 319, 66, "NFS Storage", "NFS · StorageClass · PVC", "정상", "클러스터의 영속 볼륨을 제공합니다."],
-      [37, 467, 158, 62, "Gitea", "App · aim-deploy", "정상", "소스와 배포 매니페스트를 관리합니다."],
-      [229, 467, 158, 62, "Jenkins", "Controller · Agent", "정상", "CI 빌드와 이미지 배포를 수행합니다."],
-      [421, 467, 158, 62, "SonarQube", "Quality Gate", "정상", "코드 품질을 검사합니다."],
-      [613, 467, 158, 62, "PostgreSQL", "SonarQube DB", "정상", "SonarQube에 필요한 데이터를 저장합니다."],
-      [805, 467, 158, 62, "Buildah", "OCI 이미지 빌드", "정상", "서비스 컨테이너 이미지를 빌드합니다."],
-      [997, 467, 158, 62, "Zot Registry", "OCI 이미지 저장소", "정상", "빌드된 컨테이너 이미지를 제공합니다."],
-    ];
-    const routes = [
-      "M102 117 V125", "M175 156 H194|backup", "M175 226 H194|backup", "M175 296 H194|backup",
-      "M339 85 H362 V438 H116 V467", "M175 156 H366 V183 H390",
-      "M175 366 H358 V132 H842", "M175 296 H380 V87 H390",
-      "M486 117 V149|backup", "M690 117 V149|backup",
-      "M480 221 V262|backup", "M690 221 V262|backup",
-      "M782 184 H811 V136 H842", "M782 290 H842|backup",
-      "M195 498 H229", "M387 498 H421", "M579 498 H613",
-      "M387 516 H404 V537 H884 V529", "M963 498 H997",
-      "M1076 467 V413 H717 V334|backup",
-      "M116 467 V449 H583 V407",
-    ];
-
-    const diagram = byId("diagram");
-    const place = (element,x,y,w,h) => Object.assign(element.style, {
-      left: x+"px", top: y+"px", width: w+"px", height: h+"px",
-    });
-    for (const [x,y,w,h,title] of zones) {
-      const zone = document.createElement("div");
-      zone.className = "zone";
-      place(zone,x,y,w,h);
-      zone.textContent = title;
-      diagram.append(zone);
-    }
-
-    const svgNamespace = "http://www.w3.org/2000/svg";
-    const svg = document.createElementNS(svgNamespace,"svg");
-    svg.setAttribute("class","routes");
-    svg.setAttribute("viewBox","0 0 1200 562");
-    svg.setAttribute("aria-hidden","true");
-    for (const route of routes) {
-      const [points,backup] = route.split("|");
-      const line = document.createElementNS(svgNamespace,"path");
-      line.setAttribute("d",points);
-      line.setAttribute("class","route");
-      if (backup) line.dataset.standby = "";
-      svg.append(line);
-    }
-    diagram.append(svg);
-
-    let selected;
-    for (const [x,y,w,h,title,description,state,detail] of nodes) {
-      const button = document.createElement("button");
-      button.type = "button";
-      button.className = "node";
-      button.setAttribute("aria-pressed","false");
-      if (state.startsWith("대기")) button.dataset.standby = "";
-      place(button,x,y,w,h);
-      for (const [tag,value] of [["strong",title],["span",description],["small","● "+state]]) {
-        const label = document.createElement(tag);
-        label.textContent = value;
-        button.append(label);
-      }
-      button.addEventListener("click",() => {
-        selected?.setAttribute("aria-pressed","false");
-        selected = button;
-        selected.setAttribute("aria-pressed","true");
-        byId("node-detail").textContent = title + " · " + detail;
-      });
-      diagram.append(button);
-    }
-
-    const viewport = byId("viewport");
-    function resize() {
-      const scale = Math.min(1.2, Math.max(.65, viewport.clientWidth / 1200));
-      diagram.style.transform = "scale("+scale+")";
-      byId("extent").style.width = Math.ceil(1200*scale)+"px";
-      byId("extent").style.height = Math.ceil(562*scale)+"px";
-    }
-    new ResizeObserver(resize).observe(viewport);
-    resize();
-
-    let tick = 0;
-    const latencies = [86,88,87,92,89,85];
-    const requests = [121,117,123,117,121,124];
-    function updateMetrics() {
-      byId("latency").textContent = latencies[tick%latencies.length];
-      byId("requests").textContent = requests[tick%requests.length];
-    }
-    setInterval(() => {
-      tick++;
-      updateMetrics();
-    },1000);
       }
 
-    startMain().catch((error) => {
+    if (document.documentElement.dataset.authRequired === "true") startMain().catch((error) => {
         console.error(error);
         showAuthMessage("페이지 초기화에 실패했습니다.");
     });
