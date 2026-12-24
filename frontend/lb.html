@@ -573,6 +573,26 @@ body > header.top,
 
 </style>
 
+
+<style id="lb-idle-alignment">
+
+body.lb-embedded main {
+    max-width: none !important;
+    width: 100%;
+    margin: 0;
+    padding-inline: 0 !important;
+}
+
+#responsePanel .steps li:not(.active):not(.done) {
+    color: var(--muted);
+}
+
+#responsePanel .steps li:not(.active):not(.done) span {
+    color: var(--muted);
+}
+
+</style>
+
 </head>
 <body>
 <header class="top">
@@ -1043,7 +1063,7 @@ body > header.top,
     $('faultSel').disabled=!!busy&&belongs||S.pending;
     $('btnRecover').disabled=!(belongs&&['wait','error'].includes(r.phase))||S.pending||!!S.commandPending||(S.liveMode&&(!S.liveOn||!r.fault.recoverUrl||!S.liveControl?.failback));
     $('btnRecover').textContent=(f?.recoverLabel)||'복구 실행';
-    $('runChip').textContent=!r?'대기 중':outside?'다른 탭 진행 중':belongs?({inject:'장애 진행 중',wait:r.fault.waitLabel||'조치 승인 대기',recover:'복구 진행 중',done:r.fault.doneLabel||'복구 완료',error:'실패 · 실제 상태 확인'}[r.phase]):'대기 중';
+    $('runChip').textContent=!r?'대기 중':outside?'다른 탭 진행 중':belongs?({inject:'장애 진행 중',wait:r.fault.waitLabel||'조치 승인 대기',recover:'복구 진행 중',done:'대기 중',error:'실패 · 실제 상태 확인'}[r.phase]):'대기 중';
     const auth=window.cncFaultAuth;
     $('controlMode').textContent='LB · 관리자 제어';
     $('controlMode').title=!auth?.authorized
@@ -1062,7 +1082,7 @@ body > header.top,
     }
     const currentRun=belongs&&(busy||r.fault.id===f?.id);
     const names=currentRun?r.fault.steps||DEFAULT_STEPS:f?.steps||DEFAULT_STEPS;
-    const states=currentRun?S.stepState:[0,0,0,0];
+    const states=currentRun&&r.phase!=='done'?S.stepState:[0,0,0,0];
     $('steps').innerHTML=names.map((s,i)=>`<li class="${['','active','done'][states[i]]}"><b>${esc(s[0])}</b><span>${esc(s[1]||'')}</span></li>`).join('');
     const b=$('banner');
     b.className='banner'+(r&&r.phase==='wait'&&r.fault.serviceRestoredOnWait?' recover':r&&(r.phase==='inject'||r.phase==='wait')?' fault':r&&r.phase==='recover'?' recover':'');
@@ -1255,8 +1275,8 @@ AIM.setConfig({
     {id:'lb',zone:'net',col:0,row:1,name:'LB Primary',sub:'AZ-A · Nginx/Keepalived',label:'Active'},
     {id:'lb-b',zone:'net',col:1,row:1,name:'LB Secondary',sub:'AZ-B · Nginx/Keepalived',state:'standby',label:'Standby',desc:'VIP 10.10.1.200 · VRRP Active-Standby'},
     {id:'vpn',zone:'net',col:1,row:2,name:'WireGuard VPN',sub:'관리망 접근'},
-    {id:'dns-a',zone:'net',col:0,row:2,name:'DNS Primary',sub:'*.aim.internal',label:'Primary'},
-    {id:'dns-b',zone:'net',col:0,row:3,name:'DNS Secondary',sub:'예비 DNS',state:'standby',label:'대기 · 목표',plan:true,desc:'리졸버 전환 및 영역 동기화 검증 예정'},
+    {id:'dns-a',zone:'net',col:0,row:2,name:'DNS Primary',sub:'*.aim.internal',label:'Active'},
+    {id:'dns-b',zone:'net',col:0,row:3,name:'DNS Secondary',sub:'예비 DNS',state:'standby',label:'Standby',plan:true,desc:'리졸버 전환 및 영역 동기화 검증 예정'},
     {id:'iot',zone:'net',col:1,row:3,name:'IoT Gateway',sub:'server-iot · 센서'},
     {id:'object',zone:'net',col:1,row:4,name:'Object Storage',sub:'MinIO · 이미지/CSV',desc:'Backend MinIO 데이터 등록 및 객체 조회. IoT 업로더의 실제 배치 확인 예정'},
     {id:'nfs',zone:'net',col:0,row:4,name:'NFS Storage',sub:'nfs-client · PVC',desc:'backend-storage, MLflow, MySQL manifest에서 nfs-client 확인'},
@@ -1270,24 +1290,24 @@ AIM.setConfig({
     {id:'modelwatch',zone:'ci',col:0,row:4,name:'Model Watch',sub:'champion Alias',desc:'Jenkinsfile.model-watch + watch_model.py'},
     {id:'modeldeploy',zone:'ci',col:1,row:4,name:'Model Deploy',sub:'Manifest 갱신',desc:'Jenkinsfile.model-deploy + sync_model.py: MODEL_URI / MODEL_VERSION 갱신 후 aim-deploy Push'},
     {id:'envoy',zone:'k8s',col:0,row:0,name:'Envoy Gateway',sub:'Gateway · HTTPRoute'},
-    {id:'front',zone:'k8s',col:1,row:0,name:'Frontend',sub:'React · Nginx',label:'Ready'},
-    {id:'backend',zone:'k8s',col:2,row:0,name:'Backend',sub:'FastAPI · 데이터',label:'Ready'},
+    {id:'front',zone:'k8s',col:1,row:0,name:'Frontend',sub:'React · Nginx',label:'정상'},
+    {id:'backend',zone:'k8s',col:2,row:0,name:'Backend',sub:'FastAPI · 데이터',label:'정상'},
     {id:'keycloak',zone:'k8s',col:0,row:1,name:'Keycloak',sub:'OIDC · security'},
     {id:'mysql',zone:'k8s',col:1,row:1,name:'MySQL',sub:'서비스 · 인증 DB'},
-    {id:'serving',zone:'k8s',col:2,row:1,name:'Model Serving',sub:'ONNX · 추론',label:'Ready'},
+    {id:'serving',zone:'k8s',col:2,row:1,name:'Model Serving',sub:'ONNX · 추론',label:'정상'},
     {id:'argocd',zone:'k8s',col:0,row:2,name:'Argo CD',sub:'GitOps · Sync'},
     {id:'mlflow',zone:'k8s',col:1,row:2,name:'MLflow',sub:'Model Registry'},
     {id:'evaluator',zone:'k8s',col:2,row:2,name:'Model Evaluator',sub:'MAE · Recall',label:'시연용',plan:true,desc:'정답이 있는 검증셋을 활용하는 품질 평가기: 실제 구현 및 임계값 확정 예정'},
-    {id:'cp',zone:'k8s',col:0,row:3,name:'Control Plane',sub:'API · Scheduler',label:'Ready'},
+    {id:'cp',zone:'k8s',col:0,row:3,name:'Control Plane',sub:'API · Scheduler',label:'정상'},
     {id:'monitor',zone:'k8s',col:1,row:3,name:'Prometheus',sub:'Metrics · Alert Rules'},
     {id:'alertmanager',zone:'k8s',col:2,row:3,name:'Alertmanager',sub:'Webhook 전달'},
     {id:'coredns',zone:'k8s',col:0,row:4,name:'CoreDNS',sub:'클러스터 DNS'},
     {id:'grafana',zone:'k8s',col:1,row:4,name:'Grafana',sub:'지표 시각화'},
     {id:'iotrc',zone:'k8s',col:2,row:4,name:'IoT Recovery',sub:'POST /alerts',label:'감시 중'},
-    {id:'c1',zone:'k8s',col:0,row:5,name:'Compute-1',sub:'Worker Node',label:'Ready'},
-    {id:'c2',zone:'k8s',col:1,row:5,name:'Compute-2',sub:'Worker Node',label:'Ready'},
-    {id:'c3',zone:'k8s',col:2,row:5,name:'Compute-3',sub:'Worker Node',label:'Ready'},
-    {id:'c4',zone:'k8s',col:1,row:6,name:'Compute-4',sub:'Worker Node',label:'Ready'},
+    {id:'c1',zone:'k8s',col:0,row:5,name:'Compute-1',sub:'Worker Node',label:'정상'},
+    {id:'c2',zone:'k8s',col:1,row:5,name:'Compute-2',sub:'Worker Node',label:'정상'},
+    {id:'c3',zone:'k8s',col:2,row:5,name:'Compute-3',sub:'Worker Node',label:'정상'},
+    {id:'c4',zone:'k8s',col:1,row:6,name:'Compute-4',sub:'Worker Node',label:'정상'},
   ],
   edges:[
     // Service routing: HTTPRoute -> frontend; Nginx /api -> backend; serving, DB and IAM.
@@ -1433,9 +1453,9 @@ AIM.registerScenario({
   recover:[
    {t:0,step:4,level:'info',log:{title:'Compute-2 VM 재기동 요청 (Mock)',detail:'운영자 승인 · NHN Cloud VM 기동/재기동 시연'},nodes:{c2:{state:'recover',label:'VM 부팅 중'}},edges:{'cp>c2':'recover'},banner:'인프라 복구 · Compute-2 VM 재기동 중 · 서비스 정상 유지'},
    {t:3,level:'info',log:{title:'Compute-2 VM ACTIVE (Mock)',detail:'Kubelet 연결 및 Node Ready 확인 대기'},nodes:{c2:{state:'recover',label:'VM ACTIVE · Node 확인 중'}},banner:'VM ACTIVE · Node Ready 확인 중 · 기존 Pod 배치 유지'},
-   {t:6,step:4,level:'ok',log:{title:'Compute-2 Node Ready (Mock)',detail:'Compute-2 정상 복귀 · Backend는 Compute-3, Model Serving은 Compute-4에 유지'},nodes:{c2:{state:'ok',label:'Ready'}},edges:{'cp>c2':'active'},metrics:{nodes:5},banner:'인프라 복구 완료 · Compute-2 Ready · 서비스 및 기존 Pod 배치 유지'}
+   {t:6,step:4,level:'ok',log:{title:'Compute-2 Node Ready (Mock)',detail:'Compute-2 정상 복귀 · Backend는 Compute-3, Model Serving은 Compute-4에 유지'},nodes:{c2:{state:'ok',label:'정상'}},edges:{'cp>c2':'active'},metrics:{nodes:5},banner:'인프라 복구 완료 · Compute-2 Ready · 서비스 및 기존 Pod 배치 유지'}
   ],
-  finalNodes:{c2:{state:'ok',label:'Ready'},c3:{state:'ok',label:'Backend Ready'},c4:{state:'ok',label:'Serving Ready'},backend:{state:'ok',label:'Compute-3 · Ready'},serving:{state:'ok',label:'Compute-4 · Ready'}},
+  finalNodes:{c2:{state:'ok',label:'정상'},c3:{state:'ok',label:'Backend Ready'},c4:{state:'ok',label:'Serving Ready'},backend:{state:'ok',label:'Compute-3 · Ready'},serving:{state:'ok',label:'Compute-4 · Ready'}},
   finalEdges:{'cp>c2':'active','cp>c3':'active','cp>c4':'active','cp>backend':'active'},
   finalPlacements:{c2:[],c3:['Prometheus','Alertmanager','Grafana','Backend'],c4:['CoreDNS','IoT Recovery','MLflow','MySQL','Model Serving']},
   finalMetrics:{nodes:5,pods:12,s6_ready:2,s6_reschedule:11},doneLabel:'전체 복구 완료',doneLog:'서비스 및 장애 Node 복구 검증 완료',doneBanner:'전체 복구 완료 · Compute-2 Ready · Backend/Serving은 재배치된 노드에서 정상 운영 (Mock)'
