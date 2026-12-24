@@ -57,6 +57,25 @@ main{padding-block:25px 22px}.heading{display:flex;justify-content:space-between
 .signal:nth-child(2) svg > path[clip-path]{stroke:#2862b8}
 .signal:nth-child(3) svg > path[clip-path]{stroke:#426fa8}
 .signal:nth-child(4) svg > path[clip-path]{stroke:#6562a2}
+.layout>.verification,.layout>.events{align-self:stretch}
+.verification{display:flex;flex-direction:column}
+.verification-summary{color:var(--muted);font-size:13px;margin:0 0 12px}
+.verification-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:0 0 10px}
+.verification-grid>div{min-width:0;padding:6px 8px;background:var(--inset);border:1px solid var(--edge);border-radius:7px}
+.verification-grid dt{color:var(--muted);font-size:11px}
+.verification-grid dd{margin:2px 0 0;font-size:12px;font-weight:700;overflow-wrap:anywhere}
+.recovery-figure{flex:1;margin:0;padding:9px 11px;background:var(--inset);border:1px solid var(--edge);border-radius:8px}
+.recovery-figure figcaption{display:flex;justify-content:space-between;flex-wrap:wrap;gap:3px 12px;margin-bottom:6px;font-size:12px;color:var(--muted)}
+.recovery-figure figcaption strong{color:var(--ink)}
+.recovery-chart{display:grid;grid-template-columns:max-content minmax(0,1fr) max-content;align-items:center;gap:5px 10px;margin:0;font-size:11px}
+.recovery-chart>div{display:contents}
+.recovery-chart dd{margin:0}
+.recovery-chart output{display:block;min-width:2.5em;color:var(--muted);text-align:right;font-variant-numeric:tabular-nums}
+.recovery-track{position:relative;height:2px;background:#d5e1ef;margin:0 4px}
+.recovery-point{position:absolute;left:var(--at,0%);top:50%;transform:translate(-50%,-50%);width:7px;height:7px;border-radius:50%;background:var(--mint)}
+.recovery-axis{display:flex;justify-content:space-between;color:var(--muted);font-size:10px}
+@media(max-width:430px){.recovery-chart{gap:5px 6px}.verification-grid{gap:4px}.verification-grid>div{padding:5px}}
+
 </style>
 </head>
 <body>
@@ -173,7 +192,7 @@ main{padding-block:25px 22px}.heading{display:flex;justify-content:space-between
   <p class="action" id="action" aria-live="polite">추론이 끝나면 점검 여부를 표시합니다.</p>
 </section>
 <section class="panel recovery-control">
-  <div class="panel-head"><h2>장애 시나리오 제어</h2><span class="sub">server-iot · 관리자 제어</span></div>
+  <div class="panel-head"><h2>장애 시연 제어</h2><span class="sub">server-iot · 관리자 제어</span></div>
   <div class="recovery-actions">
     <button type="button" id="fault-trigger" disabled>장애 발생</button>
     <div id="recovery-lamp" class="lamp" role="status">
@@ -193,11 +212,54 @@ main{padding-block:25px 22px}.heading{display:flex;justify-content:space-between
     <li><strong>복구 검증</strong><span>새 파일 저장과 추론 완료</span></li>
   </ol>
 </section>
+</aside>
+<section class="panel verification" aria-labelledby="verification-title">
+  <div class="panel-head">
+    <h2 id="verification-title">IoT 복구 검증</h2>
+    <span id="verification-set" class="sub"></span>
+  </div>
+  <p id="verification-summary" class="verification-summary">장애 시연 대기 중</p>
+  <dl class="verification-grid">
+    <div><dt>게이트웨이 상태</dt><dd id="verification-vm">확인 대기</dd></div>
+    <div><dt>신규 배치 등록</dt><dd id="verification-batch">시연 대기</dd></div>
+    <div><dt>신규 추론 결과</dt><dd id="verification-inference">시연 대기</dd></div>
+  </dl>
+  <figure class="recovery-figure">
+    <figcaption><strong>복구 단계별 시점</strong><span>이 화면에서 처음 관측한 단계 기준</span></figcaption>
+    <dl class="recovery-chart">
+      <div data-recovery-stage="requested">
+        <dt>중지 요청</dt>
+        <dd class="recovery-track" aria-hidden="true"><span class="recovery-point" hidden></span></dd>
+        <dd><output>—</output></dd>
+      </div>
+      <div data-recovery-stage="offline">
+        <dt>VM 중지</dt>
+        <dd class="recovery-track" aria-hidden="true"><span class="recovery-point" hidden></span></dd>
+        <dd><output>—</output></dd>
+      </div>
+      <div data-recovery-stage="starting">
+        <dt>자동 기동</dt>
+        <dd class="recovery-track" aria-hidden="true"><span class="recovery-point" hidden></span></dd>
+        <dd><output>—</output></dd>
+      </div>
+      <div data-recovery-stage="verifying">
+        <dt>복구 검증</dt>
+        <dd class="recovery-track" aria-hidden="true"><span class="recovery-point" hidden></span></dd>
+        <dd><output>—</output></dd>
+      </div>
+      <div data-recovery-stage="recovered">
+        <dt>신규 추론 완료</dt>
+        <dd class="recovery-track" aria-hidden="true"><span class="recovery-point" hidden></span></dd>
+        <dd><output>—</output></dd>
+      </div>
+      <div><dt>경과 시간</dt><dd class="recovery-axis"><span>0초</span><span id="recovery-axis-end">15초</span></dd></div>
+    </dl>
+  </figure>
+</section>
 <section class="panel events">
   <div class="panel-head"><h2>공정 이벤트</h2><button type="button" id="export">CSV 내보내기</button></div>
   <ul id="events" role="log" aria-label="공정 이벤트 최신순" aria-live="polite" aria-relevant="additions"></ul>
 </section>
-</aside>
 </div>
 <p class="foot">장비 동작·파형·사진은 시각화 예시입니다. 장애와 복구 상태, 마모 판정은 운영 API에서 확인합니다.</p>
 </main>
@@ -271,21 +333,73 @@ let faultBusy = false;
 let faultTimer;
 let faultRequestGeneration = 0;
 let visibleIncidentKey = "";
-let batchReceived = false;
+let recoveryBatch = null;
 let observedVmStatus = "UNKNOWN";
 const observedPhases = new Set();
+const recoveryChartRows = [...document.querySelectorAll("[data-recovery-stage]")];
+const recoveryStageTimes = new Map();
+let recoveryChartStart = null;
 
 function incidentBlocked() {
   return ["offline","starting","failed"].includes(incident);
 }
 
+function renderRecoveryChart() {
+  const points = recoveryChartRows.map(row => {
+    const stage = row.dataset.recoveryStage;
+    const key = stage === "verifying" || stage === "recovered" ? stage + ":" + set : stage;
+    return recoveryStageTimes.get(key);
+  });
+  const duration = Math.max(15, Math.ceil(Math.max(0, ...points.filter(value => value != null)) / 15) * 15);
+  byId("recovery-axis-end").textContent = duration + "초";
+  recoveryChartRows.forEach((row, index) => {
+    const point = row.querySelector(".recovery-point");
+    const value = points[index];
+    point.hidden = value == null;
+    if (value != null) {
+      point.style.setProperty("--at", value / duration * 100 + "%");
+    }
+    row.querySelector("output").textContent = value == null ? "—" : Math.floor(value) + "초";
+  });
+}
+
+function renderRecoveryVerification() {
+  renderRecoveryChart();
+  const available = window.cncFaultAuth?.authorized && !faultStatusError;
+  const vm = available ? observedVmStatus : "UNKNOWN";
+  const batch = available ? recoveryBatch : null;
+  const measurementId = batch?.completed_measurement_id;
+  const waiting = incident === "normal" && !faultBusy ? "시연 대기" : "확인 대기";
+
+  let summary = "장애 시연 대기 중";
+  if (!available) {
+    summary = faultStatusError || "시연 상태 확인 중";
+  } else if (incident === "failed") {
+    summary = "자동 복구 결과 확인 필요";
+  } else if (incident === "recovered" && measurementId != null) {
+    summary = "신규 배치 등록 및 선택한 Set의 추론 완료";
+  } else if (vm === "ACTIVE" && incident === "verifying") {
+    summary = batch ? "신규 배치 등록 확인 · 추론 완료 대기" : "VM 기동 확인 · 신규 배치 대기";
+  } else if (vm === "SHUTOFF") {
+    summary = "VM 중지 확인 · 자동 기동 대기";
+  } else if (incident !== "normal" || faultBusy) {
+    summary = "장애 시연 진행 중 · 게이트웨이 확인";
+  }
+
+  byId("verification-set").textContent = currentSetLabel();
+  byId("verification-summary").textContent = summary;
+  byId("verification-vm").textContent = vm === "UNKNOWN" ? "확인 대기" : "server-iot " + vm;
+  byId("verification-batch").textContent = batch
+    ? `${batch.registered_count} / ${batch.expected_count}건 등록` : waiting;
+  byId("verification-inference").textContent = measurementId == null
+    ? waiting : "완료 · 측정 ID " + measurementId;
+}
+
 function renderIncident() {
+  renderRecoveryVerification();
   const auth = window.cncFaultAuth;
   const [lamp,gateway,gatewayNote,storageNote,inference,inferenceNote,step] = incidentViews[incident];
-  const ready = incident === "normal" && observedVmStatus === "ACTIVE";
-  const tone = faultStatusError ? "amber"
-  : ready || incident === "recovered" ? "green"
-  : incident === "normal" ? "" : "amber";
+  const tone = faultStatusError ? "amber" : incident === "normal" ? "" : incident === "recovered" ? "green" : "amber";
   let badgeLabel = incidentBadgeLabels[incident];
   let badgeTone = "";
   if (auth?.authorized && faultStatusError) {
@@ -301,7 +415,8 @@ function renderIncident() {
     incidentBadge.textContent = badgeLabel;
   }
   incidentBadge.dataset.tone = badgeTone;
-  byId("recovery-lamp").className = "lamp "+tone;
+  const ready = !faultStatusError && incident === "normal" && observedVmStatus === "ACTIVE";
+  byId("recovery-lamp").className = "lamp "+(ready ? "green" : tone);
   byId("lamp-label").textContent = faultStatusError || (ready ? "복구 완료" : lamp);
   byId("fault-trigger").textContent = auth?.canSignIn ? "관리자 로그인" : "장애 발생";
   byId("fault-trigger").disabled = faultBusy || (!auth?.canSignIn && !faultAvailable);
@@ -316,9 +431,9 @@ function renderIncident() {
   byId("route-upload").classList.toggle("broken",incidentBlocked());
   byId("upload-caption").textContent = incidentBlocked() ? "신규 JPG · CSV 전송 대기" : "측정별 JPG · CSV 업로드";
   byId("upload-caption").classList.toggle("red",incidentBlocked());
-  byId("storage-note").textContent = batchReceived ? "새 배치 JPG · CSV 등록 확인" : storageNote;
-  byId("storage-kpi").textContent = batchReceived ? "새 배치 등록" : incidentBlocked() ? "입력 대기" : "저장소";
-  byId("storage-svg-label").textContent = batchReceived ? "등록 확인" : "JPG · CSV";
+  byId("storage-note").textContent = recoveryBatch ? "새 배치 JPG · CSV 등록 확인" : storageNote;
+  byId("storage-kpi").textContent = recoveryBatch ? "새 배치 등록" : incidentBlocked() ? "입력 대기" : "저장소";
+  byId("storage-svg-label").textContent = recoveryBatch ? "등록 확인" : "JPG · CSV";
   byId("inference-kpi").textContent = inference;
   byId("inference-kpi").className = tone === "amber" ? "warning" : "normal";
   byId("inference-note").textContent = inferenceNote;
@@ -336,13 +451,23 @@ function applyFaultStatus(status) {
   if (!next) throw new Error("알 수 없는 복구 상태");
   const previous = incident;
   faultAvailable = Boolean(status.can_stop);
-  batchReceived = Boolean(status.batch);
+  recoveryBatch = status.batch ?? null;
   const eventKey = status.incident_id ? JSON.stringify([status.incident_id,next,next === "recovered" ? set : ""]) : "";
   if (status.incident_id !== visibleIncidentKey) {
+    recoveryStageTimes.clear();
+    recoveryChartStart = null;
     previousResult = liveResult;
     visibleIncidentKey = status.incident_id;
   }
   incident = next;
+  if (status.incident_id && recoveryChartRows.some(row => row.dataset.recoveryStage === next)) {
+    const key = next === "verifying" || next === "recovered" ? next + ":" + set : next;
+    if (!recoveryStageTimes.has(key)) {
+      const observedAt = performance.now();
+      recoveryChartStart ??= observedAt;
+      recoveryStageTimes.set(key, (observedAt - recoveryChartStart) / 1000);
+    }
+  }
   if (previous !== next) {
     lastMode = "";
     if (incidentBlocked() && preFaultPlayback === null) {
@@ -741,7 +866,7 @@ byId("fault-trigger").addEventListener("click",startIncident);
 byId("set").addEventListener("change",() => {
   set = byId("set").value;
   previousResult = null;
-  batchReceived = false;
+  recoveryBatch = null;
   faultAvailable = false;
   watchOperatingResult();
   restart(false);
