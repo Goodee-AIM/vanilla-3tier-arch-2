@@ -139,7 +139,7 @@
       <div class="heading">
         <div><h1>AIM 통합 운영 모니터링</h1><p>NHN Cloud · Kubernetes · IoT · CI/CD · MLOps</p></div>
         <div class="heading-controls">
-          <label id="scenario-selector" class="scenario-choice" for="scenario-choice" hidden>장애 시나리오
+          <label id="scenario-selector" class="scenario-choice" for="scenario-choice" hidden><span id="scenario-label">장애 시나리오</span>
             <select id="scenario-choice"></select>
           </label>
         </div>
@@ -149,6 +149,7 @@
         <a href="/CNC_WearPoint_Process_Live.html" data-panel="iot" id="iot-link">IoT 공장 공정</a>
         <a href="#itinfra" data-panel="itinfra">IT 인프라</a>
         <a href="#mlops" data-panel="mlops">MLOps</a>
+        <a href="#monitoring" data-panel="monitoring">모니터링</a>
       </nav>
     </div>
   </header>
@@ -413,6 +414,10 @@
       mlops: [
         { name:"저성능 모델 배포", path:"/mlops.html" },
       ],
+      monitoring: [
+        { name:"추론 모니터링", path:"/grafana/d/aim-inference?orgId=1&theme=light&kiosk&from=now-15m&to=now&refresh=30s&timezone=browser" },
+        { name:"CI/CD 배포 흐름", path:"/grafana/d/aim-nhn-cicd-flow?orgId=1&theme=light&kiosk&from=now-15m&to=now&refresh=30s&timezone=browser" },
+      ],
     };
     const iotLink = byId("iot-link");
     iotLink.href = new URL(iotLink.getAttribute("href"),demoOrigin).href;
@@ -420,6 +425,7 @@
     const scenarioPanel = byId("scenario-panel");
     const scenarioSelector = byId("scenario-selector");
     const scenarioChoice = byId("scenario-choice");
+    const scenarioLabel = byId("scenario-label");
     const scenarioMessage = byId("scenario-message");
     const scenarioFrame = byId("scenario-frame");
     const scenarioDirect = byId("scenario-direct");
@@ -443,6 +449,10 @@
 
     scenarioFrame.addEventListener("load",() => {
       clearScenarioLayout();
+      if (new URL(scenarioFrame.src,demoOrigin).pathname.startsWith("/grafana/")) {
+        scenarioDirect.hidden = scenarioFrame.hidden;
+        return;
+      }
       const page = scenarioFrame.contentDocument;
       scenarioDirect.hidden = scenarioFrame.hidden || Boolean(page?.body);
       if (!page?.body) return;
@@ -484,13 +494,15 @@
       scenarioMessage.hidden = true;
       scenarioFrame.hidden = false;
       scenarioDirect.href = url;
-      scenarioFrame.title = title + " 시연 화면";
+      const isMonitoring = activePanel === "monitoring";
+      scenarioFrame.title = isMonitoring ? title : title + " 시연 화면";
+      scenarioDirect.textContent = isMonitoring ? "Grafana에서 열기 ↗" : "시연 페이지 직접 열기 ↗";
       if (scenarioFrame.getAttribute("src") !== url) {
         clearScenarioLayout();
-        scenarioDirect.hidden = true;
+        scenarioDirect.hidden = !isMonitoring;
         scenarioFrame.setAttribute("src",url);
       } else {
-        scenarioDirect.hidden = Boolean(scenarioBody);
+        scenarioDirect.hidden = !isMonitoring && Boolean(scenarioBody);
         requestAnimationFrame(fitScenarioHeight);
       }
     }
@@ -525,6 +537,7 @@
       }
       const entries = scenarioGroups[activePanel];
       scenarioSelector.hidden = !entries;
+      scenarioLabel.textContent = activePanel === "monitoring" ? "모니터링 화면" : "장애 시나리오";
       if (activePanel === "iot") {
         showScenario(iotLink.href,"IoT 공장 공정");
       } else if (entries) {
