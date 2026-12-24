@@ -477,7 +477,7 @@ label[for="faultSel"],
     <section class="card topo-card">
       <div class="card-head"><div><h2 id="topoTitle">통합 구성도</h2><p id="topoDesc" class="muted small"></p></div>
         <div class="legend">
-          <span><i class="l-active"></i>활성 경로</span><span><i class="l-standby"></i>예비 / 대기 경로</span>
+          <span><i class="l-active"></i>활성 경로</span>
           <span><i class="l-fault"></i>장애</span><span><i class="l-impact"></i>영향</span><span><i class="l-recover"></i>전환 / 복구</span>
         </div></div>
       <div class="map-tools"><span id="mapHint" class="muted small">노드 선택 시 연결 및 상태 정보 확인</span><div class="btns"><button id="btnFit" class="mini">화면 맞춤</button><button id="btnZoom" class="mini">확대</button></div></div><div id="topo"></div><div id="nodeInfo" class="node-inspect" hidden></div>
@@ -721,7 +721,14 @@ label[for="faultSel"],
       if(z.note)h+=`<text class="zone-note" x="${z.x+16}" y="${z.y+z.h-12}">${esc(z.note)}</text>`;
     });
     L.edges.forEach((e,i)=>{
-      const st=edgeSt(e);if(st==='hidden')return;
+      const originalState = edgeSt(e);
+
+      if (originalState === 'hidden') return;
+
+      const st = S.tab === 'mlops' &&
+          ['standby', 'unknown'].includes(originalState)
+          ? 'active'
+          : originalState;
       const d=routes[i].d;
       h+=`<path id="ep${i}" data-from="${esc(e.from)}" data-to="${esc(e.to)}" class="edge ${st}" d="${d}" marker-end="url(#arr-${st})"><title>${esc(edgeName(e.from)+' → '+edgeName(e.to)+(e.text?' · '+e.text:''))}</title></path>`;
       if(['active','impact','recover'].includes(st)){
@@ -1295,7 +1302,7 @@ AIM.setConfig({
     {from:'nfs',to:'mysql',kind:'standby'},
     // Model alias pipeline (existing) / evaluator (planned).
     {from:'aidev',to:'mlflow',kind:'standby',text:'모델 등록 / 승인'},
-    {from:'backend',to:'modeldeploy',kind:'standby',text:'FAULT_TEST (연동 예정)'},
+    {from:'backend',to:'modeldeploy',kind:'standby',text:'FAULT_TEST'},
     {from:'mlflow',to:'modelwatch',kind:'standby',text:'champion'},
     {from:'modelwatch',to:'modeldeploy',kind:'standby'},
     {from:'modeldeploy',to:'gitea',kind:'standby',text:'MODEL_VERSION'},
@@ -1444,7 +1451,7 @@ AIM.views={
       {from:'rollback',to:'modeldeploy',ref:'rollback>modeldeploy',text:'ROLLBACK',route:[[1152,648],[1118,648],[1118,744],[640,744],[640,808]],labelAt:[887,739]},
       {from:'cp',to:'serving',ref:'cp>serving',text:'Deployment Rollout',route:[[124,888],[124,944],[1416,944],[1416,176],[1344,176]],labelAt:[730,939]},
       {from:'aidev',to:'mlflow',ref:'aidev>mlflow',route:[[1144,848],[1120,848]]},
-      {from:'backend',to:'modeldeploy',ref:'backend>modeldeploy',text:'FAULT_TEST (연동 예정)',route:[[672,200],[672,288],[640,288],[640,712],[560,712],[560,808]],labelAt:[725,700]},
+      {from:'backend',to:'modeldeploy',ref:'backend>modeldeploy',text:'FAULT_TEST',route:[[672,200],[672,288],[640,288],[640,712],[560,712],[560,808]],labelAt:[725,700]},
       {from:'mlflow',to:'modelwatch',ref:'mlflow>modelwatch',route:[[912,848],[888,848]]},
       {from:'modelwatch',to:'modeldeploy',ref:'modelwatch>modeldeploy',route:[[696,848],[672,848]]},
       {from:'modeldeploy',to:'gitea',ref:'modeldeploy>gitea',text:'Manifest 갱신',route:[[464,848],[432,848],[432,736],[384,736],[384,440]],labelAt:[464,731]},
