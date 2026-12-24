@@ -282,7 +282,10 @@ function incidentBlocked() {
 function renderIncident() {
   const auth = window.cncFaultAuth;
   const [lamp,gateway,gatewayNote,storageNote,inference,inferenceNote,step] = incidentViews[incident];
-  const tone = faultStatusError ? "amber" : incident === "normal" ? "" : incident === "recovered" ? "green" : "amber";
+  const ready = incident === "normal" && observedVmStatus === "ACTIVE";
+  const tone = faultStatusError ? "amber"
+  : ready || incident === "recovered" ? "green"
+  : incident === "normal" ? "" : "amber";
   let badgeLabel = incidentBadgeLabels[incident];
   let badgeTone = "";
   if (auth?.authorized && faultStatusError) {
@@ -299,7 +302,7 @@ function renderIncident() {
   }
   incidentBadge.dataset.tone = badgeTone;
   byId("recovery-lamp").className = "lamp "+tone;
-  byId("lamp-label").textContent = faultStatusError || lamp;
+  byId("lamp-label").textContent = faultStatusError || (ready ? "복구 완료" : lamp);
   byId("fault-trigger").textContent = auth?.canSignIn ? "관리자 로그인" : "장애 발생";
   byId("fault-trigger").disabled = faultBusy || (!auth?.canSignIn && !faultAvailable);
   const liveGateway = incident === "normal" && observedVmStatus === "ACTIVE" ? "정상" : gateway;
