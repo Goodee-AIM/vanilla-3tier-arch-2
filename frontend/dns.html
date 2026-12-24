@@ -1227,7 +1227,7 @@ AIM.registerScenario({
     ['btnInject','btnRecover'].forEach(id=>{$(id).style.display=lock?'none':'';});
     gate[0].style.display=lock?'':'none';gate[1].style.display=lock?'':'none';
     gate[0].textContent=can?'관리자 로그인':'장애 생성';gate[0].disabled=!can;
-    gate[1].textContent=!a?'로그인 확인 중':can?$('runChip').textContent:'관리자 권한 필요';
+    gate[1].textContent=!a?'로그인 확인 중':can?$('runChip').textContent:'관리자 로그인 필요';
   }
   function panel(){
     hint=hint||[$('controlMode').textContent];
