@@ -336,7 +336,7 @@ document.documentElement.classList.toggle('in-main',globalThis.self!==globalThis
     <section class="card topo-card">
       <div class="card-head"><div><h2 id="topoTitle" title="LB/DNS는 구성 예시이며 실시간 상태를 표시하지 않습니다.">통합 구성도</h2><p id="topoDesc" class="muted small"></p></div>
         <div class="legend">
-          <span title="Ready 상태 및 주 경로의 기준 구성을 강조합니다. 움직이는 점은 연결 관계의 시각화이며 실측 패킷이 아닙니다."><i class="l-active"></i>정상 관측 / 구성 경로</span><span title="예비 경로 또는 상태를 확인하지 못한 연결"><i class="l-standby"></i>예비 / 미관측 경로</span>
+          <span title="Ready 상태 및 주 경로의 기준 구성을 강조합니다. 움직이는 점은 연결 관계의 시각화이며 실측 패킷이 아닙니다."><i class="l-active"></i>활성 경로</span><span title="예비 경로 또는 상태를 확인하지 못한 연결"><i class="l-standby"></i>예비 / 대기 경로</span>
           <span><i class="l-fault"></i>장애</span><span><i class="l-impact"></i>영향</span><span><i class="l-recover"></i>전환 / 복구</span>
         </div></div>
       <div class="map-tools"><span id="mapHint" class="muted small">노드 선택 시 연결 및 상태 정보 확인</span><div class="btns"><button id="btnFit" class="mini">화면 맞춤</button><button id="btnZoom" class="mini">확대</button></div></div><div id="topo"></div><div id="nodeInfo" class="node-inspect" hidden></div>
