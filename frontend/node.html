@@ -292,6 +292,7 @@ th{background:var(--inset);font-weight:700}
 #topo .node[data-id="user"].ok rect{stroke:#8ca9d0}
 #topo .node.standby rect{fill:#f2f6fb;stroke:#acb8c9;stroke-dasharray:5 4}
 #topo .edge.unknown{opacity:.8;stroke:#8e9bad}
+#topo .dot{stroke:#f5f8fc;stroke-width:.8;pointer-events:none}
 #topo .elabel{stroke:#f5f8fc}
 .network-note{color:var(--muted);font-size:11px;margin:4px 0 0}
 .legend{gap:10px}
@@ -351,7 +352,7 @@ table tr:last-child td{border-bottom:0}
         <div id="workerTarget">
           <label class="muted small" for="nodeSel">장애 대상 Node</label>
           <select id="nodeSel">
-            <option value="">Worker 선택</option>
+            <option value="">Compute Node 선택</option>
             <option value="k8s-worker1">Compute-1</option>
             <option value="k8s-worker2">Compute-2</option>
             <option value="k8s-worker3">Compute-3</option>
@@ -382,7 +383,7 @@ table tr:last-child td{border-bottom:0}
   </div>
 
   <section id="trackingPanel" class="card">
-    <div class="card-head"><div><h2>장애 대상 Pod 및 재배치 현황</h2><p id="trackingCaption" class="muted small">Worker를 선택하여 장애 영향 범위를 확인하세요.</p></div><span id="trackingCount" class="badge">대기</span></div>
+    <div class="card-head"><div><h2>장애 대상 Pod 및 재배치 현황</h2><p id="trackingCaption" class="muted small">Compute Node를 선택하여 장애 영향 범위를 확인하세요.</p></div><span id="trackingCount" class="badge">대기</span></div>
     <div class="table-wrap"><table><thead><tr><th>관리 유형</th><th>장애 전 Pod</th><th>기존 Node</th><th>대체 Pod / Node</th><th>관측 결과</th></tr></thead><tbody id="trackingRows"></tbody></table></div>
   </section>
 
@@ -428,6 +429,7 @@ table tr:last-child td{border-bottom:0}
     val: {}, hist: {}, logs: [],
     run: null,                               // {sc, fault, phase, t, i}
     stepState: [0, 0, 0, 0],                 // 0 대기, 1 진행, 2 완료
+    responseRunId: null,                    // 이 페이지에서 실제 진행을 관측한 실행만 표시
     banner: null, ambient: 0,
     liveIds: new Set(), liveOn: false, liveMode: false, pending: false, eventIds: new Set(), selectedNode: null,       // 실제 서버 값으로 채워진 지표 / 연동 여부
   };
@@ -586,7 +588,16 @@ table tr:last-child td{border-bottom:0}
     return rawEdgeSt(e);
   }
 
+  // Active/recover/impact dots represent observed topology, not measured packet traffic.
+  const flowDotEnabled=state=>['active','impact','recover'].includes(state);
+  const flowDuration=(pts,state)=>{
+    const length=pts.slice(1).reduce((sum,p,i)=>sum+Math.hypot(p[0]-pts[i][0],p[1]-pts[i][1]),0);
+    return Math.min(8,Math.max(0.85,length/(state==='impact'?100:76)));
+  };
   function renderTopo() {
+    // Preserve SMIL time across the live snapshot redraw (otherwise long paths restart every poll).
+    const oldSvg=$('topo').firstElementChild;
+    const flowTime=oldSvg?.getCurrentTime?.()||0;
     const L=layout(),v=view(),routes=L.routes||(L.routes=routeAll(L,L.edges)),focused=currentGroup();
     const colors={active:'#2dd4bf',standby:'#8294aa',fault:'#f87171',impact:'#fbbf24',recover:'#60a5fa',unknown:'#5b6b84'};
     let h=`<svg viewBox="0 0 ${L.W} ${L.H}" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="${esc(v.title)}"><defs>${Object.entries(colors).map(([k,c])=>`<marker id="arr-${k}" markerWidth="6" markerHeight="6" refX="5.6" refY="3" orient="auto"><path d="M0 0 L6 3 L0 6 Z" fill="${c}"/></marker>`).join('')}</defs>`;
@@ -598,9 +609,9 @@ table tr:last-child td{border-bottom:0}
       const st=edgeSt(e);if(st==='hidden')return;
       const d=routes[i].d;
       h+=`<path id="ep${i}" data-from="${esc(e.from)}" data-to="${esc(e.to)}" class="edge ${st}" d="${d}" marker-end="url(#arr-${st})"><title>${esc(edgeName(e.from)+' → '+edgeName(e.to)+(e.text?' · '+e.text:''))}</title></path>`;
-      if(!S.liveMode&&['active','impact','recover'].includes(st)){
-        const dur=st==='impact'?2:3.8;
-        h+=`<circle class="dot ${st}" r="3"><animateMotion dur="${dur}s" repeatCount="indefinite" path="${d}"/></circle>`;
+      if(flowDotEnabled(st)){
+        const dur=flowDuration(routes[i].pts,st).toFixed(2);
+        h+=`<circle class="dot ${st}" r="3.6" aria-hidden="true" pointer-events="none"><animateMotion dur="${dur}s" calcMode="paced" repeatCount="indefinite" path="${d}"/></circle>`;
       }
     });
     for(const [id,x,y] of (v.anchors||[]))h+=`<circle class="map-anchor" data-anchor="${esc(id)}" cx="${x}" cy="${y}" r="3.6"><title>${esc(edgeName(id))}</title></circle>`;
@@ -649,6 +660,7 @@ table tr:last-child td{border-bottom:0}
       }
       if(!placed)t.remove();
     });
+    if(Number.isFinite(flowTime))svg.setCurrentTime?.(flowTime);
     if(S.paused)svg.pauseAnimations();
     renderZones();renderNodeInfo();renderHealth();
   }
@@ -773,7 +785,7 @@ table tr:last-child td{border-bottom:0}
     const pf=selectedPreflight(), run=S.run?.target===S.selectedTarget?S.run:null;
     $('trackingPanel').hidden=selectedFault().fault?.id!=='node-down';
     if(!S.liveOn||!S.selectedTarget){
-      $('trackingCaption').textContent=!S.liveOn?'실시간 상태 미수집':'Worker를 선택하여 장애 영향 범위를 확인하세요.';
+      $('trackingCaption').textContent=!S.liveOn?'실시간 상태 미수집':'Compute Node를 선택하여 장애 영향 범위를 확인하세요.';
       $('trackingCount').textContent='대기';
       $('trackingRows').innerHTML='<tr><td colspan="5" class="muted">확인 가능한 데이터 없음</td></tr>';return;
     }
@@ -817,6 +829,26 @@ table tr:last-child td{border-bottom:0}
     if(list.length)S.selection[S.tab]=$('faultSel').value;
     renderControl();
   }
+  function nextResponseRunId(previous,run){
+    if(!run?.id)return null;
+    if(run.phase!=='done')return run.id;
+    return previous===run.id?run.id:null;
+  }
+  function visibleResponseRun(run,responseRunId,selectedTarget,online){
+    return !!(online&&run?.id&&responseRunId===run.id&&(run.phase!=='done'||selectedTarget===run.target));
+  }
+  function observedResponseSteps(run,rawStates){
+    // Server evidence drives completed states. If an actual replacement is placed
+    // but not Ready, placement can finish before the separate readiness check.
+    const states=Array.isArray(rawStates)&&rawStates.length===4?rawStates.map(v=>[0,1,2].includes(v)?v:0):[0,0,0,0];
+    if(states[0]!==2||!run||!['inject','wait'].includes(run.phase))return states;
+    const tracked=Array.isArray(run.rows)?run.rows.filter(row=>row.track):[];
+    const allPlaced=Number.isInteger(run.trackable)&&run.trackable>0&&tracked.length===run.trackable&&tracked.every(row=>
+      ['starting','moved'].includes(row.status)&&row.newPod&&row.destination&&row.destination!==run.target);
+    if(allPlaced)states[1]=2;
+    if(allPlaced&&states[2]===0)states[2]=1;
+    return states;
+  }
   function renderControl(){
     const r=S.run,busy=r&&r.phase!=='done',belongs=!!r&&categoryOf(r.sc)===S.tab;
     const {sc,fault:f}=selectedFault();
@@ -847,7 +879,9 @@ table tr:last-child td{border-bottom:0}
       $('preflightReasons').innerHTML=reasons.map(r=>'<li>'+esc(r)+'</li>').join('')+warnings.map(w=>'<li style="color:var(--amber)">'+esc(w)+'</li>').join('');
       renderTracking();
     }
-    const currentRun=belongs&&(busy||r.fault.id===f?.id);
+    const currentRun=belongs&&(S.liveMode
+      ?visibleResponseRun(r,S.responseRunId,S.selectedTarget,S.liveOn)
+      :(busy||r.fault.id===f?.id));
     const names=currentRun?r.fault.steps||DEFAULT_STEPS:f?.steps||DEFAULT_STEPS;
     const states=currentRun?S.stepState:[0,0,0,0];
     $('steps').innerHTML=names.map((s,i)=>`<li class="${['','active','done'][states[i]]}"><b>${esc(s[0])}</b><span>${esc(s[1]||'')}</span></li>`).join('');
@@ -903,10 +937,11 @@ table tr:last-child td{border-bottom:0}
     if(st.run){
       const sc=AIM.scenarios.find(s=>s.id===st.run.scenarioId),fault=sc?.faults.find(f=>f.id===st.run.faultId),phase=st.run.phase;
       if(sc&&fault&&['inject','wait','recover','done'].includes(phase)){
-        S.run={sc,fault,phase,id:st.run.id,target:st.run.target,rows:st.run.rows,trackable:st.run.trackable,movedReady:st.run.movedReady,status:st.run.status,failoverVerified:st.run.failoverVerified};if(phase!=='done')S.selectedTarget=st.run.target;const step=Math.max(0,Math.min(4,Number(st.run.step)||0));
-        S.stepState=Array.isArray(st.run.stepStates)&&st.run.stepStates.length===4?st.run.stepStates.map(v=>[0,1,2].includes(v)?v:0):S.stepState.map((_,i)=>phase==='done'?2:i<step-1?2:i===step-1?1:0);
+        S.run={sc,fault,phase,id:st.run.id,target:st.run.target,rows:st.run.rows,trackable:st.run.trackable,movedReady:st.run.movedReady,status:st.run.status,failoverVerified:st.run.failoverVerified};if(phase!=='done')S.selectedTarget=st.run.target;
+        S.stepState=observedResponseSteps(st.run,st.run.stepStates);
       }
     }
+    S.responseRunId=nextResponseRunId(S.responseRunId,S.run);
     if(S.commandPending){
       const cmd=S.commandPending, r=S.run;
       if(r&&r.sc.id===cmd.scenarioId&&r.fault.id===cmd.faultId&&r.target===cmd.target&&(cmd.label==='장애 생성'?r.id!==cmd.previousRunId:r.phase==='recover'||r.phase==='done'))S.commandPending=null;
@@ -956,6 +991,7 @@ table tr:last-child td{border-bottom:0}
     if(!window.cncNodeAuth?.authorized||!target||!targetCard(target))return;
     if(isInject&&(!S.control?.oneClick||!S.control?.canInject||!pf.allowed))return;
     if(!isInject&&!S.control?.canRecover)return;
+    if(isInject)S.responseRunId=null;
     S.pending=true;renderControl();
     try{
       const res=await window.cncNodeAuth.request(url,{method:'POST',headers:{'Content-Type':'application/json','X-AIM-Control':S.control?.nonce||''},body:JSON.stringify({scenarioId:sc.id,faultId:fault.id,target,revision:pf.revision||'',intent:isInject?'stop-worker':'start-worker',runId:S.run?.id||''})});
@@ -985,7 +1021,11 @@ table tr:last-child td{border-bottom:0}
     function inspect(e){const n=e.target.closest?.('.node');if(n){S.selectedNode=n.dataset.id;renderNodeInfo();}}
     $('topo').addEventListener('click',inspect);$('topo').addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();inspect(e);}});
     $('tabs').addEventListener('click', (e) => { const t = e.target.dataset.t; if (t&&AIM.views[t]) { S.tab = t; S.selectedNode=null; renderTabs(); } });
-    $('nodeSel').addEventListener('change',()=>{S.selectedTarget=$('nodeSel').value;renderControl();renderTopo();renderMetrics();});
+    $('nodeSel').addEventListener('change',()=>{
+      const next=$('nodeSel').value;
+      if(S.run?.phase==='done'&&next!==S.selectedTarget)S.responseRunId=null;
+      S.selectedTarget=next;renderControl();renderTopo();renderMetrics();
+    });
     $('faultSel').addEventListener('change',()=>{if(S.tab!=='all')S.selection[S.tab]=$('faultSel').value;renderControl();renderTopo();renderMetrics();});
     $('jumpRun').onclick=()=>{if(S.run&&AIM.views[categoryOf(S.run.sc)]){S.tab=categoryOf(S.run.sc);S.selectedNode=null;renderTabs();}};
     $('btnInject').addEventListener('click', inject);
@@ -1021,7 +1061,7 @@ table tr:last-child td{border-bottom:0}
  */
 AIM.setConfig({
   brand:'AIM',brandSub:'CNC WearPoint · 통합 운영 관제',
-  title:'AIM 통합 운영 모니터링',desc:'Kubernetes · NHN Cloud 실시간 상태 / Worker 선택 장애 제어',
+  title:'AIM 통합 운영 모니터링',desc:'Kubernetes · NHN Cloud 실시간 상태 / Compute Node 선택 장애 제어',
   topoTitle:'AIM 전체 인프라 토폴로지',
   live:{stateUrl:'/node/api/infra/state',intervalMs:2000,mapState(st){
     // 'nodes' KPI is Ready count, not total registered node count.
