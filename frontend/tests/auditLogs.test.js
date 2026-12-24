@@ -114,3 +114,21 @@ test("iot reset rows get their own action, old other rows too", () => {
   assert.equal(other.action, "api.other");
   assert.equal(other.apiPath, "POST /api/alerts");
 });
+
+// [추가] 알림 확인은 이름으로, 나머지 "기타"는 [기타]를 고를 때만
+import { visibleRows } from "../src/utils/auditLogs.js";
+
+test("alert confirmations get a name; remaining other rows only show in the other filter", () => {
+  const rows = auditList([
+    { id: 1, action: "api.other", detail: "PATCH /api/monitoring/alerts/monitoring:420/acknowledge http=200" },
+    { id: 2, action: "api.other", detail: "POST /api/dns/outage http=200" },
+    { id: 3, action: "measurement.upload", target_type: "measurement", target_id: "817" },
+  ]);
+  assert.equal(rows[0].action, "alert.acknowledge");
+  assert.equal(rows[0].targetName, "420");
+  assert.equal(rows[0].apiPath, "");
+  assert.deepEqual(visibleRows(rows).map((row) => row.id), [1, 3]);
+  assert.deepEqual(visibleRows(rows, "user").map((row) => row.id), [1, 3]);
+  assert.deepEqual(visibleRows(rows, "other").map((row) => row.id), [2]);
+  assert.equal(auditQuery("other"), "/api/admin/audit-logs?limit=200");
+});

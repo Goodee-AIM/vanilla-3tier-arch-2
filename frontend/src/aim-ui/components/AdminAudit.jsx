@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { adminApi } from "../../admin/adminApi.js";
-import { AUDIT_FILTERS, actorLabel, sourceLabel } from "../../utils/auditLogs.js"; // [변경] 처리자 표시·나눠 보기
+import { AUDIT_FILTERS, actorLabel, sourceLabel, visibleRows } from "../../utils/auditLogs.js"; // [변경] 처리자 표시·나눠 보기
 import AuditDetailDialog from "./AuditDetailDialog.jsx"; // [추가] 업로드·추론 상세 팝업
 
 export default function AdminAudit() {
@@ -18,6 +18,8 @@ export default function AdminAudit() {
     (list) => { setRows(list); setError(""); setLoading(false); },
     (err) => { setError(err.message || String(err)); setLoading(false); },
   ), [actorType]);
+
+  const shown = visibleRows(rows, actorType); // [추가] "기타"는 [기타]를 고를 때만 표시
 
   const load = () => {
     setLoading(true);
@@ -76,9 +78,9 @@ export default function AdminAudit() {
             <tbody>
               {loading && rows.length === 0 ? (
                 <tr><td colSpan={6} className="admin-empty">{t("common.loading")}</td></tr>
-              ) : rows.length === 0 ? (
+              ) : shown.length === 0 ? (
                 <tr><td colSpan={6} className="admin-empty">{t("admin.audit.empty")}</td></tr>
-              ) : rows.map((row) => (
+              ) : shown.map((row) => (
                 <tr key={row.id}>
                   <td className="row-time">{formatDate(row.createdAt)}</td>
                   <td title={actorLabel(row).title}>{actorLabel(row).text ?? t(actorLabel(row).key)}</td>{/* [변경] 사용자는 UUID 앞 8자리, 토큰 없으면 익명 */}

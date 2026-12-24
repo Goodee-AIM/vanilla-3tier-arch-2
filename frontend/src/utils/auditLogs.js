@@ -9,7 +9,7 @@ export function auditList(data) {
     actorId: row.actor_id || "", // [추가] 사용자 활동은 UUID만 기록
     action: actionOf(row), // [변경] 예전 "기타" IoT 초기화 기록도 IoT 데이터 초기화로 표시
     // [변경] 대상이 Keycloak 사용자인데 아이디를 못 찾으면(탈퇴·조회 실패) UUID 앞 8자리, 전체는 마우스 올리면
-    targetName: row.target_name || (row.target_type === "user" ? (row.target_id || "").slice(0, 8) : row.target_id) || "",
+    targetName: row.target_name || alertIdOf(row) || (row.target_type === "user" ? (row.target_id || "").slice(0, 8) : row.target_id) || "",
     targetTitle: !row.target_name && row.target_type === "user" ? row.target_id || "" : "",
     result: row.result || "",
     role: /(?:^|\s)role=([\w-]+)/.exec(row.detail || "")?.[1] || "",
@@ -24,7 +24,14 @@ export function auditList(data) {
 // [추가] IoT 측정 데이터 초기화: 새 기록은 iot.reset, 예전 기록은 "기타 POST /api/measurements/iot-batches/reset"
 function actionOf(row) {
   if (row.action === "api.other" && /^POST \/api\/measurements\/iot-batches\/reset\s/.test(row.detail || "")) return "iot.reset";
+  if (alertIdOf(row)) return "alert.acknowledge"; // [추가] 알림 확인도 "기타" 대신 이름으로 표시
   return row.action || "";
+}
+
+// [추가] "기타 PATCH /api/monitoring/alerts/monitoring:420/acknowledge" → "420"
+function alertIdOf(row) {
+  if (row.action !== "api.other") return "";
+  return /^PATCH \/api\/monitoring\/alerts\/(?:monitoring|legacy):(\d+)\/acknowledge\s/.exec(row.detail || "")?.[1] || "";
 }
 
 // [추가] 상세 팝업을 여는 작업과 추론 번호
@@ -76,11 +83,16 @@ export function actorLabel(row) {
   return { key: "admin.audit.anonymous" };
 }
 
-// [추가] 나눠 보기: 전체 / 관리자 / 사용자
-export const AUDIT_FILTERS = ["", "admin", "user"];
+// [추가] 나눠 보기: 전체 / 관리자 / 사용자 / 기타
+export const AUDIT_FILTERS = ["", "admin", "user", "other"];
+
+// [추가] "기타"(장애 시연 등 이름 없는 요청)는 구분에서 [기타]를 고를 때만 표시. 기록은 DB에 그대로 있음
+export function visibleRows(rows, filter = "") {
+  return rows.filter((row) => (row.action === "api.other") === (filter === "other"));
+}
 
 export function auditQuery(actorType = "") {
   const params = new URLSearchParams({ limit: "200" });
-  if (AUDIT_FILTERS.includes(actorType) && actorType) params.set("actor_type", actorType);
+  if (actorType === "admin" || actorType === "user") params.set("actor_type", actorType);
   return `/api/admin/audit-logs?${params}`;
 }
