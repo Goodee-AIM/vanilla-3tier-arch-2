@@ -286,7 +286,8 @@
         "label": "Type",
         "all": "All",
         "admin": "Admins",
-        "user": "Users"
+        "user": "Users",
+        "other": "Other"
       },
       "detail": {
         "title": "Upload & predict detail",
