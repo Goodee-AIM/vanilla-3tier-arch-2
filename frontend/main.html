@@ -84,7 +84,7 @@
       <div class="heading">
         <div><h1>AIM 통합 운영 모니터링</h1><p>NHN Cloud · Kubernetes · CI/CD · MLOps · 장애 복구</p></div>
         <div class="heading-controls">
-          <label id="scenario-selector" class="scenario-choice" for="scenario-choice" hidden>장애 시나리오
+          <label id="scenario-selector" class="scenario-choice" for="scenario-choice" hidden><span id="scenario-label">장애 시나리오</span>
             <select id="scenario-choice"></select>
           </label>
         </div>
@@ -94,6 +94,7 @@
         <a href="/CNC_WearPoint_Process_Live.html" data-panel="iot" id="iot-link">IoT 공장 공정</a>
         <a href="#itinfra" data-panel="itinfra">IT 인프라</a>
         <a href="#mlops" data-panel="mlops">MLOps</a>
+        <a href="#monitor" data-panel="monitor">모니터링</a>
       </nav>
     </div>
   </header>
@@ -175,6 +176,10 @@
       ],
       mlops: [
         { name:"저성능 모델 배포", path:"/mlops.html" },
+      ],
+      monitor: [
+        { name:"추론 모니터링", path:"/monitor.html" },
+        { name:"배포 흐름", path:"/monitor.html?view=deploy" },
       ],
     };
     const iotLink = byId("iot-link");
@@ -288,6 +293,7 @@
       }
       const entries = scenarioGroups[activePanel];
       scenarioSelector.hidden = !entries;
+      byId("scenario-label").textContent = activePanel === "monitor" ? "모니터링 화면" : "장애 시나리오";
       if (activePanel === "iot") {
         showScenario(iotLink.href,"IoT 공장 공정");
       } else if (entries) {
