@@ -93,6 +93,7 @@ td { padding:9px 8px; border-bottom:1px solid var(--line); }
 footer { margin-top:8px; }
 .recovery-status { display: flex; align-items: center; justify-content: center; padding: 10px; border: 1px solid; border-radius: 6px; font-size: 13px; font-weight: 600; }
 .recovery-status[hidden] { display: none; }
+.recovery-status.admin-required {color: #94610e; background: #fff3db; border-color: #d9bf86; font-weight: 700; cursor: default;}
 .recovery-status.standby { color: var(--muted); background: #eff3fa; border-color: #c4d2e4; }
 .recovery-status.fault { color: var(--red); background: #fae9ee; border-color: #d39aab; }
 .recovery-status.recover { color: var(--blue); background: #e6f0ff; border-color: #8eafe0; }
@@ -183,7 +184,7 @@ button.ok:hover:not(:disabled) { background: #d9efdf; }
 .node rect { fill: #ffffff; stroke: #a9bdd8; stroke-width: 1.45; }
 .node .t { fill: var(--text); }
 .node .s { fill: var(--muted); }
-.node.ok rect { fill: #e6f5ec; stroke: #83b79a; }
+.node.ok rect {fill: #ffffff; stroke: #c2cede;}
 .node.ok .l,
 .node.ok circle { fill: var(--teal); }
 .node.standby rect { fill: #f2f6fb; stroke: #a2b2c9; stroke-dasharray: 5 4; }
@@ -482,7 +483,7 @@ label[for="faultSel"],
 
     <aside>
       <section id="faultPanel" class="card">
-        <div class="card-head"><h2>장애 시연 제어</h2><span id="controlMode" class="badge">DEMO</span></div>
+        <div class="card-head"><h2>장애 시나리오 제어</h2><span id="controlMode" class="badge">DEMO</span></div>
         <label class="muted small" for="faultSel">장애 대상 선택</label>
         <select id="faultSel"></select>
         <p id="faultDesc" class="muted small"></p><button id="jumpRun" class="mini" hidden style="margin:5px 0">진행 중인 장애 탭으로 이동</button>
@@ -495,6 +496,12 @@ label[for="faultSel"],
               role="status"
               hidden>
             대기 중
+          </div>
+          <div id="adminLoginNotice"
+              class="recovery-status admin-required"
+              role="status"
+              hidden>
+            관리자 로그인 필요
           </div>
         </div>
         <p class="muted small"><span id="controlHint">시뮬레이션 · 실제 서버를 조작하지 않습니다.</span></p>
@@ -521,7 +528,7 @@ label[for="faultSel"],
     <div class="card-head"><h2>영역별 종합 상태</h2><span id="zoneCount" class="muted small"></span></div>
     <table id="zoneTable"><thead><tr><th>영역</th><th>주요 구성</th><th>상태</th><th>영향 / 조치</th></tr></thead><tbody></tbody></table>
   </section>
-  <footer id="footer" class="muted small">AIM · Mock 데이터 / 브라우저 시뮬레이션 · 실제 서비스 미연동</footer>
+  <footer id="footer" class="muted small">AIM · DevOps / MLOps 운영 관제 · 모델 품질 검증 및 자동 롤백</footer>
 </main>
 
 <!-- 단독 실행 HTML. 공통 엔진/공통 ID, 담당자 시나리오, 해당 페이지 View 순서. -->
@@ -881,7 +888,7 @@ label[for="faultSel"],
     return {sc,fault};
   }
   async function inject(){
-    if(S.liveMode && window.cncFaultAuth?.canSignIn){window.cncFaultAuth.signIn();return;}
+    if(S.liveMode && window.cncFaultAuth?.canSignIn){window.cncFaultAuth.signIn(); return;}
     const {sc,fault}=selectedFault();if(!fault||S.pending||S.commandPending||(S.run&&S.run.phase!=='done'))return;
     if(S.liveMode){
       if(S.paused||!window.cncFaultAuth?.authorized||!S.liveOn||!fault.injectUrl||!S.canInject)return;
@@ -919,15 +926,40 @@ label[for="faultSel"],
     const outside=!!busy&&!belongs;
     $('jumpRun').hidden=!outside;
     $('faultDesc').textContent=(f?.desc||'')+(outside?' · 다른 탭에서 장애 대응 중입니다.':'');
-    const signIn=S.liveMode&&window.cncFaultAuth?.canSignIn;
-    $('btnInject').textContent=signIn?'관리자 로그인':'장애 발생';
-    $('btnInject').disabled=!signIn&&(!f||!!busy||S.pending||!!S.commandPending||(S.liveMode&&(S.paused||!window.cncFaultAuth?.authorized||!S.liveOn||!f.injectUrl||!S.canInject)));
-    $('faultSel').disabled=!!busy&&belongs||S.pending;
-    $('btnRecover').disabled=!(belongs&&r.phase==='wait')||S.pending||!!S.commandPending||(S.liveMode&&(!S.liveOn||!r.fault.recoverUrl));
-    $('btnRecover').hidden=!!f?.auto;
+    const needsAdmin =
+      S.liveMode && !window.cncFaultAuth?.authorized;
+
+    $('btnInject').textContent = '장애 발생';
+
+    $('btnInject').disabled =
+      needsAdmin ||
+      !f ||
+      !!busy ||
+      S.pending ||
+      !!S.commandPending ||
+      (S.liveMode && (
+        S.paused ||
+        !S.liveOn ||
+        !f.injectUrl ||
+        !S.canInject
+      ));
+
+    $('faultSel').disabled = !!busy && belongs || S.pending;
+
+    $('btnRecover').disabled =
+      needsAdmin ||
+      !(belongs && r.phase === 'wait') ||
+      S.pending ||
+      !!S.commandPending ||
+      (S.liveMode && (!S.liveOn || !r.fault.recoverUrl));
+
+    $('btnRecover').hidden = needsAdmin || !!f?.auto;
+
     const recoveryStatus = $('autoRecoveryStatus');
 
-    recoveryStatus.hidden = !f?.auto;
+    recoveryStatus.hidden = needsAdmin || !f?.auto;
+
+    $('adminLoginNotice').hidden = !needsAdmin;
 
     const phase = belongs ? r?.phase : null;
 
@@ -1095,7 +1127,9 @@ label[for="faultSel"],
     S.liveOn=on;
     $('controlMode').textContent = S.liveMode?'Model Serving · 관리자 제어': '시뮬레이션 · Mock';
     $('controlHint').textContent=S.liveMode?'관리자 전용 API · 명령 수락과 실제 복구 완료는 별도 상태':'Mock · 실제 서버를 조작하지 않습니다. 실제 동작 시간과 다를 수 있습니다.';
-    $('footer').textContent=S.liveMode?'AIM · 실제 상태 스냅샷 기반 / 미수집 상태 별도 표시':'AIM · Mock 데이터 / 브라우저 시뮬레이션 · 실제 서비스 미연동';
+    $('footer').textContent = S.liveMode
+      ? 'AIM · DevOps / MLOps 운영 관제 · 모델 품질 검증 및 자동 롤백'
+      : 'AIM · DevOps / MLOps 운영 관제 · 브라우저 시뮬레이션 (Mock)';
     $('btnReset').disabled=S.liveMode;
     $('chartHint').textContent=S.liveMode?'최근 60개 샘플 · 실제 수집값':'최근 60개 샘플 · 1초 간격 (Mock)';
     renderControl();
