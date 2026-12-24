@@ -102,7 +102,7 @@ export default function AdminAudit() {
                   <td className="row-time">{formatDate(row.createdAt)}</td>
                   <td title={actorLabel(row).title}>{actorLabel(row).text ?? t(actorLabel(row).key)}</td>{/* [변경] 사용자는 UUID 앞 8자리, 토큰 없으면 익명 */}
                   <td>{actionText(row)}</td>
-                  <td className="table-set" title={row.targetTitle || (row.alertId ? t("admin.audit.alertNumber", { id: row.alertId }) : undefined)}>
+                  <td title={row.targetTitle || (row.alertId ? t("admin.audit.alertNumber", { id: row.alertId }) : undefined)}>
                     {row.measurementId ? (
                       <button type="button" className="audit-detail-link" onClick={() => setDetailRow(row)} title={t("admin.audit.detail.open")}>
                         #{row.measurementId}
