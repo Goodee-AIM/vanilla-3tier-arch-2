@@ -132,3 +132,21 @@ test("alert confirmations get a name; remaining other rows only show in the othe
   assert.deepEqual(visibleRows(rows, "other").map((row) => row.id), [2]);
   assert.equal(auditQuery("other"), "/api/admin/audit-logs?limit=200");
 });
+
+// [추가] 알림 확인 기록의 대상: 번호와 확인 시각이 모두 맞을 때만 알림 정보 표시
+import { alertTarget } from "../src/utils/auditLogs.js";
+
+test("alert confirmation target shows set, level and wear only for the same alert", () => {
+  const [row, upload] = auditList([
+    { id: 1, action: "api.other", created_at: "2026-12-23T09:43:48Z", detail: "PATCH /api/monitoring/alerts/monitoring:420/acknowledge http=200" },
+    { id: 2, action: "measurement.upload", target_type: "measurement", target_id: "420" },
+  ]);
+  const alert = { id: "monitoring:420", set_number: 7, level: "danger", judged_wear_um: "203.456", detail_confirmed_at: "2026-12-23T09:43:47+00:00" };
+  assert.equal(row.alertId, "420");
+  assert.deepEqual(alertTarget(row, [alert]), { set: 7, level: "danger", wear: "203.46 µm" });
+  assert.equal(alertTarget(row, [{ ...alert, detail_confirmed_at: "2026-12-20T09:43:47+00:00" }]), null);
+  assert.equal(alertTarget(row, [{ ...alert, detail_confirmed_at: null }]), null);
+  assert.equal(alertTarget(row, []), null);
+  assert.equal(upload.alertId, "");
+  assert.equal(alertTarget(upload, [alert]), null);
+});

@@ -25,6 +25,7 @@ const backendApi = {
   approve: (id, role) => call("POST", userPath(id, "approve"), { role }),
   reject: (id) => call("POST", userPath(id, "reject")),
   listAudit: (actorType) => call("GET", auditQuery(actorType)).then(auditList), // [변경] 관리자/사용자 나눠 보기
+  listConfirmedAlerts: () => call("GET", "/api/monitoring/alerts?include_previous=true&read_status=read&limit=500").then((data) => data?.items || []), // [추가] 알림 확인 기록의 대상 표시
   getMeasurement: (id) => call("GET", `/api/admin/measurements/${encodeURIComponent(id)}`), // [추가] 작업 기록 상세
 };
 

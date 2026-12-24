@@ -16,6 +16,7 @@ export function auditList(data) {
     apiPath: actionOf(row) === "api.other" ? /^[A-Z]+ \S+/.exec(row.detail || "")?.[0] || "" : "", // [변경] "기타"일 때만 메서드·경로
     sourceIp: row.source_ip || "",
     viaVpn: row.via_vpn === true,
+    alertId: alertIdOf(row) || (row.action === "alert.acknowledge" ? String(row.target_id || "") : ""), // [추가] 알림 확인이면 알림 번호
     measurementId: measurementIdOf(row), // [추가] 업로드·재시도·재생 추론이면 추론 번호(상세 팝업)
     files: uploadFiles(row.detail), // [추가] 업로드 파일 이름·크기
   }));
@@ -32,6 +33,19 @@ function actionOf(row) {
 function alertIdOf(row) {
   if (row.action !== "api.other") return "";
   return /^PATCH \/api\/monitoring\/alerts\/(?:monitoring|legacy):(\d+)\/acknowledge\s/.exec(row.detail || "")?.[1] || "";
+}
+
+// [추가] 알림 확인 기록의 대상: 번호가 같고 확인 시각도 맞는 알림의 Set·단계·마모량. 못 찾으면 null
+// 데이터 초기화 뒤 번호가 다시 쓰일 수 있어 시각까지 비교
+const CONFIRM_GAP_MS = 2 * 60 * 1000;
+
+export function alertTarget(row, alerts = []) {
+  if (!row.alertId) return null;
+  const alert = alerts.find((item) => item.id === `monitoring:${row.alertId}`);
+  const gap = Math.abs(Date.parse(alert?.detail_confirmed_at) - Date.parse(row.createdAt));
+  if (!alert || !(gap <= CONFIRM_GAP_MS)) return null;
+  const wear = Number(alert.judged_wear_um ?? alert.predicted_wear_um ?? NaN);
+  return { set: alert.set_number, level: alert.level, wear: Number.isFinite(wear) ? `${wear.toFixed(2)} µm` : "" };
 }
 
 // [추가] 상세 팝업을 여는 작업과 추론 번호
