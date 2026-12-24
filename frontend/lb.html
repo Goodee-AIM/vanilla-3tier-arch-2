@@ -593,6 +593,60 @@ body.lb-embedded main {
 
 </style>
 
+
+<style id="lb-dns-layout-alignment">
+/* Shared DNS layout dimensions and accessible, read-only control status. */
+body.lb-embedded main { padding:8px 0 18px; }
+#topo {
+  background-color:var(--inset);
+  background-image:linear-gradient(#dbe6f460 1px,transparent 1px),linear-gradient(90deg,#dbe6f460 1px,transparent 1px);
+}
+.zone rect { fill:#e7effa;fill-opacity:.6;stroke:#aebfd7; }
+.zone text { fill:#344c6e; }
+.zone.focus rect { fill:#e6f0ff;stroke:#8eafe0; }
+.node rect,.node.ok rect { fill:#fff;stroke:#a9bdd8; }
+.node[data-id="lb"].ok rect,.node[data-id="lb-b"].ok rect { fill:#e6f5ec;stroke:#83b79a; }
+.node.standby rect { fill:#f2f6fb;stroke:#a2b2c9; }
+.node.standby .l,.node.standby circle { fill:var(--muted); }
+.node.unknown rect { fill:#f2f6fb;stroke:#a2b2c9; }
+.node.fault rect { fill:#fae9ee;stroke:#bf7086; }
+.node.impact rect { fill:#fff4dc;stroke:#d7b57f; }
+.node.recover rect { fill:#e6f0ff;stroke:#8eafe0; }
+.node:hover rect { stroke:var(--blue);stroke-width:2; }
+#arr-active path { fill:var(--teal); }
+#arr-standby path,#arr-unknown path { fill:var(--grey); }
+#arr-fault path { fill:var(--red); }
+#arr-impact path { fill:var(--amber); }
+#arr-recover path { fill:var(--blue); }
+.elabel,.xmark { stroke:var(--inset); }
+.kpi.recover .v { color:var(--blue); }
+#responsePanel .steps { margin-top:10px; }
+#responsePanel .steps li span { color:var(--muted); }
+#faultPanel .two > * { min-height:42px;border-radius:8px;font-size:13px;font-weight:700; }
+#lbGateStatus {
+  display:flex;align-items:center;justify-content:center;text-align:center;
+  padding:8px 10px;
+  background:#fcf2dd;border:1px solid #dbc69c;color:var(--amber);
+}
+#logPanel { display:flex;flex-direction:column;min-width:0;overflow:hidden; }
+#logPanel .card-head { flex-shrink:0; }
+#log { height:320px;max-height:320px;min-height:0;overflow:auto;scrollbar-gutter:stable; }
+.log div { grid-template-columns:65px minmax(0,1fr);gap:8px;padding:10px 0; }
+.log p { min-width:0;overflow-wrap:anywhere; }
+.log b { font-size:13px; }
+@media(min-width:1101px) {
+  .grid { align-items:stretch;margin-bottom:14px;min-height:640px; }
+  .grid > .topo-card { margin-bottom:0; }
+  .grid > aside { display:flex;flex-direction:column;gap:14px;min-height:0;contain:size; }
+  .grid > aside > .card { margin-bottom:0;flex-shrink:0; }
+  #logPanel { flex:1 1 0;min-height:150px; }
+  #log { flex:1 1 0;height:auto;min-height:0;max-height:none; }
+}
+@media(max-width:1100px) {
+  #logPanel { grid-column:1/-1; }
+}
+</style>
+
 </head>
 <body>
 <header class="top">
@@ -633,8 +687,9 @@ body.lb-embedded main {
         <select id="faultSel"></select>
         <p id="faultDesc" class="muted small"></p><button id="jumpRun" class="mini" hidden style="margin:5px 0">진행 중인 장애 탭으로 이동</button>
         <div class="two">
-          <button id="btnInject" class="danger">장애 생성</button>
+          <button id="btnInject" class="danger" disabled>장애 발생</button>
           <button id="btnRecover" class="ok" disabled>복구 실행</button>
+          <span id="lbGateStatus" role="status" hidden>관리자 로그인 필요</span>
         </div>
         <p class="muted small"><span id="controlHint">시뮬레이션 · 실제 서버를 조작하지 않습니다.</span></p>
       </section>
@@ -644,7 +699,7 @@ body.lb-embedded main {
         <ol id="steps" class="steps"></ol>
       </section>
 
-      <section class="card">
+      <section id="logPanel" class="card">
         <div class="card-head"><h2>통합 이벤트 로그</h2><button id="btnCsv" class="mini">CSV 내보내기</button></div>
         <div id="log" class="log"></div>
       </section>
@@ -797,10 +852,19 @@ body.lb-embedded main {
   }
   const lbLiveNodes = new Set(['lb','lb-b','monitor']);
   const lbLiveEdges = new Set(['user>lb','user>lb-b','lb>envoy','lb-b>envoy']);
+  const lbFailbackInProgress=()=>Boolean(S.liveMode&&S.lbSnapshot&&S.run?.sc?.id==='s4'&&S.run?.fault?.id==='lb-down'&&S.run?.phase==='recover');
+  const lbDisplayState=(id,st)=>{
+    if((id==='lb'||id==='lb-b')&&lbFailbackInProgress()&&['unknown','recover'].includes(st.state)){
+      return {state:'recover',label:'전환 중',detail:'수동 Failback 진행 · '+st.label};
+    }
+    return st;
+  };
   const nodeSt = (n) => {
     const o = S.nodeOv[n.id];
-    if (!o) return S.liveMode && lbLiveNodes.has(n.id) ? {state:'unknown',label:'미수집'} : { state: n.state || 'ok', label: n.label || ST_LABEL[n.state || 'ok'] };
-    return typeof o === 'string' ? { state: o, label: ST_LABEL[o] } : { state: o.state, label: o.label || ST_LABEL[o.state] };
+    const st=(S.liveMode&&lbLiveNodes.has(n.id)&&!S.lbSnapshot)?{state:'unknown',label:'미수집'}:
+      !o?(S.liveMode&&lbLiveNodes.has(n.id)?{state:'unknown',label:'미수집'}:{state:n.state||'ok',label:n.label||ST_LABEL[n.state||'ok']}):
+      typeof o==='string'?{state:o,label:ST_LABEL[o]}:{state:o.state,label:o.label||ST_LABEL[o.state]};
+    return lbDisplayState(n.id,st);
   };
   const workerIds=['c1','c2','c3','c4'];
   const workerPods=id=>Object.hasOwn(S.podOv,id)?S.podOv[id]:(AIM.config.mockPodPlacements[id]||[]);
@@ -838,7 +902,7 @@ body.lb-embedded main {
     for(const [id,x,y] of (v.anchors||[]))h+=`<circle class="map-anchor" data-anchor="${esc(id)}" cx="${x}" cy="${y}" r="3.6"><title>${esc(edgeName(id))}</title></circle>`;
     L.nodes.forEach(n=>{
       const p=L.pos[n.id],st=nodeSt(n),sub=displaySub(n,v);
-      h+=`<g class="node ${st.state}" data-id="${esc(n.id)}" tabindex="0" role="button" aria-label="${esc(n.name+' · '+st.label)}"><title>${esc(n.name+' · '+sub+' · '+st.label+(n.plan?' · 실제 구성 확인 예정':''))}</title>
+      h+=`<g class="node ${st.state}" data-id="${esc(n.id)}" tabindex="0" role="button" aria-label="${esc(n.name+' · '+st.label)}"><title>${esc(n.name+' · '+sub+' · '+st.label+(st.detail?' · '+st.detail:'')+(n.plan?' · 실제 구성 확인 예정':''))}</title>
         <rect x="${p.x}" y="${p.y}" width="${p.w}" height="${p.h}" rx="8"/>
         <text class="t" x="${p.x+12}" y="${p.y+24}">${esc(n.name)}</text>
         ${workerIds.includes(n.id)&&Array.isArray(workerPods(n.id))&&workerPods(n.id).length>2?
@@ -936,20 +1000,22 @@ body.lb-embedded main {
 
     const duplicate=a===1&&b===1;
 
-    const owner=duplicate?'중복 감지':a===1?'LB A':b===1?'LB B':a===0&&b===0?'없음':'미확인';
+    const observedOwner=duplicate?'중복 감지':a===1?'LB A':b===1?'LB B':a===0&&b===0?'없음':'미확인';
+    const transitioning=lbFailbackInProgress()&&(snapshot.vipTransitionPending||observedOwner==='미확인');
+    const owner=transitioning?'전환 중':observedOwner;
 
-    const ownerTone=duplicate||(a===0&&b===0)?'bad':owner==='미확인'?'pending':'';
+    const ownerTone=transitioning?'recover':duplicate||(a===0&&b===0)?'bad':owner==='미확인'?'pending':'';
 
-    const ownerNote=a===1&&b==null?'B VIP 미수집':b===1&&a==null?'A VIP 미수집':'VIP 10.10.1.200';
+    const ownerNote=transitioning?'VIP 관측 확인 중':a===1&&b==null?'B VIP 미수집':b===1&&a==null?'A VIP 미수집':'VIP 10.10.1.200';
 
     const role=(id,az)=>{
-      const st=snapshot?S.nodeOv[id]:null;
-      const tone=!st||st.state==='unknown'?'pending':['fault','impact'].includes(st.state)?'bad':st.state==='standby'?'pending':'';
+      const st=lbDisplayState(id,snapshot&&S.nodeOv[id]||{state:'unknown',label:'미수집'});
+      const tone=st.state==='recover'?'recover':st.state==='unknown'?'pending':['fault','impact'].includes(st.state)?'bad':st.state==='standby'?'pending':'';
 
       return [
         id==='lb'?'LB Primary':'LB Secondary',
-        st?.label||'미수집',
-        'AZ-'+az,
+        st.label,
+        'AZ-'+az+(st.detail?' · VIP 확인 중':''),
         tone,
         ''
       ];
@@ -1075,7 +1141,10 @@ body.lb-embedded main {
           :'읽기 전용';
     $('btnLBLogin').hidden=!auth?.canSignIn;
     $('btnLBLogin').onclick=()=>auth?.signIn();
-    if(S.liveMode&&!auth?.authorized){
+    const locked=S.liveMode&&!auth?.authorized;
+    $('btnRecover').hidden=locked;
+    $('lbGateStatus').hidden=!locked;
+    if(locked){
       $('btnInject').disabled=true;
       $('btnRecover').disabled=true;
       $('controlHint').textContent='\uad00\ub9ac\uc790 \ub85c\uadf8\uc778 \ud544\uc694';
@@ -1125,7 +1194,7 @@ body.lb-embedded main {
     if(!st||typeof st!=='object'||!st.nodes||!st.edges||!st.metrics)throw new Error('Invalid snapshot');
     const nodeIds=new Set(AIM.config.nodes.map(n=>n.id)),edgeIds=new Set(AIM.config.edges.map(edgeId)),metricIds=new Set(allMetrics().map(m=>m.id));
     S.liveControl=st.control||{};
-    S.lbSnapshot={observed:st.observed||{},probes:st.probes||{}};
+    S.lbSnapshot={observed:st.observed||{},probes:st.probes||{},vipTransitionPending:st.vip_transition_pending===true};
     const validNode=new Set(['ok','standby','fault','impact','recover','unknown']),validEdge=new Set(['active','standby','fault','impact','recover','hidden','unknown']);
     S.nodeOv={};S.edgeOv={};S.metricOv={};S.podOv={};S.liveIds.clear();
     for(const [id,names] of Object.entries(st.podPlacements||{}))if(workerIds.includes(id)&&Array.isArray(names))S.podOv[id]=names.map(String);
@@ -1160,7 +1229,7 @@ body.lb-embedded main {
       try{
         const auth=window.cncFaultAuth;
         if(!auth?.authorized){
-          S.liveControl={};setLive(false);return;
+          S.liveControl={};setLive(false);renderTopo();return;
         }
         const res=await auth.request(cfg.stateUrl,{cache:'no-store'});
         if(!res.ok)throw new Error('HTTP '+res.status);const raw=await res.json();
@@ -1182,7 +1251,7 @@ body.lb-embedded main {
     $('feedState').innerHTML='<i></i>'+(!S.liveMode?'DEMO':on?'LIVE':'OFFLINE');
     $('controlMode').textContent=S.liveMode?'LIVE':'DEMO';
     $('controlHint').textContent=S.liveMode?(S.liveControl?.enabled?'관리자 제어 활성화 · 장애/복구는 실제 VM에 적용':'읽기 전용 · 제어 비활성화'):'시뮬레이션 · 실제 서버를 조작하지 않습니다.';
-    $('footer').textContent=S.liveMode?'AIM · LB 실시간 상태 / 나머지 기본 구성(미연동)':'AIM · Mock 데이터 / 브라우저 시뮬레이션 · 실제 서비스 미연동';
+    $('footer').textContent=S.liveMode?'AIM · LB 실시간 상태':'AIM · Mock 데이터 / 브라우저 시뮬레이션 · 실제 서비스 미연동';
     $('btnReset').disabled=S.liveMode;
     $('chartHint').textContent=S.liveMode?'최근 표시 값 · Prometheus 수집 주기와 별개':'최근 60개 샘플 · 1초 간격 (Mock)';
     renderControl();
@@ -1274,9 +1343,10 @@ AIM.setConfig({
     {id:'dev',zone:'net',col:1,row:0,name:'개발자 / 운영자',sub:'Git Push · 관리 접근'},
     {id:'lb',zone:'net',col:0,row:1,name:'LB Primary',sub:'AZ-A · Nginx/Keepalived',label:'Active'},
     {id:'lb-b',zone:'net',col:1,row:1,name:'LB Secondary',sub:'AZ-B · Nginx/Keepalived',state:'standby',label:'Standby',desc:'VIP 10.10.1.200 · VRRP Active-Standby'},
-    {id:'vpn',zone:'net',col:1,row:2,name:'WireGuard VPN',sub:'관리망 접근'},
-    {id:'dns-a',zone:'net',col:0,row:2,name:'DNS Primary',sub:'*.aim.internal',label:'Active'},
-    {id:'dns-b',zone:'net',col:0,row:3,name:'DNS Secondary',sub:'예비 DNS',state:'standby',label:'Standby',plan:true,desc:'리졸버 전환 및 영역 동기화 검증 예정'},
+    {id:'vpn',zone:'net',col:1,row:2,name:'WireGuard VPN',sub:'관리망 접근',label:'Active',desc:'기본 역할 · VPN 실시간 상태는 별도 관제에서 확인'},
+    {id:'vpn-b',zone:'net',col:0,row:5,name:'VPN Secondary',sub:'예비 VPN',state:'standby',label:'Standby',desc:'기본 역할 · VPN 실시간 상태는 별도 관제에서 확인'},
+    {id:'dns-a',zone:'net',col:0,row:2,name:'DNS Primary',sub:'*.aim.internal',label:'Active',desc:'기본 역할 · 실제 상태는 DNS 관제에서 확인'},
+    {id:'dns-b',zone:'net',col:0,row:3,name:'DNS Secondary',sub:'예비 DNS',state:'standby',label:'Standby',desc:'기본 역할 · 실제 상태는 DNS 관제에서 확인'},
     {id:'iot',zone:'net',col:1,row:3,name:'IoT Gateway',sub:'server-iot · 센서'},
     {id:'object',zone:'net',col:1,row:4,name:'Object Storage',sub:'MinIO · 이미지/CSV',desc:'Backend MinIO 데이터 등록 및 객체 조회. IoT 업로더의 실제 배치 확인 예정'},
     {id:'nfs',zone:'net',col:0,row:4,name:'NFS Storage',sub:'nfs-client · PVC',desc:'backend-storage, MLflow, MySQL manifest에서 nfs-client 확인'},
@@ -1360,6 +1430,7 @@ AIM.setConfig({
     {from:'vpn',to:'gitea',kind:'standby'},
     {from:'vpn',to:'dns-a'},
     {from:'vpn',to:'dns-b',kind:'standby'},
+    {from:'vpn',to:'vpn-b',kind:'standby'},
     {from:'dns-a',to:'dns-b',kind:'standby'},
     {from:'backend',to:'coredns',kind:'standby',text:'서비스 이름 조회 (논리)'},
     {from:'cp',to:'backend',kind:'standby',text:'워크로드 관리 (논리)'},
@@ -1472,38 +1543,37 @@ AIM.views={
     W:1392,H:760,
     zones:[
       ['access','NETWORK · LB 이중화',16,16,344,352,['user','lb','lb-b']],
-      ['dns','NETWORK · DNS 이중화',16,392,344,352,['vpn','jenkins','dns-a','dns-b']],
-      ['compute','KUBERNETES · 서비스 워크로드 및 Node 관리',400,16,976,728,['envoy','front','backend','serving','coredns','cp','c1','c2','c3','c4'],'Pod 배치는 Mock · 이름 조회 및 워크로드 관리 연결은 논리 경로']
+      ['dns','NETWORK · DNS 이중화',16,392,344,352,['vpn','vpn-b','dns-a','dns-b']],
+      ['compute','KUBERNETES · 서비스 워크로드 및 Node 관리',400,16,976,728,['envoy','front','backend','serving','coredns','cp','c1','c2','c3','c4'],'LB 외 상태 및 Pod 배치는 예시 · 연결선은 논리 경로']
     ],
     nodes:[
-      ['user',40,64,296],['lb',40,168,296],['lb-b',40,264,296],
-      ['envoy',424,96,208],['front',664,96,208],['backend',904,96,208],['serving',1144,96,208],
-      ['vpn',48,440,128],['jenkins',200,440,136],['dns-a',48,552,288],['dns-b',48,656,288],
-      ['coredns',424,272,224],['cp',688,272,664],
-      ['c1',424,424,440,88],['c2',896,424,456,88],['c3',424,584,440,88],['c4',896,584,456,88]
+      ['user',80,64,208],['lb',80,168,208],['lb-b',80,264,208],
+      ['envoy',424,120,208],['front',664,120,208],['backend',904,120,208],['serving',1144,120,208],
+      ['vpn',48,440,128],['vpn-b',200,440,136],['dns-a',80,552,208],['dns-b',80,656,208],
+      ['coredns',424,344,208],['cp',768,344,240],
+      ['c1',424,568,208,88],['c2',664,568,208,88],['c3',904,568,208,88],['c4',1144,568,208,88]
     ],
-    subs:{envoy:'Gateway API · HTTPRoute',front:'Web UI · API Proxy',serving:'ONNX · 공구 마모 추론',vpn:'관리망 접근',jenkins:'CI 서버 · DNS 조회',coredns:'클러스터 이름 해석',cp:'Node Controller · Scheduler · ReplicaSet'},
+    subs:{envoy:'Gateway API · HTTPRoute',front:'Web UI · API Proxy',serving:'ONNX · 공구 마모 추론',vpn:'관리망 접근',coredns:'클러스터 이름 해석',cp:'Node Controller · Scheduler · ReplicaSet'},
     edges:[
-      {from:'user',to:'lb',route:[[160,144],[160,168]]},
-      {from:'user',to:'lb-b',route:[[40,104],[24,104],[24,304],[40,304]] ,ref:'user>lb-b'},
-      {from:'lb',to:'envoy',ref:'lb>envoy',text:'HTTPS :30336',route:[[336,208],[376,208],[376,120],[424,120]]},
-      {from:'lb-b',to:'envoy',ref:'lb-b>envoy',text:'HTTPS :30336',route:[[336,304],[384,304],[384,152],[424,152]]},
-      {from:'envoy',to:'front',ref:'envoy>front',route:[[632,136],[664,136]]},
-      {from:'front',to:'backend',ref:'front>backend',route:[[872,136],[904,136]]},
-      {from:'backend',to:'serving',ref:'backend>serving',route:[[1112,136],[1144,136]]},
-      {from:'vpn',to:'dns-a',ref:'vpn>dns-a',route:[[104,520],[104,552]]},
-      {from:'vpn',to:'dns-b',ref:'vpn>dns-b',route:[[48,480],[40,480],[40,688],[48,688]]},
-      {from:'jenkins',to:'dns-a',ref:'jenkins>dns-a',showIdle:true,route:[[264,520],[264,552]]},
-      {from:'jenkins',to:'dns-b',ref:'jenkins>dns-b',showIdle:true,route:[[264,440],[264,432],[24,432],[24,712],[48,712]]},
+      {from:'user',to:'lb',route:[[184,144],[184,168]]},
+      {from:'user',to:'lb-b',route:[[80,104],[56,104],[56,304],[80,304]] ,ref:'user>lb-b'},
+      {from:'lb',to:'envoy',ref:'lb>envoy',text:'HTTPS :30336',route:[[288,208],[376,208],[376,144],[424,144]]},
+      {from:'lb-b',to:'envoy',ref:'lb-b>envoy',text:'HTTPS :30336',route:[[288,304],[384,304],[384,176],[424,176]]},
+      {from:'envoy',to:'front',ref:'envoy>front',route:[[632,160],[664,160]]},
+      {from:'front',to:'backend',ref:'front>backend',route:[[872,160],[904,160]]},
+      {from:'backend',to:'serving',ref:'backend>serving',route:[[1112,160],[1144,160]]},
+      {from:'vpn',to:'dns-a',ref:'vpn>dns-a',route:[[112,520],[112,552]]},
+      {from:'vpn',to:'dns-b',ref:'vpn>dns-b',route:[[48,480],[40,480],[40,688],[80,688]]},
+      {from:'vpn',to:'vpn-b',ref:'vpn>vpn-b',route:[[176,480],[200,480]]},
       {from:'dns-a',to:'dns-b',ref:'dns-a>dns-b',route:[[184,632],[184,656]]},
-      {from:'coredns',to:'dns-a',ref:'coredns>dns-a',route:[[424,312],[376,312],[376,576],[336,576]]},
-      {from:'coredns',to:'dns-b',ref:'coredns>dns-b',route:[[424,336],[392,336],[392,680],[336,680]]},
-      {from:'backend',to:'coredns',ref:'backend>coredns',text:'서비스 이름 조회',route:[[960,176],[960,224],[536,224],[536,272]]},
-      {from:'cp',to:'backend',ref:'cp>backend',text:'워크로드 관리',route:[[1040,272],[1040,176]],labelAt:[1108,226]},
-      {from:'cp',to:'c1',ref:'cp>c1',route:[[768,352],[768,400],[640,400],[640,424]]},
-      {from:'cp',to:'c2',ref:'cp>c2',route:[[1120,352],[1120,424]]},
-      {from:'cp',to:'c3',ref:'cp>c3',route:[[704,352],[704,376],[408,376],[408,624],[424,624]]},
-      {from:'cp',to:'c4',ref:'cp>c4',route:[[1352,312],[1360,312],[1360,624],[1352,624]]}
+      {from:'coredns',to:'dns-a',ref:'coredns>dns-a',route:[[424,368],[376,368],[376,576],[288,576]]},
+      {from:'coredns',to:'dns-b',ref:'coredns>dns-b',route:[[424,400],[392,400],[392,680],[288,680]]},
+      {from:'backend',to:'coredns',ref:'backend>coredns',text:'서비스 이름 조회',route:[[936,200],[936,272],[528,272],[528,344]]},
+      {from:'cp',to:'backend',ref:'cp>backend',text:'워크로드 관리',route:[[976,344],[976,200]],labelAt:[1028,276]},
+      {from:'cp',to:'c1',ref:'cp>c1',route:[[888,424],[888,496],[528,496],[528,568]]},
+      {from:'cp',to:'c2',ref:'cp>c2',route:[[888,424],[888,496],[768,496],[768,568]]},
+      {from:'cp',to:'c3',ref:'cp>c3',route:[[888,424],[888,496],[1008,496],[1008,568]]},
+      {from:'cp',to:'c4',ref:'cp>c4',route:[[888,424],[888,496],[1248,496],[1248,568]]}
     ]
   }
 };
