@@ -716,8 +716,14 @@ label[for="faultSel"],
     const L=layout(),v=view(),routes=L.routes||(L.routes=routeAll(L,L.edges)),focused=currentGroup();
     const colors={active:'#2dd4bf',standby:'#8294aa',fault:'#f87171',impact:'#fbbf24',recover:'#60a5fa',unknown:'#5b6b84'};
     let h=`<svg viewBox="0 0 ${L.W} ${L.H}" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="${esc(v.title)}"><defs>${Object.entries(colors).map(([k,c])=>`<marker id="arr-${k}" markerWidth="6" markerHeight="6" refX="5.6" refY="3" orient="auto"><path d="M0 0 L6 3 L0 6 Z" fill="${c}"/></marker>`).join('')}</defs>`;
+    const zoneTitleX = z =>
+      z.x + (
+        S.tab === 'mlops' && z.id === 'pipeline'
+          ? 256
+          : 16
+      );
     L.zones.forEach(z=>{
-      h+=`<g class="zone ${(z.id===focused||(focused==='pipeline'&&z.id==='eval'))?'focus':''}"><rect x="${z.x}" y="${z.y}" width="${z.w}" height="${z.h}"/><text x="${z.x+16}" y="${z.y+26}">${esc(z.title)}</text></g>`;
+      h+=`<g class="zone ${(z.id===focused||(focused==='pipeline'&&z.id==='eval'))?'focus':''}"><rect x="${z.x}" y="${z.y}" width="${z.w}" height="${z.h}"/><text x="${zoneTitleX(z)}" y="${z.y+26}">${esc(z.title)}</text></g>`;
       if(z.note)h+=`<text class="zone-note" x="${z.x+16}" y="${z.y+z.h-12}">${esc(z.note)}</text>`;
     });
     L.edges.forEach((e,i)=>{
@@ -732,8 +738,26 @@ label[for="faultSel"],
       const d=routes[i].d;
       h+=`<path id="ep${i}" data-from="${esc(e.from)}" data-to="${esc(e.to)}" class="edge ${st}" d="${d}" marker-end="url(#arr-${st})"><title>${esc(edgeName(e.from)+' → '+edgeName(e.to)+(e.text?' · '+e.text:''))}</title></path>`;
       if(['active','impact','recover'].includes(st)){
-        const dur=st==='impact'?2:3.8;
-        h+=`<circle class="dot ${st}" r="3"><animateMotion dur="${dur}s" repeatCount="indefinite" path="${d}"/></circle>`;
+        const pts = routes[i].pts;
+
+        const length = pts.slice(1).reduce((sum, p, j) => {
+          return sum + Math.hypot(
+            p[0] - pts[j][0],
+            p[1] - pts[j][1]
+          );
+        }, 0);
+
+        const speed = 80;
+        const dur = length / speed;
+
+        h += `<circle class="dot ${st}" r="3">
+          <animateMotion
+            dur="${dur}s"
+            calcMode="paced"
+            repeatCount="indefinite"
+            path="${d}"
+          />
+        </circle>`;
       }
     });
     for(const [id,x,y] of (v.anchors||[]))h+=`<circle class="map-anchor" data-anchor="${esc(id)}" cx="${x}" cy="${y}" r="3.6"><title>${esc(edgeName(id))}</title></circle>`;
@@ -758,7 +782,15 @@ label[for="faultSel"],
       }
     }
     // Labels occupy a free horizontal segment without covering a card or group heading.
-    const taken=L.zones.map(z=>({l:z.x+8,r:Math.min(z.x+z.w-8,z.x+28+z.title.length*13),t:z.y+6,b:z.y+35}));
+    const taken = L.zones.map(z => ({
+      l: zoneTitleX(z) - 8,
+      r: Math.min(
+        z.x + z.w - 8,
+        zoneTitleX(z) + 12 + z.title.length * 13
+      ),
+      t: z.y + 6,
+      b: z.y + 35
+    }));
     L.edges.forEach((e,i)=>{
       const el=svg.querySelector('#ep'+i);if(!el)return;const st=edgeSt(e);
       const label=st==='fault'?'✕':(e.text||'');if(!label)return;
@@ -1451,7 +1483,7 @@ AIM.views={
       {from:'rollback',to:'modeldeploy',ref:'rollback>modeldeploy',text:'ROLLBACK',route:[[1152,648],[1118,648],[1118,744],[640,744],[640,808]],labelAt:[887,739]},
       {from:'cp',to:'serving',ref:'cp>serving',text:'Deployment Rollout',route:[[124,888],[124,944],[1416,944],[1416,176],[1344,176]],labelAt:[730,939]},
       {from:'aidev',to:'mlflow',ref:'aidev>mlflow',route:[[1144,848],[1120,848]]},
-      {from:'backend',to:'modeldeploy',ref:'backend>modeldeploy',text:'FAULT_TEST',route:[[672,200],[672,288],[640,288],[640,712],[560,712],[560,808]],labelAt:[725,700]},
+      {from:'backend',to:'modeldeploy',ref:'backend>modeldeploy',text:'FAULT_TEST',route:[[672,200],[672,288],[640,288],[640,712],[560,712],[560,808]],labelAt:[600,707]},
       {from:'mlflow',to:'modelwatch',ref:'mlflow>modelwatch',route:[[912,848],[888,848]]},
       {from:'modelwatch',to:'modeldeploy',ref:'modelwatch>modeldeploy',route:[[696,848],[672,848]]},
       {from:'modeldeploy',to:'gitea',ref:'modeldeploy>gitea',text:'Manifest 갱신',route:[[464,848],[432,848],[432,736],[384,736],[384,440]],labelAt:[464,731]},
