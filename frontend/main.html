@@ -434,26 +434,92 @@
     let activePanel = "overview";
     let scenarioObserver;
     let scenarioBody;
+    let grafanaMutations;
+    let grafanaDocument;
+    let grafanaLayout;
+    let grafanaFrameRequest = 0;
 
     function fitScenarioHeight() {
-      if (!scenarioBody || scenarioPanel.hidden || scenarioFrame.hidden) return;
+      if (scenarioPanel.hidden || scenarioFrame.hidden) return;
+      if (grafanaDocument) {
+        scheduleGrafanaFit();
+        return;
+      }
+      if (!scenarioBody) return;
       const height = Math.ceil(Math.max(scenarioBody.scrollHeight,scenarioBody.getBoundingClientRect().height));
       if (height > 0 && scenarioFrame.style.height !== height+"px") scenarioFrame.style.height = height+"px";
     }
 
+    function scheduleGrafanaFit() {
+      if (grafanaFrameRequest) return;
+      grafanaFrameRequest = requestAnimationFrame(() => {
+        grafanaFrameRequest = 0;
+        fitGrafanaHeight();
+      });
+    }
+
+    function fitGrafanaHeight() {
+      const page = grafanaDocument;
+      if (!page || page !== scenarioFrame.contentDocument || scenarioPanel.hidden || scenarioFrame.hidden) return;
+
+      const grid = page.querySelector(".react-grid-layout");
+      const panels = grid ? [] : page.querySelectorAll("[data-viz-panel-key], [data-testid^='data-testid Panel header']");
+      let layout = grid || panels[0];
+      const lastPanel = panels[panels.length - 1];
+      while (lastPanel && layout && !layout.contains(lastPanel)) {
+        layout = layout.parentElement;
+      }
+      if (layout !== grafanaLayout) {
+        if (grafanaLayout && grafanaLayout !== page.body) scenarioObserver.unobserve(grafanaLayout);
+        grafanaLayout = layout;
+        if (layout && layout !== page.body) scenarioObserver.observe(layout);
+      }
+
+      const root = page.scrollingElement;
+      let overflow = root ? root.scrollHeight - root.clientHeight : 0;
+      // Only measure the dashboard's outer containers. Panel tables keep their own scrolling.
+      for (let element = layout; element && element !== root; element = element.parentElement) {
+        const style = page.defaultView.getComputedStyle(element);
+        if (element.clientHeight > 0 && ["auto","scroll","overlay"].includes(style.overflowY)) {
+          overflow = Math.max(overflow,element.scrollHeight - element.clientHeight);
+          if (style.overscrollBehaviorY !== "auto") element.style.overscrollBehaviorY = "auto";
+        }
+      }
+
+      const currentHeight = scenarioFrame.clientHeight;
+      if (currentHeight && overflow > 1 && currentHeight < 6000) {
+        scenarioFrame.style.height = Math.min(6000,Math.ceil(currentHeight + overflow + 2))+"px";
+        scheduleGrafanaFit();
+      }
+    }
+
     function clearScenarioLayout() {
       scenarioObserver?.disconnect();
+      grafanaMutations?.disconnect();
+      if (grafanaFrameRequest) cancelAnimationFrame(grafanaFrameRequest);
+      grafanaFrameRequest = 0;
+      grafanaDocument = undefined;
+      grafanaLayout = undefined;
       scenarioBody = undefined;
       scenarioFrame.style.height = "";
     }
 
     scenarioFrame.addEventListener("load",() => {
       clearScenarioLayout();
+      const page = scenarioFrame.contentDocument;
       if (new URL(scenarioFrame.src,demoOrigin).pathname.startsWith("/grafana/")) {
         scenarioDirect.hidden = scenarioFrame.hidden;
+        if (page?.body && page.location.pathname.startsWith("/grafana/d/")) {
+          grafanaDocument = page;
+          scenarioObserver = new ResizeObserver(scheduleGrafanaFit);
+          scenarioObserver.observe(page.body);
+          scenarioObserver.observe(scenarioFrame);
+          grafanaMutations = new MutationObserver(scheduleGrafanaFit);
+          grafanaMutations.observe(page.body,{childList:true,subtree:true});
+          scheduleGrafanaFit();
+        }
         return;
       }
-      const page = scenarioFrame.contentDocument;
       scenarioDirect.hidden = scenarioFrame.hidden || Boolean(page?.body);
       if (!page?.body) return;
 
