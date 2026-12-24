@@ -333,6 +333,20 @@ let faultBusy = false;
 let faultTimer;
 let faultRequestGeneration = 0;
 let visibleIncidentKey = "";
+let observedActiveIncidentId = null;
+const processFrame = window.frameElement;
+const scenarioPanel = processFrame?.closest("#scenario-panel");
+
+function isProcessViewVisible() {
+  return !document.hidden && !processFrame?.hidden && !scenarioPanel?.hidden;
+}
+
+function resetHiddenIncidentCard() {
+  if (!isProcessViewVisible()) {
+    observedActiveIncidentId = null;
+    renderIncident();
+  }
+}
 let recoveryBatch = null;
 let observedVmStatus = "UNKNOWN";
 const observedPhases = new Set();
@@ -398,18 +412,22 @@ function renderRecoveryVerification() {
 function renderIncident() {
   renderRecoveryVerification();
   const auth = window.cncFaultAuth;
-  const [lamp,gateway,gatewayNote,storageNote,inference,inferenceNote,step] = incidentViews[incident];
+  const [lamp,gateway,gatewayNote,storageNote,inference,inferenceNote] = incidentViews[incident];
   const tone = faultStatusError ? "amber" : incident === "normal" ? "" : incident === "recovered" ? "green" : "amber";
-  let badgeLabel = incidentBadgeLabels[incident];
+  const completedElsewhere = incident === "recovered"
+    && (!visibleIncidentKey || observedActiveIncidentId !== visibleIncidentKey);
+  const cardIncident = completedElsewhere ? "normal" : incident;
+  const step = incidentViews[cardIncident][6];
+  let badgeLabel = incidentBadgeLabels[cardIncident];
   let badgeTone = "";
   if (auth?.authorized && faultStatusError) {
     badgeLabel = "상태 확인 필요";
     badgeTone = "amber";
-  } else if (faultBusy && incident === "normal") {
+  } else if (faultBusy && cardIncident === "normal") {
     badgeLabel = incidentBadgeLabels.requested;
     badgeTone = "amber";
-  } else if (incident !== "normal") {
-    badgeTone = incident === "recovered" ? "green" : "amber";
+  } else if (cardIncident !== "normal") {
+    badgeTone = cardIncident === "recovered" ? "green" : "amber";
   }
   if (incidentBadge.textContent !== badgeLabel) {
     incidentBadge.textContent = badgeLabel;
@@ -460,6 +478,9 @@ function applyFaultStatus(status) {
     visibleIncidentKey = status.incident_id;
   }
   incident = next;
+  if (status.incident_id && next !== "normal" && next !== "recovered" && isProcessViewVisible()) {
+    observedActiveIncidentId = status.incident_id;
+  }
   if (status.incident_id && recoveryChartRows.some(row => row.dataset.recoveryStage === next)) {
     const key = next === "verifying" || next === "recovered" ? next + ":" + set : next;
     if (!recoveryStageTimes.has(key)) {
@@ -882,6 +903,14 @@ byId("export").addEventListener("click",() => {
   link.click();
   setTimeout(() => URL.revokeObjectURL(url),1000);
 });
+document.addEventListener("visibilitychange",resetHiddenIncidentCard);
+if (processFrame) {
+  const visibilityObserver = new MutationObserver(resetHiddenIncidentCard);
+  visibilityObserver.observe(processFrame,{attributes:true,attributeFilter:["hidden"]});
+  if (scenarioPanel) {
+    visibilityObserver.observe(scenarioPanel,{attributes:true,attributeFilter:["hidden"]});
+  }
+}
 window.addEventListener("cnc-fault-auth-ready",() => void pollFaultStatus(),{once:true});
 renderIncident();
 restart(true);
