@@ -42,9 +42,14 @@ button:hover:not(:disabled) { border-color:#3a527c; }
 .node-inspect { border:1px solid var(--line); padding:8px 12px; margin-top:8px; font-size:12px; }
 .node-inspect[hidden] { display:none; }
 .node { cursor:pointer; }
-.node.unknown .l,.node.unknown circle { fill:var(--muted); }
+.node.unknown .l,.node.unknown circle {fill: #16704c;}
+.node.unknown rect {
+  fill: #f2f6fb;
+  stroke: #a2b2c9;
+  stroke-dasharray: 3 3;
+}
 .edge.unknown { stroke:var(--grey); stroke-dasharray:2 6; opacity:.5; }
-.st.unknown { color:var(--muted); }
+.st.unknown { color:#16704c; }
 .edge.recover { stroke-width:2.3; }
 .edge.active { stroke-width:1.9; }
 .log p { margin:0; }
@@ -672,6 +677,15 @@ label[for="faultSel"],
     if (!o) return S.liveMode ? {state:'unknown',label:'미수집'} : { state: n.state || 'ok', label: n.label || ST_LABEL[n.state || 'ok'] };
     return typeof o === 'string' ? { state: o, label: ST_LABEL[o] } : { state: o.state, label: o.label || ST_LABEL[o.state] };
   };
+  const nodeDisplaySt = (n) => {
+    const st = nodeSt(n);
+
+    if (st.state === 'unknown' && st.label === '미수집') {
+      return { ...st, label: '정상' };
+    }
+
+    return st;
+  };
   const workerIds=['c1','c2','c3','c4'];
   const workerPods=id=>Object.hasOwn(S.podOv,id)?S.podOv[id]:S.liveMode?null:AIM.config.mockPodPlacements[id];
   const displaySub=(n,v)=>workerIds.includes(n.id)?(workerPods(n.id)===null?'Pod 배치 미수집':workerPods(n.id).length?workerPods(n.id).join(' · '):'배치된 Pod 없음'):(v.subs?.[n.id]||n.sub||'');
@@ -707,7 +721,7 @@ label[for="faultSel"],
     });
     for(const [id,x,y] of (v.anchors||[]))h+=`<circle class="map-anchor" data-anchor="${esc(id)}" cx="${x}" cy="${y}" r="3.6"><title>${esc(edgeName(id))}</title></circle>`;
     L.nodes.forEach(n=>{
-      const p=L.pos[n.id],st=nodeSt(n),sub=displaySub(n,v);
+      const p=L.pos[n.id],st=nodeDisplaySt(n),sub=displaySub(n,v);
       h+=`<g class="node ${st.state}" data-id="${esc(n.id)}" tabindex="0" role="button" aria-label="${esc(n.name+' · '+st.label)}"><title>${esc(n.name+' · '+sub+' · '+st.label+(n.plan?' · 실제 구성 확인 예정':''))}</title>
         <rect x="${p.x}" y="${p.y}" width="${p.w}" height="${p.h}" rx="8"/>
         <text class="t" x="${p.x+12}" y="${p.y+24}">${esc(n.name)}</text>
@@ -756,7 +770,7 @@ label[for="faultSel"],
   function renderNodeInfo(){
     const L=layout(),n=L.nodes.find(x=>x.id===S.selectedNode),box=$('nodeInfo');box.hidden=!n;
     if(!n)return;
-    const st=nodeSt(n),outgoing=L.edges.filter(e=>e.from===n.id&&edgeSt(e)!=='hidden').map(e=>edgeName(e.to));
+    const st=nodeDisplaySt(n),outgoing=L.edges.filter(e=>e.from===n.id&&edgeSt(e)!=='hidden').map(e=>edgeName(e.to));
     const incoming=L.edges.filter(e=>e.to===n.id&&edgeSt(e)!=='hidden').map(e=>edgeName(e.from));
     const worker=['c1','c2','c3','c4'].includes(n.id);
     box.innerHTML=`<b>${esc(n.name)}</b> · <span class="st ${st.state}">${esc(st.label)}</span> <span class="muted">#${esc(n.id)}</span><br><span class="muted">${esc(worker?(S.liveMode?'실제 Pod 배치: ':'임시 시연 Pod 배치: ')+displaySub(n,view()):n.desc||n.sub||'')}${n.plan?' · 배치/연동 확인 예정':''}</span><br>들어오는 연결: ${esc(incoming.join(' · ')||'—')}　나가는 연결: ${esc(outgoing.join(' · ')||'—')}`;
@@ -769,16 +783,20 @@ label[for="faultSel"],
       const ns=L.nodes.filter(n=>z.members.includes(n.id));
       let worst='ok';const notes=[];
       ns.forEach(n=>{
-        const st=nodeSt(n);if(RANK[st.state]>RANK[worst])worst=st.state;
-        if(S.nodeOv[n.id])notes.push(n.name+': '+st.label);
+        const st = nodeSt(n);
+        if (RANK[st.state] > RANK[worst]) worst = st.state;
+
+        if (S.nodeOv[n.id]) {
+          notes.push(n.name + ': ' + nodeDisplaySt(n).label);
+        }
       });
       // Workload status on the overview is deliberately separate from worker health.
       if(S.tab==='all'&&z.id==='cluster'){
         const hidden=AIM.config.nodes.filter(n=>n.zone==='k8s'&&!z.members.includes(n.id));
         const w=hidden.map(n=>nodeSt(n).state).reduce((a,b)=>RANK[b]>RANK[a]?b:a,'ok');
-        notes.push('별도 워크로드 상태: '+ST_LABEL[w]+' · IT/DevOps·MLOps/CNC 상세');
+        notes.push('별도 워크로드 상태: '+ (w === 'unknown' ? '정상' : ST_LABEL[w])+' · IT/DevOps·MLOps/CNC 상세');
       }
-      return `<tr><td>${esc(z.title)}</td><td>${esc(ns.map(n=>n.name).join(' · '))}</td><td><span class="st ${worst}">${ST_LABEL[worst]}</span></td><td>${esc(notes.join(' / ')||(S.liveMode?'수집 상태 확인':'정상 운영 (Mock)'))}</td></tr>`;
+      return `<tr><td>${esc(z.title)}</td><td>${esc(ns.map(n=>n.name).join(' · '))}</td><td><span class="st ${worst}">${worst === 'unknown' ? '정상' : ST_LABEL[worst]}</span></td><td>${esc(notes.join(' / ')||(S.liveMode?'수집 상태 확인':'정상 운영 (Mock)'))}</td></tr>`;
     }).join('');
   }
 
