@@ -263,7 +263,6 @@ th{background:var(--inset);font-weight:700}
 }
 
 /* Node page — presentation-only adaptation. Keep existing DOM IDs for the live engine. */
-#pageDesc{font-size:13px}
 .title-row{align-items:center}
 .top,.hidden-ui{display:none!important}
 #nodeSignIn:not([hidden]){display:inline-flex;align-items:center;justify-content:center;font-weight:700}
@@ -272,8 +271,7 @@ th{background:var(--inset);font-weight:700}
 .kpi .v+.muted{font-size:11px;line-height:1.5;margin-top:3px;color:#63748c}
 .kpi .v small{font-size:12px;font-weight:650}
 #workerTarget{margin:0 0 12px}
-#workerTarget label{font-size:13px;display:block;font-weight:650}
-#nodeSel{min-height:43px;margin:6px 0 0;font-size:15px;font-weight:600}
+#nodeSel{min-height:43px;margin:0;font-size:15px;font-weight:600}
 #faultPanel .two{gap:10px;margin:0 0 9px}
 #faultPanel .two button{min-height:49px;font-size:14px;line-height:1.4}
 #faultPanel summary{cursor:pointer;line-height:1.5;padding:2px 0}
@@ -319,7 +317,7 @@ table tr:last-child td{border-bottom:0}
 
 <main>
   <div class="title-row">
-    <div><h1 id="pageTitle">통합 운영 모니터링</h1><p id="pageDesc" class="muted"></p></div>
+    <div><h1 id="pageTitle">통합 운영 모니터링</h1></div>
     <button id="nodeSignIn" class="mini" hidden>관리자 로그인</button>
     <div class="btns hidden-ui" hidden aria-hidden="true">
       <button id="btnPause">Ⅱ 일시정지</button>
@@ -329,11 +327,10 @@ table tr:last-child td{border-bottom:0}
 
   <nav id="tabs" class="tabs"></nav>
   <section id="scInfo" class="sc-info" hidden></section>
-  <section id="kpis" class="kpis"></section>
 
   <div class="grid">
     <section class="card topo-card">
-      <div class="card-head"><div><h2 id="topoTitle">통합 구성도</h2><p id="topoDesc" class="muted small"></p><p class="network-note">LB/DNS · 기준 구성 표시 (실측 미연동)</p></div>
+      <div class="card-head"><div><h2 id="topoTitle" title="LB/DNS는 구성 예시이며 실시간 상태를 표시하지 않습니다.">통합 구성도</h2><p id="topoDesc" class="muted small"></p></div>
         <div class="legend">
           <span><i class="l-active"></i>정상 구성 연결</span><span><i class="l-standby"></i>예비 / 대기 경로</span>
           <span><i class="l-fault"></i>장애</span><span><i class="l-impact"></i>영향</span><span><i class="l-recover"></i>전환 / 복구</span>
@@ -350,8 +347,7 @@ table tr:last-child td{border-bottom:0}
           <label for="faultSel">장애 대상 선택</label><select id="faultSel"></select>
         </div>
         <div id="workerTarget">
-          <label class="muted small" for="nodeSel">장애 대상 Node</label>
-          <select id="nodeSel">
+          <select id="nodeSel" aria-label="Compute Node 선택">
             <option value="">Compute Node 선택</option>
             <option value="k8s-worker1">Compute-1</option>
             <option value="k8s-worker2">Compute-2</option>
@@ -727,11 +723,6 @@ table tr:last-child td{border-bottom:0}
   }
   function renderMetrics() {
     const ms = shownMetrics();
-    $('kpis').innerHTML = ms.map((m) => {
-      const v = S.val[m.id] != null ? S.val[m.id] : (S.liveMode?null:m.base), bad = Number.isFinite(v) && m.bad && m.bad(v);
-      return `<div class="kpi${bad ? ' bad' : ''}"><div class="muted small">${esc(m.label)}</div>
-        <div class="v">${fmt(m, v)}<small>${esc(m.unit || '')}</small></div><div class="muted small">${esc(S.liveMode?(S.liveIds.has(m.id)?(m.id==='nodes'?'실제 Node Ready 수':'실측값'):'실측 미연동'):(m.note || ''))}</div></div>`;
-    }).join('');
     $('charts').innerHTML = ms.filter((m) => m.chart).map((m) => {
       const hgt = 120, w = 400, hs = S.hist[m.id] || [], top = Math.max(m.chartMax || 0, ...hs, 0.001) * 1.15;
       const pts = hs.map((v, i) => `${(i / 59) * w},${hgt - (v / top) * (hgt - 8)}`).join(' ');
@@ -1013,7 +1004,7 @@ table tr:last-child td{border-bottom:0}
   document.addEventListener('DOMContentLoaded', () => {
     const c = AIM.config;
     if (!c) { document.body.innerHTML = '<p style="padding:40px">js/shared.js 를 불러오지 못했습니다.</p>'; return; }
-    S.tab=AIM.page||'all';document.title = view().title+' · AIM'; $('pageTitle').textContent = view().title; $('pageDesc').textContent = c.desc || '';
+    S.tab=AIM.page||'all';document.title = view().title+' · AIM'; $('pageTitle').textContent = view().title;
     $('brandTitle').textContent = c.brand || 'AIM'; $('brandSub').textContent = c.brandSub || '';
     S.liveMode=Boolean(c.live?.stateUrl);
     if(!S.liveMode)for (let i = 0; i < 60; i++) stepMetrics();
@@ -1061,7 +1052,7 @@ table tr:last-child td{border-bottom:0}
  */
 AIM.setConfig({
   brand:'AIM',brandSub:'CNC WearPoint · 통합 운영 관제',
-  title:'AIM 통합 운영 모니터링',desc:'Kubernetes · NHN Cloud 실시간 상태 / Compute Node 선택 장애 제어',
+  title:'AIM 통합 운영 모니터링',desc:'',
   topoTitle:'AIM 전체 인프라 토폴로지',
   live:{stateUrl:'/node/api/infra/state',intervalMs:2000,mapState(st){
     // 'nodes' KPI is Ready count, not total registered node count.
