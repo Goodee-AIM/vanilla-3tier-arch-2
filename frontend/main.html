@@ -466,9 +466,11 @@
       const panels = grid ? [] : page.querySelectorAll("[data-viz-panel-key], [data-testid^='data-testid Panel header']");
       let layout = grid || panels[0];
       const lastPanel = panels[panels.length - 1];
-      while (lastPanel && layout && !layout.contains(lastPanel)) {
-        layout = layout.parentElement;
+      if (lastPanel) {
+      while (layout && !layout.contains(lastPanel)) {
+    layout = layout.parentElement;
       }
+    }
       if (layout !== grafanaLayout) {
         if (grafanaLayout && grafanaLayout !== page.body) scenarioObserver.unobserve(grafanaLayout);
         grafanaLayout = layout;
