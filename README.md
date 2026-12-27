@@ -1,14 +1,5 @@
 # AIM · AI 기반 CNC 공구 마모 진단 서비스
 
-![Python](https://img.shields.io/badge/Python-3776AB?logo=python&logoColor=white)
-![FastAPI](https://img.shields.io/badge/FastAPI-009688?logo=fastapi&logoColor=white)
-![React](https://img.shields.io/badge/React-20232A?logo=react&logoColor=61DAFB)
-![PyTorch](https://img.shields.io/badge/PyTorch-EE4C2C?logo=pytorch&logoColor=white)
-![ONNX](https://img.shields.io/badge/ONNX_Runtime-005CED?logo=onnx&logoColor=white)
-![MySQL](https://img.shields.io/badge/MySQL-4479A1?logo=mysql&logoColor=white)
-![Keycloak](https://img.shields.io/badge/Keycloak-4D4D4D?logo=keycloak&logoColor=white)
-![Jenkins](https://img.shields.io/badge/Jenkins-D24939?logo=jenkins&logoColor=white)
-
 공장에서 금속을 깎는 공구는 닳을수록 제품 치수가 틀어지지만, 언제 바꿔야 할지는 눈으로 판단하는 경우가 많습니다.
 AIM은 **공구 사진과 절삭 센서 데이터를 AI로 분석해 마모량을 예측하고, 교체할 때를 알려주는 웹 서비스**입니다.
 
@@ -16,6 +7,18 @@ AIM은 **공구 사진과 절삭 센서 데이터를 AI로 분석해 마모량�
 
 ![센서 분석이 끝나 정상 판정이 나온 뒤, 다른 공구의 위험 알림을 눌러 확인하는 화면](docs/images/monitoring-demo.gif)
 <sub>시연 환경에서 촬영했습니다. 분석이 끝나면 마모량과 상태가 표시되고, 위험한 공구가 생기면 알림이 뜹니다.</sub>
+
+## 기술 스택
+
+| 분야 | 기술 |
+|---|---|
+| **웹 서비스** | ![React](https://img.shields.io/badge/React-20232A?logo=react&logoColor=61DAFB) ![Vite](https://img.shields.io/badge/Vite-9135FF?logo=vite&logoColor=white) ![Nginx](https://img.shields.io/badge/Nginx-009639?logo=nginx&logoColor=white) ![Python](https://img.shields.io/badge/Python-3776AB?logo=python&logoColor=white) ![FastAPI](https://img.shields.io/badge/FastAPI-009688?logo=fastapi&logoColor=white) |
+| **AI 모델** | ![PyTorch](https://img.shields.io/badge/PyTorch-EE4C2C?logo=pytorch&logoColor=white) ![ONNX Runtime](https://img.shields.io/badge/ONNX_Runtime-005CED?logo=onnx&logoColor=white) ![MLflow](https://img.shields.io/badge/MLflow-0194E2?logo=mlflow&logoColor=white) |
+| **데이터 저장** | ![MySQL](https://img.shields.io/badge/MySQL-4479A1?logo=mysql&logoColor=white) ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-4169E1?logo=postgresql&logoColor=white) ![MinIO](https://img.shields.io/badge/MinIO-C72E49?logo=minio&logoColor=white) |
+| **배포 자동화** | ![Gitea](https://img.shields.io/badge/Gitea-609926?logo=gitea&logoColor=white) ![Jenkins](https://img.shields.io/badge/Jenkins-D24939?logo=jenkins&logoColor=white) ![SonarQube](https://img.shields.io/badge/SonarQube-126ED3?logo=sonarqubeserver&logoColor=white) ![Buildah](https://img.shields.io/badge/Buildah-B5651D) ![Zot](https://img.shields.io/badge/Zot-475569) ![Argo CD](https://img.shields.io/badge/Argo_CD-EF7B4D?logo=argo&logoColor=white) |
+| **인프라** | ![NHN Cloud](https://img.shields.io/badge/NHN_Cloud-125DE6) ![Kubernetes](https://img.shields.io/badge/Kubernetes-326CE5?logo=kubernetes&logoColor=white) ![CRI-O](https://img.shields.io/badge/CRI--O-0F6FA8) ![Podman](https://img.shields.io/badge/Podman-892CA0?logo=podman&logoColor=white) |
+| **네트워크 · 인증** | ![Envoy Gateway](https://img.shields.io/badge/Envoy_Gateway-AC6199?logo=envoyproxy&logoColor=white) ![Cilium](https://img.shields.io/badge/Cilium-F8C517?logo=cilium&logoColor=black) ![WireGuard](https://img.shields.io/badge/WireGuard-88171A?logo=wireguard&logoColor=white) ![BIND](https://img.shields.io/badge/BIND-1F6F8B) ![Keycloak](https://img.shields.io/badge/Keycloak-4D4D4D?logo=keycloak&logoColor=white) |
+| **모니터링** | ![Prometheus](https://img.shields.io/badge/Prometheus-E6522C?logo=prometheus&logoColor=white) ![Grafana](https://img.shields.io/badge/Grafana-F46800?logo=grafana&logoColor=white) ![Alertmanager](https://img.shields.io/badge/Alertmanager-B91C1C) |
 
 ## 한눈에 보기
 
